@@ -12,8 +12,6 @@
 
 # Table of Contents
 
-0 Table of Contents
-
 1 Introduction
 
 1.1 Purpose
@@ -25,201 +23,120 @@
 1.4 Glossary
 
 1.5 Document Overview
-
 1.5.1 Section 2 - System Overview
-
 1.5.2 Section 3 - Specific Requirements
-
 1.5.3 Section 4 - System Architecture
-
 1.5.4 Section 5 - High-Level Design
-
 1.5.5 Section 6 - Preliminary Schedule
-
 1.5.6 Section 7 - Appendices
 
 2 General Description
 
 2.1 Product Perspective
-
 2.1.1 System Interfaces
-
 2.1.2 Interfaces
-
 2.1.3 Hardware Interfaces
-
 2.1.4 Software Interfaces
-
 2.1.5 Communications Interfaces
-
 2.1.6 Memory Constraints
-
 2.1.7 Operations
-
 2.1.8 Site Adaptation Requirements
 
 2.2 Product / System Functions 
 
 2.3 User Characteristics and Objectives 
-
 2.3.1 Intended Users 
-
 2.3.2 Educational Level 
-
 2.3.3 Technical Expertise 
-
 2.3.4 Experience with Similar Systems 
-
 2.3.5 Implications for Design 
 
 2.4 Operational Scenarios 
-
 2.4.1 Scenario 1 - Student Joins a Assignment Group 
-
 2.4.2 Scenario 2 - Lecturer Creating Group Slots
-
 2.4.3 Scenario 3 - Student Using Group Chat 
-
 2.4.4 Scenario 4 - A Student Viewing The Calendar for a Group
 
 2.5 Constraints 
-
 2.5.1 Regulatory Policies 
-
 2.5.2 Hardware Limitations 
-
 2.5.3 Interface to Other Applications 
-
 2.5.4 Parallel Operation 
-
 2.5.5 Audit Functions 
-
 2.5.6 Control Functions 
-
 2.5.7 Higher-Order Language Requirements 
-
 2.5.8 Signal Handshake Protocols 
-
 2.5.9 Reliability Requirements 
-
 2.5.10 Criticality of the Application 
-
 2.5.11 Safety and Security Considerations 
 
 2.6 Assumptions and Dependencies 
-
 2.6.1 Availability of Loop 
-
 2.6.2 Google OAuth Service Availability 
-
 2.6.3 Stable Internet Connectivity 
-
 2.6.4 Supported Mobile Platforms 
-
 2.6.5 Backend Server Availability 
-
 2.6.6 PostgreSQL Database Availability 
-
 2.6.7 Institutional Policies and Data Protection Requirements 
-
 2.6.8 User Access to Valid Institutional Accounts 
-
 2.6.9 Device Capability Assumptions 
-
 2.6.10 Third-Party Library and Framework Stability 
 
 2.7 Apportioning of Requirements. 
-
 2.7.1 Integration with other systems that need grouping 
-
 2.7.2 Customizable Group Assignment Algorithms 
-
 2.7.3 UI/UX Enhancements 
 
 3 Specific Requirements 
 
 3.1 External Interfaces 
-
 3.1.1 Web Client Interface (Flutter PWA) 
-
 3.1.2 Authentication Interface (Firebase Authentication + Google OAuth) 
-
 3.1.3 Loop LMS Plugin Interface 
-
 3.1.4 Real-Time Messaging Interface (WebSockets) 
-
 3.1.5 Email Notification Interface (SMTP) 
-
 3.1.6 Database Interface (Cloud SQL PostgreSQL) 
 
 3.2 Functional Requirements 
-
 3.2.1 System Feature 1 - User Authentication 
-
 3.2.2 System Feature 2 - Moodle Course and Group Synchronization 
-
 3.2.3 System Feature 3 - Group Creation & Management 
-
 3.2.4 System Feature 4 - Student View & Participation 
-
 3.2.5 System Feature 5 - Shared Group Calendar 
-
 3.2.6 System Feature 6 - Group Discussion Feature 
 
 3.3 Performance Requirements 
-
 3.3.1 Static Capacity Requirements 
-
 3.3.2 Dynamic Performance Requirements 
-
 3.3.3 Server and Database Performance 
-
 3.3.4 Availability Requirements 
 
 3.4 Logical database requirements 
-
 3.4.1 Data Entities and descriptions 
-
 3.4.2 Data Relationships 
-
 3.4.3 Access Requirements 
-
 3.4.4 Integrity Constraints 
-
 3.4.5 Data Retention Requirements 
-
 3.4.6 Data Volume and Frequency of Use 
 
 3.5 Design Constraints 
-
 3.5.1 Standards Compliance 
 
 3.6 Software System Attributes 
-
 3.6.1 Reliability 
-
 3.6.2 Availability 
-
 3.6.3 Security 
-
 3.6.4 Maintainability 
-
 3.6.5 Portability 
-
 3.6.6 Summary 
 
 4 System Architecture 
 
 4.1 Architectural Overview 
-
 4.1.1 Application (Flutter PWA): 
-
 4.1.2 Server (Django Server on App Engine Flexible Environment): 
-
 4.1.3 Database (Cloud SQL PostgreSQL): 
-
 4.1.4 Authentication (Firebase Authentication with Google OAuth): 
-
 4.1.5 Third-Party Integration: 
 
 4.2 Component Interaction 
@@ -233,11 +150,8 @@
 5.1 Architectural Overview 
 
 5.2 Component Responsibilities 
-
 5.2.1 Application 
-
 5.2.2 Server 
-
 5.2.3 Database 
 
 5.2.4 External Services 
@@ -250,18 +164,17 @@
 
 6 Preliminary Schedule 
 
-6.1.1 Tasks and Dependencies 
+6.1 Tasks and Dependencies 
 
-6.1.2 Timeline 
+6.2 Timeline 
 
-6.1.3 Resources 
+6.3 Resources 
 
-6.1.4 Gant Chart of Timeline of Project 
+6.4 Gant Chart of Timeline of Project 
 
 7 Appendices 
 
 7.1 Issues 
-
 7.1.1 Grouping Complexity 
 
 # Introduction
