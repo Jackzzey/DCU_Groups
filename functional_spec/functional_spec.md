@@ -250,13 +250,13 @@
 
 6 Preliminary Schedule 
 
-6.1.1 Tasks and Dependencies 
+6.1 Tasks and Dependencies 
 
-6.1.2 Timeline 
+6.2 Timeline 
 
-6.1.3 Resources 
+6.3 Resources 
 
-6.1.4 Gant Chart of Timeline of Project 
+6.4 Gant Chart of Timeline of Project 
 
 7 Appendices 
 
