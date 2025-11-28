@@ -1,8 +1,8 @@
 **CS1049**
 
-**Ryan Mc Goldrick 3510029**
+**Ryan Mc Goldrick 23510029**
 
-**Jack McMahon 3444154**
+**Jack McMahon 23444154**
 
 **Software Requirements Specification Document**
 
