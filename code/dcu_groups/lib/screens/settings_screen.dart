@@ -1,9 +1,17 @@
 import 'package:dcu_groups/components/responsive_scaffold.dart';
+import 'package:dcu_groups/interfaces/nav_screen.dart';
+import 'package:dcu_groups/types/screen_info.dart';
 import 'package:flutter/material.dart';
 
-class SettingsScreen extends StatefulWidget {
-  final String title = "Settings";
+class SettingsScreen extends StatefulWidget implements NavScreen {
   const SettingsScreen({super.key});
+
+  final String title = "Settings";
+  static const info = ScreenInfo(
+    routeName: '/settings',
+    navLabel: 'Settings',
+    navIcon: Icons.settings,
+  );
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();

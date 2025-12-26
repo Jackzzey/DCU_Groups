@@ -1,25 +1,27 @@
+import 'package:dcu_groups/screens/dashboard_screen.dart';
+import 'package:dcu_groups/screens/settings_screen.dart';
+import 'package:dcu_groups/types/screen_info.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 class NavRail extends StatelessWidget {
   const NavRail({super.key});
 
-  final Map<int, String> destinationRouteMap = const {
-    0: "/dashboard",
-    1: "/settings",
-  };
+  final List<ScreenInfo> screens = const [
+    DashboardScreen.info,
+    SettingsScreen.info,
+  ];
 
   void _handleOnDestinationSelected(BuildContext context, int index) {
     final currentPath = GoRouter.of(
       context,
     ).routeInformationProvider.value.uri.path;
-    assert(
-      destinationRouteMap.containsKey(index),
-      'No route defined for drawer index $index',
-    );
-    final String routeName = destinationRouteMap[index]!;
-    if (currentPath != routeName) {
-      context.go(routeName);
+
+    final screen = screens[index];
+    assert(screen.routeName.startsWith('/'), 'Route must start with "/"');
+
+    if (currentPath != screen.routeName) {
+      context.go(screen.routeName);
     }
   }
 
@@ -29,34 +31,22 @@ class NavRail extends StatelessWidget {
       context,
     ).routeInformationProvider.value.uri.path;
 
-    assert(
-      destinationRouteMap.isNotEmpty,
-      'destinationRouteMap must not be empty',
-    );
-    assert(
-      destinationRouteMap.values.every((r) => r.startsWith('/')),
-      'All routes must start with "/"',
-    );
-
-    final selectedIndex = destinationRouteMap.entries
-        .firstWhere(
-          (entry) => entry.value == currentPath,
-          orElse: () => const MapEntry(0, '/dashboard'),
+    final destinations = screens
+        .map(
+          (screen) => NavigationRailDestination(
+            icon: Icon(screen.navIcon),
+            label: Text(screen.navLabel),
+          ),
         )
-        .key;
+        .toList();
+
+    final selectedIndex = screens.indexWhere(
+      (screen) => screen.routeName == currentPath,
+    );
     return NavigationRail(
       backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-      destinations: [
-        NavigationRailDestination(
-          icon: Icon(Icons.home),
-          label: Text('Dashboard'),
-        ),
-        NavigationRailDestination(
-          icon: Icon(Icons.settings),
-          label: Text('Settings'),
-        ),
-      ],
-      selectedIndex: selectedIndex,
+      destinations: destinations,
+      selectedIndex: selectedIndex >= 0 ? selectedIndex : 0,
       onDestinationSelected: (index) =>
           _handleOnDestinationSelected(context, index),
     );
