@@ -1,5 +1,4 @@
-import 'package:dcu_groups/components/app_bar.dart';
-import 'package:dcu_groups/components/nav_drawer.dart';
+import 'package:dcu_groups/components/responsive_scaffold.dart';
 import 'package:flutter/material.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -13,10 +12,10 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: CustomAppBar(title: widget.title),
-      drawer: NavDrawer(),
-      body: const Placeholder(child: Text("Dashboard Content")),
+    return ResponsiveScaffold(
+      title: widget.title,
+      body: const Center(child: Text("Settings Content")),
+      showFab: false,
     );
   }
 }

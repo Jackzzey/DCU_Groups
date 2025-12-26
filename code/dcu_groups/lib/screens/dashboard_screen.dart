@@ -1,5 +1,4 @@
-import 'package:dcu_groups/components/app_bar.dart';
-import 'package:dcu_groups/components/nav_drawer.dart';
+import 'package:dcu_groups/components/responsive_scaffold.dart';
 import 'package:flutter/material.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -11,19 +10,14 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
 
+class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: CustomAppBar(title: widget.title),
-      drawer: NavDrawer(),
-      body: const Placeholder(child: Text("Dashboard Content")),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {},
-        tooltip: 'Create',
-        child: const Icon(Icons.add),
-      ),
+    return ResponsiveScaffold(
+      title: widget.title,
+      body: const Center(child: Text("Dashboard Content")),
+      showFab: false,
     );
   }
 }
