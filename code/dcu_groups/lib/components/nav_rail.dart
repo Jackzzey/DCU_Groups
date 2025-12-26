@@ -45,6 +45,7 @@ class NavRail extends StatelessWidget {
         )
         .key;
     return NavigationRail(
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
       destinations: [
         NavigationRailDestination(
           icon: Icon(Icons.home),
