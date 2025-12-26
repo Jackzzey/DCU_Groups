@@ -1,5 +1,6 @@
+import 'package:dcu_groups/routes.dart';
 import 'package:flutter/material.dart';
-import 'package:dcu_groups/screens/home_screen.dart';
+import 'package:dcu_groups/screens/dashboard_screen.dart';
 
 void main() {
   runApp(const DCUGroups());
@@ -11,12 +12,15 @@ class DCUGroups extends StatelessWidget {
   // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'DCU Groups',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color.fromARGB(255, 0, 49, 89), brightness: Brightness.dark),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color.fromARGB(255, 0, 49, 89),
+          brightness: Brightness.dark,
+        ),
       ),
-      home: const DashboardScreen(),
+      routerConfig: router,
     );
   }
 }
