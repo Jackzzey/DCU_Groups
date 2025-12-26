@@ -11,10 +11,10 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     return AppBar(
       backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-      leading: const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 8),
-        child: Icon(Icons.group_work),
-      ),
+      // leading: const Padding(
+      //   padding: EdgeInsets.symmetric(horizontal: 8),
+      //   child: Icon(Icons.group_work),
+      // ),
       title: Text(title),
       actions: [
         Padding(

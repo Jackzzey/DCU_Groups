@@ -1,15 +1,21 @@
 import 'package:dcu_groups/components/responsive_scaffold.dart';
+import 'package:dcu_groups/interfaces/nav_screen.dart';
+import 'package:dcu_groups/types/screen_info.dart';
 import 'package:flutter/material.dart';
 
-class DashboardScreen extends StatefulWidget {
+class DashboardScreen extends StatefulWidget implements NavScreen {
   const DashboardScreen({super.key});
 
   final String title = "Dashboard";
+  static const info = ScreenInfo(
+    routeName: '/dashboard',
+    navLabel: 'Dashboard',
+    navIcon: Icons.home,
+  );
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
-
 
 class _DashboardScreenState extends State<DashboardScreen> {
   @override

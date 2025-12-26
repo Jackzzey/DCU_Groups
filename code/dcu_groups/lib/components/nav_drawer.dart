@@ -1,13 +1,30 @@
+import 'package:dcu_groups/screens/dashboard_screen.dart';
+import 'package:dcu_groups/screens/settings_screen.dart';
+import 'package:dcu_groups/types/screen_info.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 class NavDrawer extends StatelessWidget {
   const NavDrawer({super.key});
 
-  final Map<int, String> destinationRouteMap = const {
-    0: "/dashboard",
-    1: "/settings",
-  };
+  final List<ScreenInfo> screens = const [
+    DashboardScreen.info,
+    SettingsScreen.info,
+  ];
+
+  void _handleOnDestinationSelected(BuildContext context, int index) {
+    final currentPath = GoRouter.of(
+      context,
+    ).routeInformationProvider.value.uri.path;
+    Navigator.pop(context); // close drawer
+
+    final screen = screens[index];
+    assert(screen.routeName.startsWith('/'), 'Route must start with "/"');
+
+    if (currentPath != screen.routeName) {
+      context.go(screen.routeName);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -15,52 +32,33 @@ class NavDrawer extends StatelessWidget {
       context,
     ).routeInformationProvider.value.uri.path;
 
-    assert(
-      destinationRouteMap.isNotEmpty,
-      'destinationRouteMap must not be empty',
-    );
-    assert(
-      destinationRouteMap.values.every((r) => r.startsWith('/')),
-      'All routes must start with "/"',
-    );
-
-    final selectedIndex = destinationRouteMap.entries
-        .firstWhere(
-          (entry) => entry.value == currentPath,
-          orElse: () => const MapEntry(0, '/dashboard'),
+    final destinations = screens
+        .map(
+          (screen) => NavigationDrawerDestination(
+            icon: Icon(screen.navIcon),
+            label: Text(screen.navLabel),
+          ),
         )
-        .key;
+        .toList();
+
+    final selectedIndex = screens.indexWhere(
+      (screen) => screen.routeName == currentPath,
+    );
 
     return NavigationDrawer(
-      selectedIndex: selectedIndex,
-      onDestinationSelected: (int index) {
-        Navigator.pop(context); // close drawer
-        assert(
-          destinationRouteMap.containsKey(index),
-          'No route defined for drawer index $index',
-        );
-        final String routeName = destinationRouteMap[index]!;
-        if (currentPath != routeName) {
-          context.go(routeName);
-        }
-      },
-      children: const [
-        Padding(
+      selectedIndex: selectedIndex >= 0 ? selectedIndex : 0,
+      onDestinationSelected: (int index) =>
+          _handleOnDestinationSelected(context, index),
+      children: [
+        const Padding(
           padding: EdgeInsets.fromLTRB(16, 24, 16, 8),
           child: Text(
             'Menu',
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
           ),
         ),
-        Divider(),
-        NavigationDrawerDestination(
-          icon: Icon(Icons.home),
-          label: Text('Dashboard'),
-        ),
-        NavigationDrawerDestination(
-          icon: Icon(Icons.settings),
-          label: Text('Settings'),
-        ),
+        const Divider(),
+        ...destinations,
       ],
     );
   }
