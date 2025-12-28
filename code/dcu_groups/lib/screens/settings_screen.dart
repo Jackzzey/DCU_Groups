@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 
 class SettingsScreen extends StatefulWidget implements NavScreen {
   const SettingsScreen({super.key});
-
+  
+  @override
   final String title = "Settings";
-  static const info = ScreenInfo(
+
+  static ScreenInfo get info => const ScreenInfo(
     routeName: '/settings',
     navLabel: 'Settings',
     navIcon: Icons.settings,

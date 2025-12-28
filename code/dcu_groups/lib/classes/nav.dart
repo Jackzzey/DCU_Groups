@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 
 class Nav {
   const Nav();
-  static final List<ScreenInfo> screens = const [
+  static final List<ScreenInfo> screens =  [
     DashboardScreen.info,
     SettingsScreen.info,
   ];

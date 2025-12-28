@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 
 class DashboardScreen extends StatefulWidget implements NavScreen {
   const DashboardScreen({super.key});
-
+  
+  @override
   final String title = "Dashboard";
-  static const info = ScreenInfo(
+
+  static ScreenInfo get info => const ScreenInfo(
     routeName: '/dashboard',
     navLabel: 'Dashboard',
     navIcon: Icons.home,
