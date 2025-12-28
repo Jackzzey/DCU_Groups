@@ -1,3 +1,4 @@
+import 'package:dcu_groups/components/profile.dart';
 import 'package:flutter/material.dart';
 
 class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -28,7 +29,8 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
             tooltip: 'Profile',
             onPressed:
                 onProfileTap ??
-                () {
+                () async {
+                  await Profile.show(context, name: "", email: "");
                   // open/nav to profile
                 },
           ),
