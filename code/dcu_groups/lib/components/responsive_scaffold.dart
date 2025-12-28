@@ -1,6 +1,6 @@
 import 'package:dcu_groups/components/app_bar.dart';
-import 'package:dcu_groups/components/nav_drawer.dart';
-import 'package:dcu_groups/components/nav_rail.dart';
+import 'package:dcu_groups/components/navigation/nav_drawer.dart';
+import 'package:dcu_groups/components/navigation/nav_rail.dart';
 import 'package:flutter/material.dart';
 
 class ResponsiveScaffold extends StatelessWidget {

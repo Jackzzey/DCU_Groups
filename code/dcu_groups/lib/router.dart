@@ -1,6 +1,9 @@
-import 'package:dcu_groups/screens/dashboard_screen.dart';
+import 'package:dcu_groups/screens/academic/academic_screen.dart';
+import 'package:dcu_groups/screens/dashboard/dashboard_screen.dart';
 import 'package:dcu_groups/screens/settings/settings_screen.dart';
 import 'package:go_router/go_router.dart';
+
+
 
 final router = GoRouter(
   routes: [
@@ -15,6 +18,10 @@ final router = GoRouter(
     GoRoute(
       path: '/settings',
       builder: (context, state) => const SettingsScreen(),
+    ),
+    GoRoute(
+      path: '/academia',
+      builder: (context, state) => const AcademicScreen(),
     ),
   ],
 );

@@ -1,10 +1,21 @@
 import 'package:dcu_groups/constants/colors.dart';
-import 'package:dcu_groups/routes.dart';
+import 'package:dcu_groups/constants/global_transitions.dart';
+import 'package:dcu_groups/router.dart';
 import 'package:dcu_groups/screens/settings/services/settings_storage.dart';
 import 'package:flutter/material.dart';
 
 void main() {
   runApp(const DCUGroups());
+}
+
+ThemeData themeFromSeed(Color color) {
+  return ThemeData(
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: color,
+      brightness: Brightness.dark,
+    ),
+    pageTransitionsTheme: globalPageTransitions,
+  );
 }
 
 class DCUGroups extends StatefulWidget {
@@ -17,15 +28,19 @@ class DCUGroups extends StatefulWidget {
     final state = context.findAncestorStateOfType<_DCUGroupsState>();
     state?.setTheme(theme);
   }
+
+  static void setAnimationsDisabled(
+    BuildContext context,
+    bool animationsDisabled,
+  ) {
+    final state = context.findAncestorStateOfType<_DCUGroupsState>();
+    state?.setAnimationsDisabled(animationsDisabled);
+  }
 }
 
 class _DCUGroupsState extends State<DCUGroups> {
-  ThemeData _theme = ThemeData(
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: const Color.fromARGB(255, 0, 49, 89),
-      brightness: Brightness.dark,
-    ),
-  );
+  ThemeData _theme = themeFromSeed(const Color.fromARGB(255, 0, 49, 89));
+  bool _animationsDisabled = false;
 
   void setTheme(ThemeData theme) {
     setState(() {
@@ -33,23 +48,29 @@ class _DCUGroupsState extends State<DCUGroups> {
     });
   }
 
+  void setAnimationsDisabled(bool animationsDisabled) {
+    setState(() {
+      _animationsDisabled = animationsDisabled;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     _loadTheme();
+    _loadAnimationsDisabled();
   }
 
   Future<void> _loadTheme() async {
     final int colorIndex = await SettingsStorage.loadColorIndex();
     assert(colorIndex < themeColors.length);
-    setTheme(
-      ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: themeColors[colorIndex],
-          brightness: Brightness.dark,
-        ),
-      ),
-    );
+    setTheme(themeFromSeed(themeColors[colorIndex]));
+  }
+
+  Future<void> _loadAnimationsDisabled() async {
+    final bool animationsDisabled =
+        await SettingsStorage.loadAnimationsDisabled();
+    setAnimationsDisabled(animationsDisabled);
   }
 
   @override
@@ -58,6 +79,8 @@ class _DCUGroupsState extends State<DCUGroups> {
       title: 'DCU Groups',
       theme: _theme,
       routerConfig: router,
+      debugShowCheckedModeBanner: false,
+      
     );
   }
 }

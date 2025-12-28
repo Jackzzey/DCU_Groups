@@ -8,39 +8,41 @@ class Settings {
   int colorIndex;
   Languages language;
   bool isAnonymous;
+  bool animationsDisabled;
 
   Settings({
     required this.colorIndex,
     required this.language,
     required this.isAnonymous,
+    required this.animationsDisabled,
   });
 
   Color get color => themeColors[colorIndex];
   String get languageName => language.displayName;
 
-  /// Load settings from storage
   static Future<Settings> load() async {
     final colorIndex = await SettingsStorage.loadColorIndex();
     final language = await SettingsStorage.loadLanguage();
     final anonymous = await SettingsStorage.loadAnonymous();
+    final animationsDisabled = await SettingsStorage.loadAnimationsDisabled();
 
     return Settings(
       colorIndex: colorIndex,
       language: language,
       isAnonymous: anonymous,
+      animationsDisabled: animationsDisabled,
     );
   }
 
-  /// Save settings to storage
   Future<void> save() async {
     await SettingsStorage.save(
       colorIndex: colorIndex,
       language: language,
       anonymous: isAnonymous,
+      disableAnimations: animationsDisabled,
     );
   }
 
-  /// Apply the theme immediately
   void applyTheme(BuildContext context) {
     DCUGroups.setTheme(
       context,
@@ -53,12 +55,16 @@ class Settings {
     );
   }
 
-  /// Reset to defaults
+  void applyDisableAnimations(BuildContext context) {
+    DCUGroups.setAnimationsDisabled(context, true);
+  }
+
   static Future<Settings> reset() async {
     final defaultSettings = Settings(
       colorIndex: 0,
       language: Languages.english,
       isAnonymous: false,
+      animationsDisabled: false,
     );
     await defaultSettings.save();
     return defaultSettings;

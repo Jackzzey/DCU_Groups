@@ -7,6 +7,7 @@ class Nav {
   const Nav();
   static final List<ScreenInfo> screens =  [
     DashboardScreen.info,
+    AcademicScreen.info,
     SettingsScreen.info,
   ];
   static String getCurrentPath(BuildContext context) {

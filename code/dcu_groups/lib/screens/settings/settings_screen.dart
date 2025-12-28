@@ -103,6 +103,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
             const SizedBox(height: 32),
+            CheckboxListTile(
+              title: const Text('Disable animations'),
+              value: _settings!.animationsDisabled,
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _settings!.animationsDisabled = value);
+                  _settings!.applyDisableAnimations(context);
+                }
+              },
+            ),
 
             // Save button
             ElevatedButton(
