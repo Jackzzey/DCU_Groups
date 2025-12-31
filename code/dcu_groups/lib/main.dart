@@ -3,8 +3,9 @@ import 'package:dcu_groups/constants/global_transitions.dart';
 import 'package:dcu_groups/router.dart';
 import 'package:dcu_groups/screens/settings/services/settings_storage.dart';
 import 'package:flutter/material.dart';
-
+import 'package:flutter/rendering.dart';
 void main() {
+  // debugPaintSizeEnabled = true;
   runApp(const DCUGroups());
 }
 
