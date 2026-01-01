@@ -9,7 +9,7 @@ variables:
 # Code quality
 code_quality:
   stage: test
-  image: "ghcr.io/cirruslabs/flutter:3.10.3"
+  image: "ghcr.io/cirruslabs/flutter:stable"
   before_script:
     - cd $PROJECT_DIR
     - flutter pub global activate dart_code_metrics
@@ -23,7 +23,7 @@ code_quality:
 # Flutter tests
 test:
   stage: test
-  image: "ghcr.io/cirruslabs/flutter:3.10.3"
+  image: "ghcr.io/cirruslabs/flutter:stable"
   before_script:
     - cd $PROJECT_DIR
     - flutter pub global activate junitreport
@@ -43,7 +43,7 @@ test:
 # Deploy (Firebase)
 deploy:
   stage: deploy
-  image: "ghcr.io/cirruslabs/flutter:3.10.3"
+  image: "ghcr.io/cirruslabs/flutter:stable"
   before_script:
     - cd $PROJECT_DIR
     - flutter pub get
