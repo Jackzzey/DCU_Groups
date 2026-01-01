@@ -1,3 +1,4 @@
+import 'package:dcu_groups/classes/auth.dart';
 import 'package:flutter/material.dart';
 
 class Profile extends StatefulWidget {
@@ -44,38 +45,22 @@ class _ProfileState extends State<Profile> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text('Edit Profile'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: InputDecoration(labelText: 'Name'),
-            ),
-            TextField(
-              controller: emailController,
-              decoration: InputDecoration(labelText: 'Email'),
-            ),
-          ],
-        ),
-      ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text('Cancel'),
+          onPressed: () async {
+            Navigator.of(context).pop();
+            await Auth.signOut();
+          },
+          child: Text('Log Out'),
         ),
         ElevatedButton(
-          onPressed: () {
-            // Save changes here
-            print(
-              'Name: ${nameController.text}, Email: ${emailController.text}',
-            );
+          onPressed: () async {
             Navigator.of(context).pop();
+            await Auth.signIn();
           },
-          child: Text('Save'),
+          child: Text('Login'),
         ),
       ],
     );
-    ;
   }
 }

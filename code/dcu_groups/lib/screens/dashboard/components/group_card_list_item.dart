@@ -105,6 +105,5 @@ class _GroupCardListItemState extends State<GroupCardListItem> {
         ),
       ),
     );
-    ;
   }
 }

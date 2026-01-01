@@ -1,11 +1,22 @@
+import 'package:dcu_groups/classes/auth.dart';
 import 'package:dcu_groups/constants/colors.dart';
 import 'package:dcu_groups/constants/global_transitions.dart';
 import 'package:dcu_groups/router.dart';
 import 'package:dcu_groups/screens/settings/services/settings_storage.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-void main() {
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
+
+void main() async {
   // debugPaintSizeEnabled = true;
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  Auth.authStateChanges.listen((user) {
+    debugPrint('Auth state changed: ${user?.email ?? "null"}');
+  });
+  await Auth.initialize();
+
   runApp(const DCUGroups());
 }
 
@@ -40,6 +51,7 @@ class DCUGroups extends StatefulWidget {
 }
 
 class _DCUGroupsState extends State<DCUGroups> {
+  late Future<void> _initialization;
   ThemeData _theme = themeFromSeed(const Color.fromARGB(255, 0, 49, 89));
   bool _animationsDisabled = false;
 
@@ -58,8 +70,12 @@ class _DCUGroupsState extends State<DCUGroups> {
   @override
   void initState() {
     super.initState();
-    _loadTheme();
-    _loadAnimationsDisabled();
+    _initialization = _initializeApp();
+  }
+
+  Future<void> _initializeApp() async {
+    await _loadTheme();
+    await _loadAnimationsDisabled();
   }
 
   Future<void> _loadTheme() async {
@@ -81,7 +97,6 @@ class _DCUGroupsState extends State<DCUGroups> {
       theme: _theme,
       routerConfig: router,
       debugShowCheckedModeBanner: false,
-      
     );
   }
 }
