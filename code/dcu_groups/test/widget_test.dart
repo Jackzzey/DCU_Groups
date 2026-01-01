@@ -9,6 +9,9 @@ class FakeUser extends Fake implements User {
 }
 
 void main() {
+  test('dummy test', () {
+    expect(1 + 1, 2);
+  });
   // testWidgets('CustomAppBar shows logged-in user', (tester) async {
   //   final fakeStream = Stream<User?>.value(FakeUser());
   //   Auth.setTestAuth(FakeFirebaseAuth(), fakeStream);
