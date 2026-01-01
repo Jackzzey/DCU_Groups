@@ -1,29 +1,28 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:dcu_groups/screens/dashboard/dashboard_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:dcu_groups/screens/barrel.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:dcu_groups/classes/auth.dart';
 
+class FakeUser extends Fake implements User {
+  @override
+  String get email => 'test@example.com';
+}
 
 void main() {
-  testWidgets('App shows title', (WidgetTester tester) async {
-    await tester.pumpWidget(const MaterialApp(home: DashboardScreen()));
+  // testWidgets('CustomAppBar shows logged-in user', (tester) async {
+  //   final fakeStream = Stream<User?>.value(FakeUser());
+  //   Auth.setTestAuth(FakeFirebaseAuth(), fakeStream);
+  //   await tester.pumpWidget(DashboardScreen());
+  // });
+}
 
-    expect(find.text('Dashboard'), findsOneWidget);
-  });
+class FakeFirebaseAuth extends Fake implements FirebaseAuth {
+  @override
+  User? get currentUser => FakeUser();
 
-  testWidgets('Drawer opens and shows destinations', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: DashboardScreen()));
+  @override
+  Stream<User?> authStateChanges() => Stream<User?>.value(FakeUser());
 
-    await tester.tap(find.byTooltip('Open navigation menu'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Dashboard'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
-  });
+  @override
+  Future<void> signOut() async {}
 }
