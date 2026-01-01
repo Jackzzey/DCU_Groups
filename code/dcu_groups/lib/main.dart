@@ -3,8 +3,8 @@ import 'package:dcu_groups/constants/colors.dart';
 import 'package:dcu_groups/constants/global_transitions.dart';
 import 'package:dcu_groups/router.dart';
 import 'package:dcu_groups/screens/settings/services/settings_storage.dart';
-import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/material.dart';
 import 'firebase_options.dart';
 
 void main() async {

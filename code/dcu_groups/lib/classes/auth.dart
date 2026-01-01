@@ -11,7 +11,7 @@ class Auth {
     ..addScope('profile')
     ..setCustomParameters({'prompt': 'select_account'});
 
-  static bool usePopup = false;
+  static bool usePopup = true;
 
   static User? get user => _auth.currentUser;
 
