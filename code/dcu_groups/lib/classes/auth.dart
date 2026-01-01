@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart';
 class Auth {
   Auth._();
 
-  static final FirebaseAuth _auth = FirebaseAuth.instance;
+  static FirebaseAuth _authInstance = FirebaseAuth.instance;
+  static Stream<User?>? _authStateStream;
+
   static final GoogleAuthProvider _provider = GoogleAuthProvider()
     ..addScope('email')
     ..addScope('profile')
@@ -13,16 +15,17 @@ class Auth {
 
   static bool usePopup = true;
 
-  static User? get user => _auth.currentUser;
+  static User? get user => _authInstance.currentUser;
 
-  static Stream<User?> get authStateChanges => _auth.authStateChanges();
+  static Stream<User?> get authStateChanges =>
+      _authStateStream ?? _authInstance.authStateChanges();
 
   static Future<void> initialize() async {
     try {
-      await _auth.setPersistence(Persistence.SESSION);
-    await Future.delayed(Duration(milliseconds: 100));
+      await _authInstance.setPersistence(Persistence.SESSION);
+      await Future.delayed(const Duration(milliseconds: 100));
 
-      final result = await _auth.getRedirectResult();
+      final result = await _authInstance.getRedirectResult();
       if (result.user != null) {
         debugPrint('Redirect sign-in successful: ${result.user!.email}');
       }
@@ -35,15 +38,14 @@ class Auth {
     final method = forceMethod ?? usePopup;
 
     try {
-      if (!kIsWeb) {
+      if (!kIsWeb)
         throw UnsupportedError('Google sign-in requires Flutter Web.');
-      }
 
       if (method) {
-        final result = await _auth.signInWithPopup(_provider);
+        final result = await _authInstance.signInWithPopup(_provider);
         return result.user;
       } else {
-        await _auth.signInWithRedirect(_provider);
+        await _authInstance.signInWithRedirect(_provider);
         return null;
       }
     } on FirebaseAuthException catch (e) {
@@ -53,7 +55,6 @@ class Auth {
         usePopup = false;
         return await signIn(forceMethod: false);
       }
-
       return null;
     }
   }
@@ -65,7 +66,7 @@ class Auth {
 
   static Future<void> signOut() async {
     try {
-      await _auth.signOut();
+      await _authInstance.signOut();
     } catch (e) {
       debugPrint('Sign-out error: $e');
     }
