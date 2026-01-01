@@ -1,0 +1,57 @@
+stages:
+  - test
+  - deploy
+
+variables:
+  FLUTTER_ROOT: "/usr/local/flutter"
+  PROJECT_DIR: "code/dcu_groups"
+
+# Code quality
+code_quality:
+  stage: test
+  image: "ghcr.io/cirruslabs/flutter:3.10.3"
+  before_script:
+    - cd $PROJECT_DIR
+    - flutter pub global activate dart_code_metrics
+    - export PATH="$PATH:$HOME/.pub-cache/bin"
+  script:
+    - metrics lib -r codeclimate > gl-code-quality-report.json
+  artifacts:
+    reports:
+      codequality: $PROJECT_DIR/gl-code-quality-report.json
+
+# Flutter tests
+test:
+  stage: test
+  image: "ghcr.io/cirruslabs/flutter:3.10.3"
+  before_script:
+    - cd $PROJECT_DIR
+    - flutter pub global activate junitreport
+    - export PATH="$PATH:$HOME/.pub-cache/bin"
+  script:
+    - flutter test --machine --coverage | tojunit -o report.xml
+    - lcov --summary coverage/lcov.info
+    - genhtml coverage/lcov.info --output=coverage
+  coverage: '/lines\.*: \d+\.\d+\%/'
+  artifacts:
+    name: coverage
+    paths:
+      - $PROJECT_DIR/coverage
+    reports:
+      junit: $PROJECT_DIR/report.xml
+
+# Deploy (Firebase)
+deploy:
+  stage: deploy
+  image: "ghcr.io/cirruslabs/flutter:3.10.3"
+  before_script:
+    - cd $PROJECT_DIR
+    - flutter pub get
+  script:
+    - flutter build web --release
+    # (make sure FIREBASE_TOKEN is set in CI/CD variables)
+    - npm install -g firebase-tools
+    - firebase deploy --only hosting --token $FIREBASE_TOKEN
+  environment: production
+  only:
+    - production
