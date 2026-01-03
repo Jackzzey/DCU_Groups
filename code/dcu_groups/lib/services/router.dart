@@ -1,3 +1,4 @@
+import 'package:dcu_groups/flows/user_setup/user_setup_flow.dart';
 import 'package:dcu_groups/screens/academic/academic_screen.dart';
 import 'package:dcu_groups/screens/dashboard/dashboard_screen.dart';
 import 'package:dcu_groups/screens/settings/settings_screen.dart';
@@ -6,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 
 final router = GoRouter(
+  
   routes: [
     GoRoute(
       path: '/',
@@ -22,6 +24,10 @@ final router = GoRouter(
     GoRoute(
       path: '/academia',
       builder: (context, state) => const AcademicScreen(),
+    ),
+    GoRoute(
+      path: '/user/setup',
+      builder: (context, state) => const UserSetupFlow(),
     ),
   ],
 );

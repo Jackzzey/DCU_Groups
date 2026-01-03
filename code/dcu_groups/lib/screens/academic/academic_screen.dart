@@ -1,6 +1,6 @@
 import 'package:dcu_groups/components/responsive_scaffold.dart';
-import 'package:dcu_groups/interfaces/nav_screen.dart';
-import 'package:dcu_groups/types/screen_info.dart';
+import 'package:dcu_groups/screens/interfaces/nav_screen.dart';
+import 'package:dcu_groups/screens/types/screen_info.dart';
 import 'package:flutter/material.dart';
 
 class AcademicScreen extends StatefulWidget implements NavScreen {

@@ -1,4 +1,5 @@
-import 'package:dcu_groups/types/screen_info.dart';
+import 'package:dcu_groups/flows/user_setup/user_setup_flow.dart';
+import 'package:dcu_groups/screens/types/screen_info.dart';
 import 'package:dcu_groups/screens/barrel.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
