@@ -1,4 +1,4 @@
-import 'package:dcu_groups/types/screen_info.dart';
+import 'package:dcu_groups/screens/types/screen_info.dart';
 import 'package:flutter/material.dart';
 
 abstract class NavScreen {
