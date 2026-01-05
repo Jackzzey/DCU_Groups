@@ -1,0 +1,1 @@
+{"hosting":{"public":"build/web","ignore":["firebase.json","**/.*","**/node_modules/**"],"rewrites":[{"source":"**","destination":"/index.html"}]},"flutter":{"platforms":{"dart":{"lib/firebase_options.dart":{"projectId":"groups-6627d","configurations":{"web":"1:459322705457:web:d91c9b5b48e734c23cb710","windows":"1:459322705457:web:d6b916cf5298b89e3cb710"}}}}}}
