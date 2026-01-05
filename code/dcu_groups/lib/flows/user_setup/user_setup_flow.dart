@@ -1,10 +1,14 @@
+import 'package:dcu_groups/classes/auth.dart';
 import 'package:dcu_groups/flows/user_setup/steps/academic.dart';
+import 'package:dcu_groups/flows/user_setup/steps/auth_step.dart';
 import 'package:dcu_groups/flows/user_setup/steps/confirmation.dart';
 import 'package:dcu_groups/flows/user_setup/steps/group_dynamic.dart';
 import 'package:dcu_groups/flows/user_setup/steps/identity.dart';
 import 'package:dcu_groups/flows/user_setup/steps/study.dart';
 import 'package:dcu_groups/models/user.dart';
+import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class UserSetupFlow extends StatefulWidget {
   const UserSetupFlow({super.key});
@@ -48,8 +52,6 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
   void nextStep() {
     if (step < steps.length - 1) {
       setState(() => step++);
-    } else {
-      submit();
     }
   }
 
@@ -57,13 +59,23 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
     if (step > 0) setState(() => step--);
   }
 
-  void submit() {
-    // user setup
+  void submit(BuildContext context) {
+    // user is setup
     // register user in DB
     // nav to dash
+    GoRouter.of(context).go("/dashboard");
   }
 
   late final List<Widget> steps = [
+    AuthStep(
+      onGoogleSignIn: (BuildContext context) async {
+        final fb.User? user = await Auth.signIn();
+        // here check if user in db then either skip or precede
+        // skip :
+        // context.go(/dashboard)
+        nextStep();
+      },
+    ),
     IdentityStep(user: user, onNext: nextStep),
     AcademicStep(user: user, onNext: nextStep),
     StudyStep(user: user, onNext: nextStep),

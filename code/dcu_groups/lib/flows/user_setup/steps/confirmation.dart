@@ -3,7 +3,7 @@ import 'package:dcu_groups/models/user.dart';
 
 class ConfirmationStep extends StatelessWidget {
   final User user;
-  final VoidCallback onNext;
+  final Function(BuildContext context) onNext;
 
   const ConfirmationStep({super.key, required this.user, required this.onNext});
 
@@ -119,7 +119,7 @@ class ConfirmationStep extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: onNext,
+              onPressed: () => onNext(context),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 backgroundColor: colors.primary,
