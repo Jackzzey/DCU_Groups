@@ -30,8 +30,8 @@ class _StudyStepState extends State<StudyStep> {
     _collaboration = study.collaboration;
     _urgency = study.urgency;
     _selectedDays = study.availability.days.toSet();
-    _startHour = study.availability.time.startHour;
-    _endHour = study.availability.time.endHour;
+    _startHour = study.availability.timeRange.startHour;
+    _endHour = study.availability.timeRange.endHour;
   }
 
   void _updateUser() {
@@ -42,7 +42,7 @@ class _StudyStepState extends State<StudyStep> {
       urgency: _urgency,
       availability: Availability(
         days: _selectedDays.toList(),
-        time: TimeRange(startHour: _startHour, endHour: _endHour),
+        timeRange: TimeRange(startHour: _startHour, endHour: _endHour),
       ),
     );
   }
