@@ -1,5 +1,5 @@
 from django.urls import path, include
 
 urlpatterns = [
-    path("users/", include("api.users.urls")),
+    path("users/", include("django_app.users.urls")),
 ]
