@@ -1,6 +1,7 @@
 import 'package:dcu_groups/flows/user_setup/user_setup_flow.dart';
 import 'package:dcu_groups/screens/academic/academic_screen.dart';
 import 'package:dcu_groups/screens/dashboard/dashboard_screen.dart';
+import 'package:dcu_groups/screens/group/group_screen.dart';
 import 'package:dcu_groups/screens/settings/settings_screen.dart';
 import 'package:go_router/go_router.dart';
 
@@ -28,6 +29,14 @@ final router = GoRouter(
     GoRoute(
       path: '/user/setup',
       builder: (context, state) => const UserSetupFlow(),
+    ),
+    GoRoute(
+      path: '/group/:groupId',
+      name: 'group',
+      builder: (context, state) {
+        final groupId = state.pathParameters['groupId']!;
+        return GroupScreen(groupId: groupId);
+      },
     ),
   ],
 );

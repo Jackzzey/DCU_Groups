@@ -157,7 +157,7 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
 
       final serverUser = await updateUserOnServer(user, fbUser);
 
-      GoRouter.of(context).go('/dashboard');
+      GoRouter.of(context).go('/dashboard'); // don't allow the user back to setup after setup
     } catch (e) {
       debugPrint(e.toString());
       ScaffoldMessenger.of(
