@@ -38,8 +38,9 @@ class Auth {
     final method = forceMethod ?? usePopup;
 
     try {
-      if (!kIsWeb)
+      if (!kIsWeb) {
         throw UnsupportedError('Google sign-in requires Flutter Web.');
+      }
 
       if (method) {
         final result = await _authInstance.signInWithPopup(_provider);

@@ -1,4 +1,9 @@
-// may be pulled from loop
+import 'package:flutter/material.dart';
+
+enum StudyStyle { solo, group, mixed }
+
+enum Weekday { mon, tue, wed, thu, fri, sat, sun }
+
 class Course {
   final String code;
   final String name;
@@ -9,6 +14,24 @@ class Course {
     required this.name,
     required this.semester,
   });
+
+  Map<String, dynamic> toJson() => {
+    'code': code,
+    'name': name,
+    'semester': semester,
+  };
+
+  factory Course.fromJson(Map<String, dynamic> json) {
+    assert(json['code'] is String, 'Course code must be a string');
+    assert(json['name'] is String, 'Course name must be a string');
+    assert(json['semester'] is String, 'Course semester must be a string');
+
+    return Course(
+      code: json['code'],
+      name: json['name'],
+      semester: json['semester'],
+    );
+  }
 }
 
 class AcademicProfile {
@@ -21,18 +44,56 @@ class AcademicProfile {
     required this.year,
     this.courses = const [],
   });
-}
 
-enum StudyStyle { solo, group, mixed }
+  Map<String, dynamic> toJson() => {
+    'degree': degree,
+    'year': year,
+    'courses': courses.map((c) => c.toJson()).toList(),
+  };
+
+  factory AcademicProfile.fromJson(Map<String, dynamic> json) {
+    assert(json['degree'] is String, 'AcademicProfile degree must be a string');
+    assert(json['year'] is int, 'AcademicProfile year must be an int');
+    assert(
+      json['courses'] == null || json['courses'] is List,
+      'AcademicProfile courses must be a list',
+    );
+
+    return AcademicProfile(
+      degree: json['degree'],
+      year: json['year'],
+      courses:
+          (json['courses'] as List<dynamic>?)
+              ?.map((e) => Course.fromJson(e))
+              .toList() ??
+          [],
+    );
+  }
+}
 
 class Availability {
   final List<Weekday> days;
-  final TimeRange time;
+  final TimeRange timeRange;
 
-  const Availability({required this.days, required this.time});
+  const Availability({required this.days, required this.timeRange});
+
+  Map<String, dynamic> toJson() => {
+    'days': days.map((d) => d.name).toList(),
+    'time_range': timeRange.toJson(),
+  };
+
+  factory Availability.fromJson(Map<String, dynamic> json) {
+    assert(json['days'] is List, 'Availability days must be a list');
+    assert(json['time_range'] is Map, 'Availability time_range must be a map');
+
+    return Availability(
+      days: (json['days'] as List<dynamic>)
+          .map((d) => Weekday.values.firstWhere((e) => e.name == d))
+          .toList(),
+      timeRange: TimeRange.fromJson(json['time_range']),
+    );
+  }
 }
-
-enum Weekday { mon, tue, wed, thu, fri, sat, sun }
 
 class TimeRange {
   final int startHour; // 0–23
@@ -42,16 +103,25 @@ class TimeRange {
     : assert(startHour >= 0 && startHour < 24),
       assert(endHour > 0 && endHour <= 24),
       assert(startHour < endHour);
+
+  Map<String, dynamic> toJson() => {
+    'start_hour': startHour,
+    'end_hour': endHour,
+  };
+
+  factory TimeRange.fromJson(Map<String, dynamic> json) {
+    assert(json['start_hour'] is int, 'TimeRange start_hour must be int');
+    assert(json['end_hour'] is int, 'TimeRange end_hour must be int');
+
+    return TimeRange(startHour: json['start_hour'], endHour: json['end_hour']);
+  }
 }
 
 class StudyProfile {
   final StudyStyle style;
-
-  /// Normalized values 0–1
   final double focus;
   final double collaboration;
   final double urgency;
-
   final Availability availability;
 
   const StudyProfile({
@@ -60,70 +130,99 @@ class StudyProfile {
     required this.collaboration,
     required this.urgency,
     required this.availability,
-  }) : assert(focus >= 0 && focus <= 1),
-       assert(collaboration >= 0 && collaboration <= 1),
-       assert(urgency >= 0 && urgency <= 1);
+  });
+
+  Map<String, dynamic> toJson() => {
+    'style': style.name,
+    'focus': focus,
+    'collaboration': collaboration,
+    'urgency': urgency,
+    'availability': availability.toJson(),
+  };
+
+  factory StudyProfile.fromJson(Map<String, dynamic> json) {
+    assert(json['style'] is String, 'StudyProfile style must be a string');
+    assert(json['focus'] is num, 'StudyProfile focus must be numeric');
+    assert(
+      json['collaboration'] is num,
+      'StudyProfile collaboration must be numeric',
+    );
+    assert(json['urgency'] is num, 'StudyProfile urgency must be numeric');
+    assert(
+      json['availability'] is Map,
+      'StudyProfile availability must be a map',
+    );
+
+    return StudyProfile(
+      style: StudyStyle.values.firstWhere((e) => e.name == json['style']),
+      focus: (json['focus'] as num).toDouble(),
+      collaboration: (json['collaboration'] as num).toDouble(),
+      urgency: (json['urgency'] as num).toDouble(),
+      availability: Availability.fromJson(json['availability']),
+    );
+  }
 }
 
 class GroupRoleProfile {
-  /// 0 - 1 scale for all traits
-  final double leadership;     // takes initiative vs supports others
-  final double collaboration;  // works well in teams vs prefers solo
-  final double creativity;     // generates ideas vs follows existing plans
-  final double reliability;    // consistent vs flexible/adaptable
+  final double leadership;
+  final double collaboration;
+  final double creativity;
+  final double reliability;
 
   const GroupRoleProfile({
     required this.leadership,
     required this.collaboration,
     required this.creativity,
     required this.reliability,
-  })  : assert(leadership >= 0 && leadership <= 1),
-        assert(collaboration >= 0 && collaboration <= 1),
-        assert(creativity >= 0 && creativity <= 1),
-        assert(reliability >= 0 && reliability <= 1);
+  });
 
-  /// Optional: convenience method to copy with changes
-  GroupRoleProfile copyWith({
-    double? leadership,
-    double? collaboration,
-    double? creativity,
-    double? reliability,
-  }) {
+  Map<String, dynamic> toJson() => {
+    'leadership': leadership,
+    'collaboration': collaboration,
+    'creativity': creativity,
+    'reliability': reliability,
+  };
+
+  factory GroupRoleProfile.fromJson(Map<String, dynamic> json) {
+    assert(
+      json['leadership'] is num,
+      'GroupRoleProfile leadership must be numeric',
+    );
+    assert(
+      json['collaboration'] is num,
+      'GroupRoleProfile collaboration must be numeric',
+    );
+    assert(
+      json['creativity'] is num,
+      'GroupRoleProfile creativity must be numeric',
+    );
+    assert(
+      json['reliability'] is num,
+      'GroupRoleProfile reliability must be numeric',
+    );
+
     return GroupRoleProfile(
-      leadership: leadership ?? this.leadership,
-      collaboration: collaboration ?? this.collaboration,
-      creativity: creativity ?? this.creativity,
-      reliability: reliability ?? this.reliability,
+      leadership: (json['leadership'] as num).toDouble(),
+      collaboration: (json['collaboration'] as num).toDouble(),
+      creativity: (json['creativity'] as num).toDouble(),
+      reliability: (json['reliability'] as num).toDouble(),
     );
   }
 }
 
-
 class User {
-  final String id;
-
-  /// Identity
+  String firebaseUid;
   String displayName;
   int age;
-
-  /// Academic
   AcademicProfile academic;
-
-  /// Study
   StudyProfile study;
-
-  /// Collaboration
   GroupRoleProfile groupDynamic;
-
-  /// Optional
   String? bio;
   String? pronouns;
-
-  /// Meta (other attr may be needed from DB)
   DateTime createdAt;
 
   User({
-    required this.id,
+    required this.firebaseUid,
     required this.displayName,
     required this.age,
     required this.academic,
@@ -133,4 +232,38 @@ class User {
     this.pronouns,
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
+
+  Map<String, dynamic> toJson() => {
+    'firebase_uid': firebaseUid,
+    'display_name': displayName,
+    'age': age,
+    'pronouns': pronouns,
+    'bio': bio,
+    'academic_profile': academic.toJson(),
+    'study_profile': study.toJson(),
+    'group_role_profile': groupDynamic.toJson(),
+  };
+
+  factory User.fromJson(Map<String, dynamic> json) {
+    debugPrint(json.toString());
+    final firebaseUid = json['firebase_uid'].toString();
+    final displayName = json['display_name']?.toString() ?? '';
+
+    assert(firebaseUid.isNotEmpty, 'firebase_uid must not be empty');
+    assert(displayName.isNotEmpty, 'User display_name must not be empty');
+
+    return User(
+      firebaseUid: firebaseUid,
+      displayName: displayName,
+      age: json['age'],
+      pronouns: json['pronouns']?.toString(),
+      bio: json['bio']?.toString(),
+      academic: AcademicProfile.fromJson(json['academic_profile']),
+      study: StudyProfile.fromJson(json['study_profile']),
+      groupDynamic: GroupRoleProfile.fromJson(json['group_role_profile']),
+      createdAt: json['createdAt'] != null
+          ? DateTime.parse(json['createdAt'])
+          : null,
+    );
+  }
 }
