@@ -4,6 +4,7 @@ import 'package:dcu_groups/screens/dashboard/components/group_cards/card_actions
 import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card.dart';
 import 'package:dcu_groups/screens/dashboard/components/group_cards/group_role_badge.dart';
 import 'package:flutter/material.dart';
+import 'dart:ui';
 
 class GroupCardLandscape extends StatefulWidget with GroupCard {
   @override
@@ -33,14 +34,14 @@ class _GroupCardLandscapeState extends State<GroupCardLandscape> {
             onHoverChanged: (value) => setState(() => _hovering = value),
             child: Column(
               children: [
-                Flexible(
+                Expanded(
                   flex: 7,
                   child: GroupCardImageHeader(
                     groupId: widget.groupId,
                     role: widget.role,
                   ),
                 ),
-                const Flexible(flex: 3, child: GroupCardFooter()),
+                const Expanded(flex: 3, child: GroupCardFooter()),
               ],
             ),
           ),
@@ -81,7 +82,7 @@ class _GroupCardContainer extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: colorScheme.outlineVariant, width: 1),
+              border: Border.all(color: colorScheme.primary, width: 1),
             ),
             child: Card(
               elevation: hovering ? 8 : 4,
@@ -115,7 +116,7 @@ class GroupCardImageHeader extends StatelessWidget {
       children: [
         Positioned.fill(
           child: AsyncImage(
-            url: "https://picsum.photos/200/300?group=$groupId",
+            url: "https://picsum.photos/500/200?group=$groupId",
           ),
         ),
         if (role != null)
@@ -133,29 +134,117 @@ class GroupCardFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final padding = constraints.maxWidth * .05;
+        final padding = constraints.maxWidth * 0.05;
+        final colorScheme = Theme.of(context).colorScheme;
+        const iconSize = 30.0;
 
-        return Padding(
-          padding: EdgeInsets.symmetric(horizontal: padding),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  Text(
-                    "Title",
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    "Subtitle",
-                    style: TextStyle(fontSize: 14, color: Colors.grey),
-                  ),
-                ],
-              ),
+        final maxRowWidth = constraints.maxWidth - padding * 2;
+
+        return Container(
+          decoration: BoxDecoration(
+            color: Colors.white.withAlpha(10),
+            border: BorderDirectional(
+              top: BorderSide(color: colorScheme.primary, width: 1),
             ),
+          ),
+          child: Stack(
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.bottomLeft,
+                    end: Alignment.topRight,
+                    colors: [
+                      colorScheme.inversePrimary.withAlpha(100),
+                      colorScheme.inversePrimary.withAlpha(200),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: padding, vertical: 12),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: maxRowWidth),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(
+                      width: maxRowWidth, // Make Row take all available width
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "Creative Studio",
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: colorScheme.onSurface.withAlpha(240),
+                                  shadows: [
+                                    Shadow(
+                                      color: Colors.black.withAlpha(30),
+                                      blurRadius: 2,
+                                      offset: const Offset(0, 1),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                "Project collaboration",
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: colorScheme.onSurface.withAlpha(180),
+                                ),
+                              ),
+                            ],
+                          ),
+                          Container(
+                            width: iconSize,
+                            height: iconSize,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Colors.white.withAlpha(40),
+                                  Colors.white.withAlpha(10),
+                                ],
+                              ),
+                              border: Border.all(
+                                color: Colors.white.withAlpha(80),
+                                width: 1,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withAlpha(20),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 14,
+                              color: colorScheme.onSurface.withAlpha(220),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         );
       },

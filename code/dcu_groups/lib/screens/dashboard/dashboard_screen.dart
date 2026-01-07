@@ -48,7 +48,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            flex: 1,
+            flex: 2,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.start,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -66,15 +66,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             horizontal: 8,
                             vertical: 4,
                           ),
-                          children: const [
-                            GroupCardLandscape(
+                          children:  [
+                            const GroupCardLandscape(
                               groupId: "1",
                               role: GroupRole.owner,
                             ),
-                            GroupCardLandscape(
+                            const GroupCardLandscape(
                               groupId: "2",
                               role: GroupRole.owner,
                             ),
+                            ElevatedButton(onPressed: (){}, child: Text("Create new"))
                           ],
                         );
                       },
@@ -85,7 +86,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
           Expanded(
-            flex: 2,
+            flex: 3,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -123,7 +124,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
                 Expanded(
-                  flex: 3,
+                  flex: 1,
                   child: Column(
                     children: [
                       sectionHeader(context, "Suggested Groups"),
@@ -133,7 +134,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             final cardIds = [
                               for (int i = 0; i < 16; i++) i.toString(),
                             ];
-                            const minCardWidth = 200.0;
+                            const minCardWidth = 150.0;
 
                             final availableWidth = constraints.maxWidth - 16;
                             final crossAxisCount =

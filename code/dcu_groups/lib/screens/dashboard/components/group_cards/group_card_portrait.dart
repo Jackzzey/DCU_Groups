@@ -116,12 +116,22 @@ class GroupCardPortraitContent extends StatelessWidget {
             url: "https://picsum.photos/200/300?group=$groupId",
           ),
         ),
-        if (role != null)
-          Positioned(
-            top: 8,
-            left: 8,
-            child: GroupRoleBadge(role: role!),
+        Positioned(
+          top: 4,
+          left: 4,
+          right: 4,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (role != null)
+                Flexible(
+                  child: GroupRoleBadge(role: role!),
+                ),
+              const CardActions(),
+            ],
           ),
+        ),
         Positioned(
           left: 0,
           right: 0,
@@ -147,7 +157,6 @@ class GroupCardPortraitContent extends StatelessWidget {
             ),
           ),
         ),
-        const Positioned(top: 8, right: 8, child: CardActions()),
       ],
     );
   }
