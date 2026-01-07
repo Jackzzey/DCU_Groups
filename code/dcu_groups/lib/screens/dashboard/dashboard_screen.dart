@@ -1,4 +1,5 @@
 import 'package:dcu_groups/components/responsive_scaffold.dart';
+import 'package:dcu_groups/models/group.dart';
 import 'package:dcu_groups/screens/interfaces/nav_screen.dart';
 import 'package:dcu_groups/screens/dashboard/components/fade_list_view.dart';
 import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card_landscape.dart';
@@ -66,8 +67,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             vertical: 4,
                           ),
                           children: const [
-                            GroupCardLandscape(groupId: "1"),
-                            GroupCardLandscape(groupId: "2"),
+                            GroupCardLandscape(
+                              groupId: "1",
+                              role: GroupRole.owner,
+                            ),
+                            GroupCardLandscape(
+                              groupId: "2",
+                              role: GroupRole.owner,
+                            ),
                           ],
                         );
                       },
@@ -100,7 +107,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   vertical: 4,
                                 ),
                                 children: const [
-                                  GroupCardListItem(groupId: "1"),
+                                  GroupCardListItem(
+                                    groupId: "1",
+                                    role: GroupRole.member,
+                                  ),
                                   GroupCardListItem(groupId: "2"),
                                   GroupCardListItem(groupId: "3"),
                                 ],
@@ -142,7 +152,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 for (var id in cardIds)
                                   SizedBox(
                                     width: itemWidth,
-                                    child: GroupCardPortrait(groupId: id),
+                                    child: GroupCardPortrait(
+                                      groupId: id,
+                                      role: GroupRole.member,
+                                    ),
                                   ),
                               ],
                             );

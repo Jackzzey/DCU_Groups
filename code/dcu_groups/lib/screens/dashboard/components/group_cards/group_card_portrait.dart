@@ -1,12 +1,21 @@
 import 'package:dcu_groups/components/async_image.dart';
+import 'package:dcu_groups/models/group.dart';
 import 'package:dcu_groups/screens/dashboard/components/group_cards/card_actions.dart';
 import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card.dart';
+import 'package:dcu_groups/screens/dashboard/components/group_cards/group_role_badge.dart';
 import 'package:flutter/material.dart';
 
 class GroupCardPortrait extends StatefulWidget with GroupCard {
   @override
   final String groupId;
-  const GroupCardPortrait({super.key, required this.groupId});
+  @override
+  final GroupRole? role;
+
+  const GroupCardPortrait({
+    super.key,
+    required this.groupId,
+    this.role,
+  });
 
   @override
   State<GroupCardPortrait> createState() => _GroupCardPortraitState();
@@ -17,97 +26,129 @@ class _GroupCardPortraitState extends State<GroupCardPortrait> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final translucentColor = colorScheme.surface;
-
     return Center(
       child: Padding(
-        padding: EdgeInsets.all(8),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: constraints.maxWidth,
-                maxHeight: constraints.maxHeight,
-              ),
-              child: AspectRatio(
-                aspectRatio: 2 / 3,
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => widget.onCardClick(context),
-                    onHover: (hovering) => setState(() => _hovering = hovering),
-                    hoverColor: Colors.transparent,
-                    child: AnimatedScale(
-                      scale: _hovering ? 1.01 : 1.0,
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeInOut,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: colorScheme.outlineVariant,
-                            width: 1,
-                          ),
-                        ),
-                        child: Card(
-                          elevation: _hovering ? 8 : 4,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          margin: EdgeInsets.zero,
-                          child: Stack(
-                            children: [
-                              Positioned.fill(
-                                child: AsyncImage(
-                                  url:
-                                      "https://picsum.photos/200/300?group=${widget.groupId}",
-                                ),
-                              ),
-                              Positioned(
-                                left: 0,
-                                right: 0,
-                                bottom: 0,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Colors.transparent,
-                                        translucentColor,
-                                      ],
-                                    ),
-                                  ),
-                                  padding: const EdgeInsets.all(16),
-                                  child: Text(
-                                    "Title",
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Positioned(
-                                top: 8,
-                                right: 8,
-                                child: CardActions(),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
+        padding: const EdgeInsets.all(8),
+        child: AspectRatio(
+          aspectRatio: 2 / 3,
+          child: _GroupCardContainer(
+            hovering: _hovering,
+            onTap: () => widget.onCardClick(context),
+            onHoverChanged: (value) => setState(() => _hovering = value),
+            child: GroupCardPortraitContent(
+              groupId: widget.groupId,
+              role: widget.role,
+            ),
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _GroupCardContainer extends StatelessWidget {
+  final bool hovering;
+  final VoidCallback onTap;
+  final ValueChanged<bool> onHoverChanged;
+  final Widget child;
+
+  const _GroupCardContainer({
+    required this.hovering,
+    required this.onTap,
+    required this.onHoverChanged,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        onHover: onHoverChanged,
+        hoverColor: Colors.transparent,
+        child: AnimatedScale(
+          scale: hovering ? 1.01 : 1.0,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeInOut,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: colorScheme.outlineVariant, width: 1),
+            ),
+            child: Card(
+              elevation: hovering ? 8 : 4,
+              margin: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class GroupCardPortraitContent extends StatelessWidget {
+  final String groupId;
+  final GroupRole? role;
+
+  const GroupCardPortraitContent({
+    super.key,
+    required this.groupId,
+    required this.role,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: AsyncImage(
+            url: "https://picsum.photos/200/300?group=$groupId",
+          ),
+        ),
+        if (role != null)
+          Positioned(
+            top: 8,
+            left: 8,
+            child: GroupRoleBadge(role: role!),
+          ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.transparent,
+                  colorScheme.surface,
+                ],
+              ),
+            ),
+            child: const Text(
+              "Title",
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ),
+        const Positioned(top: 8, right: 8, child: CardActions()),
+      ],
     );
   }
 }
