@@ -118,6 +118,6 @@ REST_FRAMEWORK = {
 }
 
 CORS_ALLOWED_ORIGINS = [
-    env("FLUTTER_HOST"),   # your Flutter dev server
+    env("FLUTTER_HOST"),   
     "http://127.0.0.1:4567",
 ]

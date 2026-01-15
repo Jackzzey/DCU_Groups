@@ -65,7 +65,6 @@ class UserViewSet(viewsets.ModelViewSet):
         return Response(serializer.data)
 
     def create(self, request, *args, **kwargs):
-        # User is always created automatically; do not allow manual creation
         return Response({"detail": "User already created automatically"}, status=200)
 
     def partial_update(self, request, *args, **kwargs):
@@ -77,12 +76,19 @@ class UserViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
-    @action(detail=False, methods=['patch'])
+    @action(detail=False, methods=['get', 'patch'])
     def me(self, request):
-        """PATCH /users/me/ to update the authenticated user."""
+        """GET / PATCH /users/me/ for the authenticated user."""
         user = request.user
-        serializer = self.get_serializer(user, data=request.data, partial=True)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(serializer.data)
+
+        if request.method == 'GET':
+            serializer = self.get_serializer(user)
+            return Response(serializer.data)
+
+        elif request.method == 'PATCH':
+            serializer = self.get_serializer(user, data=request.data, partial=True)
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
+            return Response(serializer.data)
+    
     
