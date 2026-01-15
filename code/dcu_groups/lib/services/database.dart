@@ -10,10 +10,10 @@ class Database {
   final Server _server = Server.instance;
 
   // Fetch all users (these are possible solutions)
-  Future<List<Map<String, dynamic>>> getUsers() async {
-    final data = await _server.get('/users/');
-    return (data as List).map((e) => e as Map<String, dynamic>).toList();
-  }
+  // Future<List<Map<String, dynamic>>> getUsers() async {
+  //   final data = await _server.get('/users/', );
+  //   return (data as List).map((e) => e as Map<String, dynamic>).toList();
+  // }
 
   // Create a new user
   Future<Map<String, dynamic>> createUser(Map<String, dynamic> userData) async {

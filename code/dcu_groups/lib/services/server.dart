@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class Server {
-  final String baseUrl = 'http://lenny.tailcd756f.ts.net'; // test
+  final String baseUrl = 'http://localhost:8000'; // test
   //final String baseUrl = 'some google run instance'; // prod
 
   // Private constructor
@@ -13,9 +13,9 @@ class Server {
   static Server get instance => _instance;
 
   // GET request
-  Future<Map<String, dynamic>> get(String endpoint) async {
+  Future<Map<String, dynamic>> get(String endpoint, Map<String, String>? headers) async {
     final url = Uri.parse('$baseUrl$endpoint');
-    final response = await http.get(url);
+    final response = await http.get(url, headers: headers);
 
     if (response.statusCode == 200) {
       return jsonDecode(response.body);

@@ -19,7 +19,7 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
   late User user;
 
   static const String apiBaseUrl =
-      'http://localhost:4567/api';
+      'http://localhost:8000/api';
 
   @override
   void initState() {
@@ -156,6 +156,7 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
       if (fbUser == null) throw Exception('No Firebase user');
 
       final serverUser = await updateUserOnServer(user, fbUser);
+      debugPrint(serverUser.toString());
 
       GoRouter.of(context).go('/dashboard'); // don't allow the user back to setup after setup
     } catch (e) {

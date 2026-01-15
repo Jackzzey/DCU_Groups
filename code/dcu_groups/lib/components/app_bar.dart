@@ -1,5 +1,6 @@
 import 'package:dcu_groups/classes/auth.dart';
 import 'package:dcu_groups/components/profile.dart';
+import 'package:dcu_groups/services/server.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -36,6 +37,16 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
                     : 'Not signed in',
                 onPressed: () async {
                   if (user != null) {
+                    final fbUser = FirebaseAuth.instance.currentUser;
+                    if (fbUser == null) throw Exception('No Firebase user');
+                    final idToken = await fbUser.getIdToken();
+                    final headers = {
+                      'Content-Type': 'application/json',
+                      'Authorization': 'Bearer $idToken',
+                    };
+                    debugPrint(
+                      (await Server.instance.get("/api/users/me", headers)).toString(),
+                    );
                     await Profile.show(
                       context,
                       name: user.displayName ?? '',
