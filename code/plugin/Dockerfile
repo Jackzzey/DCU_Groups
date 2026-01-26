@@ -1,3 +1,4 @@
+# Use the official PHP 8.4 image as a base
 FROM php:8.4-apache
 
 # Install necessary extensions, Apache mod_rewrite, Composer, PostgreSQL extension, OPcache, and cron
