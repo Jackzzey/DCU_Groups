@@ -28,7 +28,6 @@ services:
       MOODLE_DB_NAME: moodle
       MOODLE_DB_USER: moodle
       MOODLE_DB_PASSWORD: moodlepassword
-      MOODLE_URL: http://localhost
     volumes:
       - moodledata:/var/www/moodledata
       - ./myplugin:/var/www/html/blocks/myplugin
