@@ -20,12 +20,41 @@ environ.Env.read_env(BASE_DIR / ".env")
 DEBUG = env("DEBUG")
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 
+print(f"DEBUG = {DEBUG}") 
 
-# Application definition
+# needs changing
+ALLOWED_HOSTS = [
+    "revtrov-pc.tailcdc80.ts.net",
+    "revtrov-pc.tailcdc80.ts.net:8082",
+    
+    "localhost",
+    "localhost:8082",
+    "127.0.0.1",
+    "127.0.0.1:8082",
+    
+    "server",
+    "server:8082",
+    "django-server",
+    "django-server:8082",
+    "moodle-app",
+    "moodle-app:80",
+    "moodle",
+    "moodle:8080",
+    
+    "172.20.0.3",
+    "172.20.0.3:8082",
+    "172.20.0.2",
+    "172.20.0.2:80",
+    
+    "*",
+]
+
+print(f"ALLOWED_HOSTS = {ALLOWED_HOSTS}")
+
 
 INSTALLED_APPS = [
     "django_app",
-  'corsheaders',
+    "corsheaders",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -38,7 +67,7 @@ INSTALLED_APPS = [
 AUTH_USER_MODEL = "django_app.User"
 
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware',
+    "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -70,10 +99,6 @@ WSGI_APPLICATION = "django_project.wsgi.application"
 
 DATABASES = {"default": env.db()}
 
-
-# Password validation
-# https://docs.djangoproject.com/en/5.1/ref/settings/#auth-password-validators
-
 AUTH_PASSWORD_VALIDATORS = [
     {
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
@@ -89,35 +114,79 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-
-# Internationalization
-# https://docs.djangoproject.com/en/5.1/topics/i18n/
-
 LANGUAGE_CODE = "en-us"
-
 TIME_ZONE = "UTC"
-
 USE_I18N = True
-
 USE_TZ = True
 
-
-# Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/5.1/howto/static-files/
-
 STATIC_URL = "static/"
-
-# Default primary key field type
-# https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ("django_app.auth.firebase.FirebaseAuthentication",),
+    "DEFAULT_AUTHENTICATION_CLASSES": (
+        "django_app.auth.firebase.FirebaseAuthentication",
+    ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
 }
 
-CORS_ALLOWED_ORIGINS = [
-    env("FLUTTER_HOST"),   
-    "http://127.0.0.1:4567",
+CORS_ALLOW_ALL_ORIGINS = True  # needs changing
+CORS_ALLOW_CREDENTIALS = True
+
+CSRF_TRUSTED_ORIGINS = [
+    "http://localhost:8080",
+    "http://localhost:8082",
+    "http://127.0.0.1:8080",
+    "http://127.0.0.1:8082",  
+    "http://moodle-app:80",
+    "http://moodle:8080",
+    "http://moodle:8082",
+    "http://server:8080",
+    "http://server:8082",
+    "http://django-server:8082",
+    "http://revtrov-pc.tailcdc80.ts.net:8080",
+    "http://revtrov-pc.tailcdc80.ts.net:8082",
 ]
+
+if not DEBUG:
+    # Security settings for production
+    SECURE_BROWSER_XSS_FILTER = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = "DENY"
+
+    SECURE_SSL_REDIRECT = False  # Set to True if using HTTPS
+    SESSION_COOKIE_SECURE = False  # Set to True if using HTTPS
+    CSRF_COOKIE_SECURE = False  # Set to True if using HTTPS
+
+class DebugMiddleware:
+    def __init__(self, get_response):
+        self.get_response = get_response
+        
+    def __call__(self, request):
+        print(f"\n=== REQUEST DEBUG ===")
+        print(f"Host header: {request.get_host()}")
+        print(f"Path: {request.path}")
+        print(f"ALLOWED_HOSTS contains host: {request.get_host() in ALLOWED_HOSTS}")
+        print(f"Full ALLOWED_HOSTS: {ALLOWED_HOSTS}")
+        print("=====================\n")
+        
+        response = self.get_response(request)
+        return response
+
+MIDDLEWARE.insert(0, "django_project.settings.DebugMiddleware")
+
+import logging
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': 'DEBUG',
+    },
+}
