@@ -1,30 +1,34 @@
-# myapp/views/student_sync.py
-
 import json
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.db import transaction
 from django.conf import settings
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.authentication import TokenAuthentication
+from rest_framework.permissions import IsAuthenticated
 
-from ..models import Student 
+from ..models import Student
 
 
 @csrf_exempt
 def sync_students_view(request):
-    """Endpoint for Moodle to POST student data for grouping."""
+    print("=== REQUEST DEBUG ===")
+    print("Method:", request.method)
+    print("Headers:", request.headers)
+    print("Body:", request.body.decode('utf-8'))
+    print("===================")
+
     if request.method != "POST":
         return JsonResponse(
             {"status": "error", "message": "Method not allowed"},
             status=405,
         )
-    auth_header = request.headers.get("X-Moodle-Token")
-    expected_secret = settings.MOODLE_SHARED_SECRET 
-
-    if auth_header != expected_secret:
-        return JsonResponse(
-            {"status": "error", "message": "Forbidden"},
-            status=403,
-        )
+    
+    auth = request.headers.get("Authorization", "")
+    token = auth.replace("Bearer ", "")
+    print(token,settings.MOODLE_SECRET)
+    if token != settings.MOODLE_SECRET:
+        return JsonResponse({"error": "Unauthorized"}, status=401)
 
     try:
         data = json.loads(request.body)

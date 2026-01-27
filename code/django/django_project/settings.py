@@ -29,30 +29,18 @@ os.makedirs(os.path.join(BASE_DIR, 'static'), exist_ok=True)
 # don't run with debug turned on in production!
 DEBUG = env("DEBUG")
 SECRET_KEY = env("DJANGO_SECRET_KEY")
-MOODLE_SHARED_SECRET = env("MOODLE_SECRET")
+MOODLE_SECRET = env("MOODLE_SECRET")
 
 print(f"DEBUG = {DEBUG}")
 
 # needs changing
 ALLOWED_HOSTS = [
-    "revtrov-pc.tailcdc80.ts.net",
-    "revtrov-pc.tailcdc80.ts.net:8082",
     "localhost",
     "localhost:8082",
-    "127.0.0.1",
-    "127.0.0.1:8082",
     "server",
     "server:8082",
-    "django-server",
-    "django-server:8082",
     "moodle-app",
-    "moodle-app:80",
-    "moodle",
-    "moodle:8080",
-    "172.20.0.3",
-    "172.20.0.3:8082",
-    "172.20.0.2",
-    "172.20.0.2:80",
+    "moodle-app:8080",
     "*",
 ]
 
@@ -143,16 +131,9 @@ CORS_ALLOW_CREDENTIALS = True
 CSRF_TRUSTED_ORIGINS = [
     "http://localhost:8080",
     "http://localhost:8082",
-    "http://127.0.0.1:8080",
-    "http://127.0.0.1:8082",
-    "http://moodle-app:80",
-    "http://moodle:8080",
-    "http://moodle:8082",
+    "http://moodle-app:8080",
     "http://server:8080",
-    "http://server:8082",
-    "http://django-server:8082",
-    "http://revtrov-pc.tailcdc80.ts.net:8080",
-    "http://revtrov-pc.tailcdc80.ts.net:8082",
+    "http://server:8082"
 ]
 
 if not DEBUG:

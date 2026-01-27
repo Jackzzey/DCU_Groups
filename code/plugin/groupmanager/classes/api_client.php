@@ -1,7 +1,9 @@
 <?php
+namespace block_groupmanager;
 defined('MOODLE_INTERNAL') || die();
 
-class block_groupmanager_api_client {
+// ryans original api tester just rename to block_groupmanager_api_client and change the code back in block_groupmanager to get this
+class block_groupmanager_api_client_test {
     public function fetch($url) {
         $context = stream_context_create([
             'http' => [
@@ -96,5 +98,92 @@ class block_groupmanager_api_client {
             'response' => $response,
             'error' => null,
         ];
+    }
+}
+
+use context_course;
+class api_client {
+    public static function build_payload($user, $course = null) {
+        $data = [
+            'user'      => self::user_data($user),
+            'course'    => [],
+        ];
+
+        if ($course && isset($course->id) && $course->id != SITEID) {
+            $courses = [$course];
+            } else {
+                $courses = \enrol_get_users_courses($user->id, true);
+            }
+
+        foreach ($courses as $c) {
+            $context = context_course::instance($c->id);
+            $roles = get_user_roles($context, $user->id);
+
+            $courseData = [
+                'course'    => self::course_data($c),
+                'roles'     => array_map(fn($r) => $r->shortname, $roles),
+            ];
+
+            if (self::is_teacher($roles)) {
+                $courseData['students'] = self::students_in_course($context);
+            }
+
+            $data['courses'][] = $courseData;
+        }
+
+        return $data;
+    }
+
+    private static function is_teacher($roles) {
+        foreach ($roles as $role) {
+            if (in_array($role->shortname, ['editingteacher', 'teacher'])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static function students_in_course($context) {
+        $users = get_enrolled_users($context, 'moodle/course:view');
+
+        return array_map([self::class, 'user_data'], $users);
+    }
+
+    private static function user_data($u) {
+        return [
+            'id'        => $u->id,
+            'username'  => $u->username,
+            'email'     => $u->email,
+            'firstname' => $u->firstname,
+            'lastname'  => $u->lastname,
+        ];
+    }
+    
+    private static function course_data($c) {
+        return [
+            'id'        => $c->id,
+            'fullname'  => $c->fullname,
+            'shortname' => $c->shortname,
+        ];
+    }
+
+    public static function send_to_django($payload) {
+        global $CFG;
+
+        $url = block_groupmanager_get_default_api_url();
+        if (!$url) {
+            debugging("error no url for django");
+            return;
+        }
+
+        $curl = new \curl([
+            'timeout' => 10,
+        ]);
+
+        $curl->setHeader([
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . get_config('block_groupmanager', 'api_token'),
+        ]);
+        $curl->post($url, json_encode($payload));
     }
 }
