@@ -30,7 +30,7 @@ class block_groupmanager_renderer {
     
     private function render_debug_info($default_url) {
         return html_writer::div(
-            html_writer::tag('h4', 'Debug Information:') .
+            html_writer::tag('h4', 'Debug information:') .
             html_writer::tag('p', 'Default API URL: ' . $default_url),
             'block-groupmanager-debug'
         );
@@ -192,7 +192,7 @@ class block_groupmanager_renderer {
         require_once($CFG->dirroot . '/blocks/groupmanager/lib.php');
         
         $endpoints = block_groupmanager_get_batch_endpoints();
-        $base_url = 'http://server:8082/';
+        $base_url = 'http://django-server:8082/';
         
         $form = html_writer::start_tag('form', ['method' => 'POST']);
         $form .= html_writer::empty_tag('input', [
