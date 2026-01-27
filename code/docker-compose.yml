@@ -28,6 +28,7 @@ services:
 
   db_postgres:
     image: postgres:16
+    container_name: db_postgres
     env_file:
       - ./django/.env 
     ports:

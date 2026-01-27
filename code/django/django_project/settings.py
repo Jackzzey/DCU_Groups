@@ -16,22 +16,31 @@ env = environ.Env(
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
+
+import os
+
+STATIC_URL = "/static/"
+STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
+STATICFILES_DIRS = [
+    os.path.join(BASE_DIR, "static"),
+]
+os.makedirs(os.path.join(BASE_DIR, 'static'), exist_ok=True)
+
 # don't run with debug turned on in production!
 DEBUG = env("DEBUG")
 SECRET_KEY = env("DJANGO_SECRET_KEY")
+MOODLE_SHARED_SECRET = env("MOODLE_SECRET")
 
-print(f"DEBUG = {DEBUG}") 
+print(f"DEBUG = {DEBUG}")
 
 # needs changing
 ALLOWED_HOSTS = [
     "revtrov-pc.tailcdc80.ts.net",
     "revtrov-pc.tailcdc80.ts.net:8082",
-    
     "localhost",
     "localhost:8082",
     "127.0.0.1",
     "127.0.0.1:8082",
-    
     "server",
     "server:8082",
     "django-server",
@@ -40,12 +49,10 @@ ALLOWED_HOSTS = [
     "moodle-app:80",
     "moodle",
     "moodle:8080",
-    
     "172.20.0.3",
     "172.20.0.3:8082",
     "172.20.0.2",
     "172.20.0.2:80",
-    
     "*",
 ]
 
@@ -62,6 +69,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    "drf_yasg",
 ]
 
 AUTH_USER_MODEL = "django_app.User"
@@ -96,7 +104,7 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = "django_project.wsgi.application"
-
+print(env.db())
 DATABASES = {"default": env.db()}
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -119,7 +127,6 @@ TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -137,7 +144,7 @@ CSRF_TRUSTED_ORIGINS = [
     "http://localhost:8080",
     "http://localhost:8082",
     "http://127.0.0.1:8080",
-    "http://127.0.0.1:8082",  
+    "http://127.0.0.1:8082",
     "http://moodle-app:80",
     "http://moodle:8080",
     "http://moodle:8082",
@@ -158,10 +165,11 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = False  # Set to True if using HTTPS
     CSRF_COOKIE_SECURE = False  # Set to True if using HTTPS
 
+
 class DebugMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
-        
+
     def __call__(self, request):
         print(f"\n=== REQUEST DEBUG ===")
         print(f"Host header: {request.get_host()}")
@@ -169,24 +177,25 @@ class DebugMiddleware:
         print(f"ALLOWED_HOSTS contains host: {request.get_host() in ALLOWED_HOSTS}")
         print(f"Full ALLOWED_HOSTS: {ALLOWED_HOSTS}")
         print("=====================\n")
-        
+
         response = self.get_response(request)
         return response
+
 
 MIDDLEWARE.insert(0, "django_project.settings.DebugMiddleware")
 
 import logging
 
 LOGGING = {
-    'version': 1,
-    'disable_existing_loggers': False,
-    'handlers': {
-        'console': {
-            'class': 'logging.StreamHandler',
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
         },
     },
-    'root': {
-        'handlers': ['console'],
-        'level': 'DEBUG',
+    "root": {
+        "handlers": ["console"],
+        "level": "DEBUG",
     },
 }

@@ -3,8 +3,8 @@ from django.core.exceptions import ValidationError
 from django.conf import settings
 from django.core.validators import MinValueValidator, MaxValueValidator
 from .user_models import Course
+from .user_models import User
 
-User = settings.AUTH_USER_MODEL
 
 class Project(models.Model):
     title = models.CharField(max_length=200)
