@@ -1,6 +1,6 @@
 import uuid
 from rest_framework import serializers
-from .models import (
+from django_app.models import (
     User,
     AcademicProfile,
     StudyProfile,
@@ -47,7 +47,7 @@ class AcademicProfileSerializer(serializers.ModelSerializer):
 class TimeRangeSerializer(serializers.ModelSerializer):
     class Meta:
         model = TimeRange
-        fields = ["start_hour", "end_hour"]
+        fields = ["start_time", "end_time"]
 
 
 class AvailabilitySerializer(serializers.ModelSerializer):
@@ -55,7 +55,7 @@ class AvailabilitySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Availability
-        fields = ["days", "time_range"]
+        fields = ["id", "weekday","time_range"]
 
     def create(self, validated_data):
         time_data = validated_data.pop("time_range")

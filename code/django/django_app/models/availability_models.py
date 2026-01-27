@@ -1,9 +1,7 @@
 from django.db import models
 from django.core.exceptions import ValidationError
 from django.conf import settings
-
-
-User = settings.AUTH_USER_MODEL
+from .user_models import User
 
 class Weekday(models.TextChoices):
     MON = "mon", "Monday"
@@ -45,4 +43,20 @@ class Availability(models.Model):
       ]
 
     def __str__(self):
-        return f"{self.days} {self.time_range}"
+        return f"{self.weekday} {self.time_range}"
+
+class StudyProfile(models.Model):
+    class StudyStyle(models.TextChoices):
+        SOLO = "solo", "Solo"
+        GROUP = "group", "Group"
+        MIXED = "mixed", "Mixed"
+
+    style = models.CharField(max_length=10, choices=StudyStyle.choices)
+    focus = models.FloatField() 
+    collaboration = models.FloatField()  
+    urgency = models.FloatField()  
+    availability = models.OneToOneField(Availability, on_delete=models.CASCADE, null=True)
+
+    def __str__(self):
+        return f"{self.style} (Focus: {self.focus}, Collab: {self.collaboration})"
+
