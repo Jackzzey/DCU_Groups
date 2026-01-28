@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 class Auth {
   Auth._();
 
-  static FirebaseAuth _authInstance = FirebaseAuth.instance;
+  static final FirebaseAuth _authInstance = FirebaseAuth.instance;
   static Stream<User?>? _authStateStream;
 
   static final GoogleAuthProvider _provider = GoogleAuthProvider()

@@ -87,15 +87,15 @@ class UserViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get", "patch"])
     def me(self, request):
-        """GET / PATCH /users/me/ for the authenticated user."""
         user = request.user
-
-        if request.method == "GET":
-            serializer = self.get_serializer(user)
-            return Response(serializer.data)
-
-        elif request.method == "PATCH":
+        if request.method == "PATCH":
+            print("Incoming PATCH data:", request.data)
             serializer = self.get_serializer(user, data=request.data, partial=True)
-            serializer.is_valid(raise_exception=True)
+            if not serializer.is_valid():
+                print("Serializer errors:", serializer.errors)
+                return Response(serializer.errors, status=400)
             serializer.save()
             return Response(serializer.data)
+        serializer = self.get_serializer(user)
+        return Response(serializer.data)
+

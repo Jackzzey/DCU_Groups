@@ -1,3 +1,4 @@
+import 'package:dcu_groups/components/moodle_sync_card.dart';
 import 'package:dcu_groups/components/responsive_scaffold.dart';
 import 'package:dcu_groups/screens/interfaces/nav_screen.dart';
 import 'package:dcu_groups/screens/types/screen_info.dart';
@@ -5,7 +6,7 @@ import 'package:flutter/material.dart';
 
 class AcademicScreen extends StatefulWidget implements NavScreen {
   const AcademicScreen({super.key});
-  
+
   @override
   final String title = "Academia";
 
@@ -24,7 +25,7 @@ class _AcademicScreenState extends State<AcademicScreen> {
   Widget build(BuildContext context) {
     return ResponsiveScaffold(
       title: widget.title,
-      body: const Center(child: Text("Academic Content")),
+      body: Center(child: MoodleSyncCard()),
       showFab: false,
     );
   }

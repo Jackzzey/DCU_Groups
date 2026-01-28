@@ -3,6 +3,8 @@ from rest_framework.routers import DefaultRouter
 from django.http import JsonResponse
 from .views.student_sync import sync_students_view
 from .views import UserViewSet 
+
+
 router = DefaultRouter()
 router.register(r'users', UserViewSet, basename='user')
 

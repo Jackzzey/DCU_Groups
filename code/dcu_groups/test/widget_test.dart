@@ -1,7 +1,5 @@
-import 'package:dcu_groups/screens/barrel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:dcu_groups/classes/auth.dart';
 
 class FakeUser extends Fake implements User {
   @override

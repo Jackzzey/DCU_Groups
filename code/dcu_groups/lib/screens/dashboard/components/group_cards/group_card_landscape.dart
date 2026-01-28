@@ -4,7 +4,6 @@ import 'package:dcu_groups/screens/dashboard/components/group_cards/card_actions
 import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card.dart';
 import 'package:dcu_groups/screens/dashboard/components/group_cards/group_role_badge.dart';
 import 'package:flutter/material.dart';
-import 'dart:ui';
 
 class GroupCardLandscape extends StatefulWidget with GroupCard {
   @override

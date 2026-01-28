@@ -68,14 +68,14 @@ class _IdentityStepState extends State<IdentityStep> {
             'Your Identity',
             style: theme.textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.bold,
-              color: colors.onBackground,
+              color: colors.onSurface,
             ),
           ),
           const SizedBox(height: 8),
           Text(
             'Tell us a bit about yourself',
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: colors.onBackground.withAlpha(150),
+              color: colors.onSurface.withAlpha(150),
             ),
           ),
           const SizedBox(height: 32),
@@ -117,7 +117,7 @@ class _IdentityStepState extends State<IdentityStep> {
 
                       // Age Field
                       DropdownButtonFormField<int>(
-                        value: (_age != null && _age! >= 18 && _age! <= 100)
+                        initialValue: (_age != null && _age! >= 18 && _age! <= 100)
                             ? _age
                             : null,
                         decoration: InputDecoration(

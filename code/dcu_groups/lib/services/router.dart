@@ -5,15 +5,9 @@ import 'package:dcu_groups/screens/group/group_screen.dart';
 import 'package:dcu_groups/screens/settings/settings_screen.dart';
 import 'package:go_router/go_router.dart';
 
-
-
 final router = GoRouter(
-  
   routes: [
-    GoRoute(
-      path: '/',
-      builder: (context, state) => const DashboardScreen(),
-    ),
+    GoRoute(path: '/', builder: (context, state) => const DashboardScreen()),
     GoRoute(
       path: '/dashboard',
       builder: (context, state) => const DashboardScreen(),
@@ -28,7 +22,14 @@ final router = GoRouter(
     ),
     GoRoute(
       path: '/user/setup',
-      builder: (context, state) => const UserSetupFlow(),
+      builder: (context, state) => UserSetupFlow(currentStep: 'auth'),
+    ),
+    GoRoute(
+      path: '/user/setup/:step',
+      builder: (context, state) {
+        final step = state.pathParameters['step']!;
+        return UserSetupFlow(currentStep: step);
+      },
     ),
     GoRoute(
       path: '/group/:groupId',
