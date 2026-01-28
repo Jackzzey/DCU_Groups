@@ -1,5 +1,7 @@
+import 'package:dcu_groups/components/moodle_sync_card.dart';
 import 'package:flutter/material.dart';
 import 'package:dcu_groups/models/user.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 const List<String> dummyDegrees = [
   'Computer Science',
@@ -30,7 +32,6 @@ class _AcademicStepState extends State<AcademicStep> {
   String? _selectedDegree;
   int? _selectedYear;
   List<Course> _courses = [];
-  bool _isLoading = false;
 
   final List<DropdownMenuItem<String>> _degreeItems = dummyDegrees
       .map((d) => DropdownMenuItem(value: d, child: Text(d)))
@@ -80,26 +81,6 @@ class _AcademicStepState extends State<AcademicStep> {
     );
   }
 
-  Future<void> _syncWithMoodle() async {
-    setState(() => _isLoading = true);
-    await Future.delayed(const Duration(seconds: 2));
-    _selectedDegree = 'Computer Science';
-    _selectedYear = 2;
-    _updateCourses();
-    _updateUser();
-    setState(() => _isLoading = false);
-
-    if (mounted) {
-      final theme = Theme.of(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Successfully synced with Moodle!'),
-          backgroundColor: theme.colorScheme.secondary,
-        ),
-      );
-    }
-  }
-
   bool get _isFormValid => _selectedDegree != null && _selectedYear != null;
 
   @override
@@ -115,14 +96,14 @@ class _AcademicStepState extends State<AcademicStep> {
           'Academic Details',
           style: theme.textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.bold,
-            color: colors.onBackground,
+            color: colors.onSurface,
           ),
         ),
         const SizedBox(height: 8),
         Text(
           'Fill in your academic information or sync from Moodle',
           style: theme.textTheme.bodyMedium?.copyWith(
-            color: colors.onBackground.withAlpha(150),
+            color: colors.onSurface.withAlpha(150),
           ),
         ),
         const SizedBox(height: 32),
@@ -145,7 +126,7 @@ class _AcademicStepState extends State<AcademicStep> {
         const SizedBox(width: 48),
         Container(width: 1, height: 400, color: colors.onSurface.withAlpha(30)),
         const SizedBox(width: 48),
-        Expanded(child: _buildSyncOption(colors)),
+        Expanded(child: MoodleSyncCard()),
       ],
     );
   }
@@ -172,7 +153,7 @@ class _AcademicStepState extends State<AcademicStep> {
           ],
         ),
         const SizedBox(height: 32),
-        _buildSyncOption(colors),
+        MoodleSyncCard(),
         const SizedBox(height: 24),
       ],
     );
@@ -207,7 +188,7 @@ class _AcademicStepState extends State<AcademicStep> {
             ),
             const SizedBox(height: 24),
             DropdownButtonFormField<String>(
-              value: _selectedDegree,
+              initialValue: _selectedDegree,
               decoration: InputDecoration(
                 labelText: 'Degree Program',
                 border: OutlineInputBorder(
@@ -226,7 +207,7 @@ class _AcademicStepState extends State<AcademicStep> {
             ),
             const SizedBox(height: 20),
             DropdownButtonFormField<int>(
-              value: _selectedYear,
+              initialValue: _selectedYear,
               decoration: InputDecoration(
                 labelText: 'Year of Study',
                 border: OutlineInputBorder(
@@ -320,88 +301,6 @@ class _AcademicStepState extends State<AcademicStep> {
                   ),
                 ),
                 child: const Text('Continue', style: TextStyle(fontSize: 16)),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSyncOption(ColorScheme colors) {
-    final theme = Theme.of(context);
-    return Card(
-      color: colors.surface,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: colors.onSurface.withAlpha(30)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.sync, size: 64, color: colors.primary.withAlpha(175)),
-            const SizedBox(height: 24),
-            Text(
-              'Quick Sync',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: colors.onSurface,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Automatically import your degree, year, and courses from Moodle',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                color: colors.onSurface.withAlpha(160),
-              ),
-            ),
-            const SizedBox(height: 32),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _isLoading ? null : _syncWithMoodle,
-                icon: _isLoading
-                    ? SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation(colors.onPrimary),
-                        ),
-                      )
-                    : Icon(
-                        Icons.cloud_download_outlined,
-                        color: colors.onPrimary,
-                      ),
-                label: Text(
-                  _isLoading ? 'Syncing...' : 'Sync with Moodle',
-                  style: TextStyle(fontSize: 16, color: colors.onPrimary),
-                ),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  backgroundColor: colors.primary,
-                  foregroundColor: colors.onPrimary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  disabledBackgroundColor: colors.primary.withAlpha(100),
-                  disabledForegroundColor: colors.onPrimary.withAlpha(150),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-            Text(
-              'This will overwrite any manually entered data',
-              style: TextStyle(
-                fontSize: 12,
-                color: colors.onSurface.withAlpha(140),
-                fontStyle: FontStyle.italic,
               ),
             ),
           ],

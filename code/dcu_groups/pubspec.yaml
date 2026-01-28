@@ -30,6 +30,7 @@ environment:
 dependencies:
   go_router: ^14.0.0
   shared_preferences: ^2.5.4
+  url_launcher: ^6.2.5
   flutter:
     sdk: flutter
 
@@ -41,6 +42,8 @@ dependencies:
   http: ^1.6.0
 
 dev_dependencies:
+  test: any
+  http: any
   flutter_test:
     sdk: flutter
 

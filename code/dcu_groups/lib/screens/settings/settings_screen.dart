@@ -5,6 +5,7 @@ import 'package:dcu_groups/screens/interfaces/nav_screen.dart';
 import 'package:dcu_groups/screens/settings/classes/settings.dart';
 import 'package:dcu_groups/screens/types/screen_info.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class SettingsScreen extends StatefulWidget implements NavScreen {
   const SettingsScreen({super.key});
@@ -113,7 +114,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 }
               },
             ),
-
+            ElevatedButton(
+              onPressed: () async {
+                GoRouter.of(context).push("/user/setup");
+              },
+              child: const Text('User Settings'),
+            ),
             // Save button
             ElevatedButton(
               onPressed: () async {

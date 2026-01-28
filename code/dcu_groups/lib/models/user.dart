@@ -105,15 +105,15 @@ class TimeRange {
       assert(startHour < endHour);
 
   Map<String, dynamic> toJson() => {
-    'start_hour': startHour,
-    'end_hour': endHour,
+    'start_time': startHour,
+    'end_time': endHour,
   };
 
   factory TimeRange.fromJson(Map<String, dynamic> json) {
-    assert(json['start_hour'] is int, 'TimeRange start_hour must be int');
-    assert(json['end_hour'] is int, 'TimeRange end_hour must be int');
+    // assert(json['start_hour'] is int, 'TimeRange start_hour must be int');
+    // assert(json['end_hour'] is int, 'TimeRange end_hour must be int');
 
-    return TimeRange(startHour: json['start_hour'], endHour: json['end_hour']);
+    return TimeRange(startHour: json['start_time'], endHour: json['end_time']);
   }
 }
 

@@ -29,7 +29,7 @@ class Availability(models.Model):
        related_name='availabilities'
     )
     weekday = models.CharField(max_length=3, choices=Weekday.choices)
-    time_range = models.OneToOneField(
+    time_range = models.ForeignKey(
         "TimeRange",
         on_delete=models.CASCADE,
         null=True,
