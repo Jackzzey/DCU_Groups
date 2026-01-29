@@ -104,32 +104,18 @@ class block_groupmanager_api_client_test {
 use context_course;
 class api_client {
     public static function build_payload($user, $course = null) {
+        
+        if (!$course || $course->id == SITEID) {
+            return ["not a course page"];
+        }
+        $students = self::students_in_course($course->id)['students'];
+        $teachers = self::students_in_course($course->id)['teachers'];
         $data = [
             'user'      => self::user_data($user),
-            'course'    => [],
+            'course'    => [self::course_data($course)],
+            'students'  => $students,
+            'teachers'  => $teachers,
         ];
-
-        if ($course && isset($course->id) && $course->id != SITEID) {
-            $courses = [$course];
-            } else {
-                $courses = \enrol_get_users_courses($user->id, true);
-            }
-
-        foreach ($courses as $c) {
-            $context = context_course::instance($c->id);
-            $roles = get_user_roles($context, $user->id);
-
-            $courseData = [
-                'course'    => self::course_data($c),
-                'roles'     => array_map(fn($r) => $r->shortname, $roles),
-            ];
-
-            if (self::is_teacher($roles)) {
-                $courseData['students'] = self::students_in_course($context);
-            }
-
-            $data['courses'][] = $courseData;
-        }
 
         return $data;
     }
@@ -143,10 +129,31 @@ class api_client {
         return false;
     }
 
-    private static function students_in_course($context) {
-        $users = get_enrolled_users($context, 'moodle/course:view');
+    private static function students_in_course($id) {
+        $context = context_course::instance($id);
+        require_capability('moodle/course:viewparticipants', $context);
+        $users = get_enrolled_users($context);
+        $students = [];
+        $teachers = [];
+        foreach ($users as $user) {
+            $roles = get_user_roles($context, $user->id, false);
+            if (self::is_teacher($roles)) {
+                $teachers[] = $user;
+            } else {
+                $students[] = $user;
+            }
+        }
 
-        return array_map([self::class, 'user_data'], $users);
+        
+
+        $student_array = array_map([self::class, 'user_data'], $students);
+        $teacher_array = array_map([self::class, 'user_data'], $teachers);
+
+        return [
+            'students' => $student_array,
+            'teachers' => $teacher_array,
+        ];
+
     }
 
     private static function user_data($u) {
