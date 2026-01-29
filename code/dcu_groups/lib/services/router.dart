@@ -2,17 +2,17 @@ import 'package:dcu_groups/flows/user_setup/user_setup_flow.dart';
 import 'package:dcu_groups/screens/academic/academic_screen.dart';
 import 'package:dcu_groups/screens/dashboard/dashboard_screen.dart';
 import 'package:dcu_groups/screens/group/group_screen.dart';
+import 'package:dcu_groups/screens/landing/landing_screen.dart';
 import 'package:dcu_groups/screens/settings/settings_screen.dart';
 import 'package:go_router/go_router.dart';
 
-
-
 final router = GoRouter(
-  
+  initialLocation: '/landing',
   routes: [
+    GoRoute(path: '/', builder: (context, state) => const DashboardScreen()),
     GoRoute(
-      path: '/',
-      builder: (context, state) => const DashboardScreen(),
+      path: '/landing',
+      builder: (context, state) => const LandingScreen(),
     ),
     GoRoute(
       path: '/dashboard',
