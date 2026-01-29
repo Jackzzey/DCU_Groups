@@ -1,3 +1,4 @@
+import 'package:dcu_groups/classes/auth.dart';
 import 'package:dcu_groups/flows/user_setup/user_setup_flow.dart';
 import 'package:dcu_groups/screens/academic/academic_screen.dart';
 import 'package:dcu_groups/screens/dashboard/dashboard_screen.dart';
@@ -28,7 +29,14 @@ final router = GoRouter(
     ),
     GoRoute(
       path: '/user/setup',
-      builder: (context, state) => const UserSetupFlow(currentStep: 'auth'),
+      builder: (context, state) => UserSetupFlow(currentStep: 'auth'),
+    ),
+    GoRoute(
+      path: '/user/setup/:step',
+      builder: (context, state) {
+        final step = state.pathParameters['step']!;
+        return UserSetupFlow(currentStep: step);
+      },
     ),
     GoRoute(
       path: '/group/:groupId',

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 class AuthStep extends StatelessWidget {
-  final Function(BuildContext context) onGoogleSignIn;
+  final Function() onGoogleSignIn;
 
   const AuthStep({
     super.key,
@@ -70,7 +70,7 @@ class AuthStep extends StatelessWidget {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed:()=> onGoogleSignIn(context),
+                    onPressed:()=> onGoogleSignIn(),
                     icon: const Icon(Icons.g_mobiledata),
                     label: const Text(
                       'Continue with Google',

@@ -110,6 +110,48 @@ class Server {
     }
   }
 
+  Future<ApiResponse<T>> patch<T>(
+    String endpoint,
+    Map<String, dynamic> data, {
+    Map<String, String>? headers,
+    T Function(dynamic data)? fromJson,
+  }) async {
+    final url = Uri.parse('$baseUrl$endpoint');
+    dev.log('PATCH $url → $data', name: 'Server');
+
+    try {
+      final response = await _client.patch(
+        url,
+        headers: headers ?? {'Content-Type': 'application/json'},
+        body: jsonEncode(data),
+      );
+
+      dev.log(
+        'Response ${response.statusCode}: ${response.body}',
+        name: 'Server',
+      );
+
+      if (response.statusCode == 200) {
+        if (response.body.isEmpty) {
+          return ApiResponse.error(
+            statusCode: response.statusCode,
+            message: 'Empty response body',
+          );
+        }
+        final decoded = jsonDecode(response.body);
+        final result = fromJson != null ? fromJson(decoded) : decoded as T;
+        return ApiResponse.success(result, statusCode: response.statusCode);
+      }
+
+      return ApiResponse.error(
+        statusCode: response.statusCode,
+        message: response.body,
+      );
+    } catch (e) {
+      return ApiResponse.error(message: e.toString());
+    }
+  }
+
   Future<ApiResponse<T>> put<T>(
     String endpoint,
     Map<String, dynamic> data, {

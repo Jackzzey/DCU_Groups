@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:dcu_groups/models/user.dart';
+import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
 
 class GroupDynamicStep extends StatefulWidget {
-  final User user;
+  final UserNotifier userNotifier;
   final VoidCallback onNext;
 
-  const GroupDynamicStep({super.key, required this.user, required this.onNext});
+  const GroupDynamicStep({super.key, required this.userNotifier, required this.onNext});
 
   @override
   State<GroupDynamicStep> createState() => _GroupDynamicStepState();
@@ -20,19 +21,38 @@ class _GroupDynamicStepState extends State<GroupDynamicStep> {
   @override
   void initState() {
     super.initState();
-    final roles = widget.user.groupDynamic;
-    _leadership = roles.leadership;
-    _collaboration = roles.collaboration;
-    _creativity = roles.creativity;
-    _reliability = roles.reliability;
+    _syncFromUser(widget.userNotifier.user);
+    widget.userNotifier.addListener(_onUserChanged);
   }
 
-  void _updateUser() {
-    widget.user.groupDynamic = GroupRoleProfile(
-      leadership: _leadership,
-      collaboration: _collaboration,
-      creativity: _creativity,
-      reliability: _reliability,
+  @override
+  void dispose() {
+    widget.userNotifier.removeListener(_onUserChanged);
+    super.dispose();
+  }
+
+  void _onUserChanged() {
+    _syncFromUser(widget.userNotifier.user);
+  }
+
+  void _syncFromUser(User user) {
+    final roles = user.groupDynamic;
+    setState(() {
+      _leadership = roles.leadership;
+      _collaboration = roles.collaboration;
+      _creativity = roles.creativity;
+      _reliability = roles.reliability;
+    });
+  }
+
+  void _commitUser() {
+    widget.userNotifier.update(
+      groupDynamic: GroupRoleProfile(
+        leadership: _leadership,
+        collaboration: _collaboration,
+        creativity: _creativity,
+        reliability: _reliability,
+      ),
     );
   }
 
@@ -86,7 +106,7 @@ class _GroupDynamicStepState extends State<GroupDynamicStep> {
                       _leadership,
                       (v) => setState(() {
                         _leadership = v;
-                        _updateUser();
+                        _commitUser();
                       }),
                       colors,
                     ),
@@ -96,7 +116,7 @@ class _GroupDynamicStepState extends State<GroupDynamicStep> {
                       _collaboration,
                       (v) => setState(() {
                         _collaboration = v;
-                        _updateUser();
+                        _commitUser();
                       }),
                       colors,
                     ),
@@ -106,7 +126,7 @@ class _GroupDynamicStepState extends State<GroupDynamicStep> {
                       _creativity,
                       (v) => setState(() {
                         _creativity = v;
-                        _updateUser();
+                        _commitUser();
                       }),
                       colors,
                     ),
@@ -116,7 +136,7 @@ class _GroupDynamicStepState extends State<GroupDynamicStep> {
                       _reliability,
                       (v) => setState(() {
                         _reliability = v;
-                        _updateUser();
+                        _commitUser();
                       }),
                       colors,
                     ),
@@ -131,7 +151,7 @@ class _GroupDynamicStepState extends State<GroupDynamicStep> {
           width: double.infinity,
           child: ElevatedButton(
             onPressed: () {
-              _updateUser();
+              _commitUser();
               widget.onNext();
             },
             style: ElevatedButton.styleFrom(
