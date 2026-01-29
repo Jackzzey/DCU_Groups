@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'package:dcu_groups/services/server/server.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:dcu_groups/models/user.dart' as userModel;
 
 class Auth {
   Auth._();
@@ -16,6 +18,13 @@ class Auth {
   static bool usePopup = true;
 
   static User? get user => _authInstance.currentUser;
+
+  static final ValueNotifier<userModel.User?> serverUserNotifier =
+      ValueNotifier(null);
+  static userModel.User? get serverUser => serverUserNotifier.value;
+  static set serverUser(userModel.User? user) {
+    serverUserNotifier.value = user;
+  }
 
   static Stream<User?> get authStateChanges =>
       _authStateStream ?? _authInstance.authStateChanges();
@@ -34,6 +43,29 @@ class Auth {
     }
   }
 
+  static Future<userModel.User?> _fetchServerUser(User firebaseUser) async {
+    try {
+      final idToken = await getIdToken();
+      final headers = {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $idToken',
+      };
+
+      final response = await Server.instance.get<Map<String, dynamic>>(
+        "/api/users/me",
+        headers,
+      );
+
+      if (response.ok && response.data != null) {
+        return userModel.User.fromJson(response.data!);
+      }
+    } catch (e) {
+      debugPrint('Error fetching server user: $e');
+    }
+
+    return null;
+  }
+
   static Future<User?> signIn({bool? forceMethod}) async {
     final method = forceMethod ?? usePopup;
 
@@ -42,13 +74,21 @@ class Auth {
         throw UnsupportedError('Google sign-in requires Flutter Web.');
       }
 
+      User? firebaseUser;
+
       if (method) {
         final result = await _authInstance.signInWithPopup(_provider);
-        return result.user;
+        firebaseUser = result.user;
       } else {
         await _authInstance.signInWithRedirect(_provider);
         return null;
       }
+
+      if (firebaseUser == null) return null;
+
+      serverUser = await _fetchServerUser(firebaseUser);
+
+      return firebaseUser;
     } on FirebaseAuthException catch (e) {
       debugPrint('Sign-in error: ${e.code} - ${e.message}');
 
@@ -71,5 +111,12 @@ class Auth {
     } catch (e) {
       debugPrint('Sign-out error: $e');
     }
+  }
+
+  static Future<String?> getIdToken() async {
+    if (user == null) {
+      await signIn();
+    }
+    return user!.getIdToken();
   }
 }

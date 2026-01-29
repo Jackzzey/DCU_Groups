@@ -1,5 +1,7 @@
+import 'package:dcu_groups/classes/auth.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:firebase_auth/firebase_auth.dart' as fb;
 
 class MoodleSyncCard extends StatefulWidget {
   const MoodleSyncCard({super.key});
@@ -24,7 +26,7 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
 
   Future<void> _syncWithMoodle() async {
     setState(() => _isLoading = true);
-
+    final fb.User? firebaseUser = await Auth.signInIfNeeded();
     _openMoodle();
   }
 
