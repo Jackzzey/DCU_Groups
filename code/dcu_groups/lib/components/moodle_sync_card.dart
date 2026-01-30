@@ -1,7 +1,5 @@
-import 'package:dcu_groups/classes/auth.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:firebase_auth/firebase_auth.dart' as fb;
 
 class MoodleSyncCard extends StatefulWidget {
   const MoodleSyncCard({super.key});
@@ -15,18 +13,15 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
   void _openMoodle() {
     final currentUrl = Uri.base.toString();
     final uri = Uri.parse(
+      //'http://lenny.tailcd756f.ts.net:8080/local/redirector/local_redirector.php',
       'http://revtrov-pc.tailcdc80.ts.net:8080/local/redirector/local_redirector.php',
     ).replace(queryParameters: {'return': currentUrl});
-    launchUrl(
-      uri,
-      mode: LaunchMode.inAppWebView,
-      webOnlyWindowName: '_self',
-    );
+    launchUrl(uri, mode: LaunchMode.inAppWebView, webOnlyWindowName: '_self');
   }
 
   Future<void> _syncWithMoodle() async {
     setState(() => _isLoading = true);
-    final fb.User? firebaseUser = await Auth.signInIfNeeded();
+
     _openMoodle();
   }
 

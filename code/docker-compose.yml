@@ -65,7 +65,8 @@ services:
       MOODLE_DB_NAME: moodle
       MOODLE_DB_USER: moodle
       MOODLE_DB_PASSWORD: moodlepassword
-      MOODLE_URL: http://revtrov.tailcd756f.ts.net:8080
+      MOODLE_URL: http://revtrov-pc.tailcd80.ts.net:8080
+      # MOODLE_URL: http://lenny.tailcd756f.ts.net:8080
       MOODLE_DJANGO_API: http://server:8082/api/test
     volumes:
       - moodledata:/var/www/moodledata
