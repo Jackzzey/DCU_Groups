@@ -1,7 +1,7 @@
 import 'package:dcu_groups/components/moodle_sync_card.dart';
 import 'package:flutter/material.dart';
 import 'package:dcu_groups/models/user.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
 
 const List<String> dummyDegrees = [
   'Computer Science',
@@ -19,10 +19,14 @@ const Map<String, List<String>> dummyCourses = {
 };
 
 class AcademicStep extends StatefulWidget {
-  final User user;
+  final UserNotifier userNotifier;
   final VoidCallback onNext;
 
-  const AcademicStep({super.key, required this.user, required this.onNext});
+  const AcademicStep({
+    super.key,
+    required this.userNotifier,
+    required this.onNext,
+  });
 
   @override
   State<AcademicStep> createState() => _AcademicStepState();
@@ -33,11 +37,11 @@ class _AcademicStepState extends State<AcademicStep> {
   int? _selectedYear;
   List<Course> _courses = [];
 
-  final List<DropdownMenuItem<String>> _degreeItems = dummyDegrees
+  final _degreeItems = dummyDegrees
       .map((d) => DropdownMenuItem(value: d, child: Text(d)))
       .toList();
 
-  final List<DropdownMenuItem<int>> _yearItems = List.generate(
+  final _yearItems = List.generate(
     4,
     (i) => i + 1,
   ).map((y) => DropdownMenuItem(value: y, child: Text('Year $y'))).toList();
@@ -45,13 +49,28 @@ class _AcademicStepState extends State<AcademicStep> {
   @override
   void initState() {
     super.initState();
-    _selectedDegree = widget.user.academic.degree.isNotEmpty
-        ? widget.user.academic.degree
-        : null;
-    _selectedYear = widget.user.academic.year != 0
-        ? widget.user.academic.year
-        : null;
-    _courses = widget.user.academic.courses;
+    _syncFromUser(widget.userNotifier.user);
+    widget.userNotifier.addListener(_onUserChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.userNotifier.removeListener(_onUserChanged);
+    super.dispose();
+  }
+
+  void _onUserChanged() {
+    _syncFromUser(widget.userNotifier.user);
+  }
+
+  void _syncFromUser(User user) {
+    setState(() {
+      _selectedDegree = user.academic.degree.isNotEmpty
+          ? user.academic.degree
+          : null;
+      _selectedYear = user.academic.year != 0 ? user.academic.year : null;
+      _courses = List.from(user.academic.courses);
+    });
   }
 
   void _updateCourses() {
@@ -70,14 +89,15 @@ class _AcademicStepState extends State<AcademicStep> {
     } else {
       _courses = [];
     }
-    setState(() {});
   }
 
-  void _updateUser() {
-    widget.user.academic = AcademicProfile(
-      degree: _selectedDegree!,
-      year: _selectedYear!,
-      courses: _courses,
+  void _commitUser() {
+    widget.userNotifier.update(
+      academic: AcademicProfile(
+        degree: _selectedDegree!,
+        year: _selectedYear!,
+        courses: _courses,
+      ),
     );
   }
 
@@ -161,6 +181,7 @@ class _AcademicStepState extends State<AcademicStep> {
 
   Widget _buildManualForm(ColorScheme colors) {
     final theme = Theme.of(context);
+
     return Card(
       color: colors.surface,
       elevation: 0,
@@ -188,7 +209,7 @@ class _AcademicStepState extends State<AcademicStep> {
             ),
             const SizedBox(height: 24),
             DropdownButtonFormField<String>(
-              initialValue: _selectedDegree,
+              value: _selectedDegree,
               decoration: InputDecoration(
                 labelText: 'Degree Program',
                 border: OutlineInputBorder(
@@ -196,18 +217,18 @@ class _AcademicStepState extends State<AcademicStep> {
                 ),
                 prefixIcon: Icon(Icons.school_outlined, color: colors.primary),
               ),
-              dropdownColor: colors.surface,
-              style: TextStyle(color: colors.onSurface),
               items: _degreeItems,
               onChanged: (v) {
-                _selectedDegree = v;
-                _updateCourses();
-                _updateUser();
+                setState(() {
+                  _selectedDegree = v;
+                  _updateCourses();
+                  _commitUser();
+                });
               },
             ),
             const SizedBox(height: 20),
             DropdownButtonFormField<int>(
-              initialValue: _selectedYear,
+              value: _selectedYear,
               decoration: InputDecoration(
                 labelText: 'Year of Study',
                 border: OutlineInputBorder(
@@ -218,13 +239,13 @@ class _AcademicStepState extends State<AcademicStep> {
                   color: colors.primary,
                 ),
               ),
-              dropdownColor: colors.surface,
-              style: TextStyle(color: colors.onSurface),
               items: _yearItems,
               onChanged: (v) {
-                _selectedYear = v;
-                _updateCourses();
-                _updateUser();
+                setState(() {
+                  _selectedYear = v;
+                  _updateCourses();
+                  _commitUser();
+                });
               },
             ),
             if (_courses.isNotEmpty) ...[
@@ -288,19 +309,11 @@ class _AcademicStepState extends State<AcademicStep> {
               child: ElevatedButton(
                 onPressed: _isFormValid
                     ? () {
-                        _updateUser();
+                        _commitUser();
                         widget.onNext();
                       }
                     : null,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  backgroundColor: colors.primary,
-                  foregroundColor: colors.onPrimary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                child: const Text('Continue', style: TextStyle(fontSize: 16)),
+                child: const Text('Continue'),
               ),
             ),
           ],

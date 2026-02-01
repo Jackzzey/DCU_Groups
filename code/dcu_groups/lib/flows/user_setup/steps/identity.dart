@@ -1,11 +1,16 @@
 import 'package:dcu_groups/models/user.dart';
+import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
 import 'package:flutter/material.dart';
 
 class IdentityStep extends StatefulWidget {
-  final User user;
+  final UserNotifier userNotifier;
   final VoidCallback onNext;
 
-  const IdentityStep({super.key, required this.user, required this.onNext});
+  const IdentityStep({
+    super.key,
+    required this.userNotifier,
+    required this.onNext,
+  });
 
   @override
   State<IdentityStep> createState() => _IdentityStepState();
@@ -16,6 +21,8 @@ class _IdentityStepState extends State<IdentityStep> {
   late TextEditingController _nameController;
   int? _age;
   String? _pronouns;
+  bool _showCustomPronounField = false;
+  late VoidCallback _listener;
 
   final List<String> _commonPronouns = [
     'he/him',
@@ -25,32 +32,43 @@ class _IdentityStepState extends State<IdentityStep> {
     'Custom',
   ];
 
-  bool _showCustomPronounField = false;
-
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.user.displayName);
-    _age = widget.user.age;
-    _pronouns = widget.user.pronouns;
+    _nameController = TextEditingController();
+    _setFieldsFromUser(widget.userNotifier.user);
 
-    if (_pronouns != null && !_commonPronouns.contains(_pronouns)) {
-      _showCustomPronounField = true;
-    }
+    // Listen for changes in the notifier
+    _listener = () {
+      final user = widget.userNotifier.user;
+      if (mounted) setState(() => _setFieldsFromUser(user));
+    };
+    widget.userNotifier.addListener(_listener);
   }
 
-  @override
-  void dispose() {
-    _nameController.dispose();
-    super.dispose();
+  void _setFieldsFromUser(User user) {
+    _nameController.text = user.displayName;
+    _age = user.age;
+    _pronouns = user.pronouns;
+    _showCustomPronounField =
+        _pronouns != null && !_commonPronouns.contains(_pronouns);
   }
 
   bool get _isValid => _nameController.text.trim().isNotEmpty && _age != null;
 
   void _updateUser() {
-    widget.user.displayName = _nameController.text;
-    widget.user.age = _age!;
-    widget.user.pronouns = _pronouns;
+    widget.userNotifier.update(
+      displayName: _nameController.text,
+      age: _age,
+      pronouns: _pronouns,
+    );
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    widget.userNotifier.removeListener(_listener);
+    super.dispose();
   }
 
   @override
@@ -93,7 +111,7 @@ class _IdentityStepState extends State<IdentityStep> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Display Name Field
+                      // Display Name
                       TextFormField(
                         controller: _nameController,
                         decoration: InputDecoration(
@@ -110,14 +128,13 @@ class _IdentityStepState extends State<IdentityStep> {
                         validator: (v) => v == null || v.trim().isEmpty
                             ? 'Display name is required'
                             : null,
-                        onChanged: (v) => setState(() {}),
                         style: TextStyle(color: colors.onSurface),
                       ),
                       const SizedBox(height: 24),
 
-                      // Age Field
+                      // Age
                       DropdownButtonFormField<int>(
-                        initialValue: (_age != null && _age! >= 18 && _age! <= 100)
+                        value: (_age != null && _age! >= 18 && _age! <= 100)
                             ? _age
                             : null,
                         decoration: InputDecoration(
@@ -145,7 +162,7 @@ class _IdentityStepState extends State<IdentityStep> {
                       ),
                       const SizedBox(height: 24),
 
-                      // Pronouns Section
+                      // Pronouns
                       Text(
                         'Pronouns (Optional)',
                         style: theme.textTheme.titleMedium?.copyWith(
@@ -218,7 +235,6 @@ class _IdentityStepState extends State<IdentityStep> {
                       ],
 
                       const SizedBox(height: 32),
-
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(

@@ -1,3 +1,4 @@
+import 'package:dcu_groups/classes/auth.dart';
 import 'package:dcu_groups/flows/user_setup/user_setup_flow.dart';
 import 'package:dcu_groups/screens/academic/academic_screen.dart';
 import 'package:dcu_groups/screens/dashboard/dashboard_screen.dart';
@@ -7,10 +8,6 @@ import 'package:dcu_groups/screens/settings/settings_screen.dart';
 import 'package:go_router/go_router.dart';
 
 final router = GoRouter(
-<<<<<<< HEAD
-  routes: [
-    GoRoute(path: '/', builder: (context, state) => const DashboardScreen()),
-=======
   initialLocation: '/landing',
   routes: [
     GoRoute(path: '/', builder: (context, state) => const DashboardScreen()),
@@ -18,7 +15,6 @@ final router = GoRouter(
       path: '/landing',
       builder: (context, state) => const LandingScreen(),
     ),
->>>>>>> landing-page
     GoRoute(
       path: '/dashboard',
       builder: (context, state) => const DashboardScreen(),

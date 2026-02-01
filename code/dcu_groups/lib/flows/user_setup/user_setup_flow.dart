@@ -1,12 +1,12 @@
-import 'dart:convert';
 import 'package:dcu_groups/classes/auth.dart';
 import 'package:dcu_groups/flows/user_setup/steps/barrel.dart';
+import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
 import 'package:dcu_groups/models/user.dart';
 import 'package:dcu_groups/services/server/server.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
+import 'dart:developer' as dev;
 
 class UserSetupFlow extends StatefulWidget {
   final String currentStep;
@@ -26,9 +26,9 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
     'confirmation',
   ];
 
-  late User user;
+  late UserNotifier userNotifier;
   bool _isLoading = false;
-  static const String apiBaseUrl = 'http://localhost:8082/api';
+  bool _isUserReady = false;
 
   int get currentStepIndex {
     final index = _stepNames.indexOf(widget.currentStep);
@@ -39,18 +39,11 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
   void initState() {
     super.initState();
     _initializeUser();
-  }
-
-  @override
-  void didUpdateWidget(covariant UserSetupFlow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.currentStep != widget.currentStep) {
-      setState(() {});
-    }
+    _loadServerUserIfAuthenticated();
   }
 
   void _initializeUser() {
-    user = User(
+    final initialUser = User(
       firebaseUid: 'temp-id',
       displayName: '',
       age: 15,
@@ -72,6 +65,20 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
         reliability: 0.5,
       ),
     );
+    userNotifier = UserNotifier(initialUser);
+  }
+
+  Future<void> _loadServerUserIfAuthenticated() async {
+    if (Auth.user != null && Auth.serverUser != null) {
+      setState(() => _isLoading = true);
+      userNotifier.user = Auth.serverUser!;
+      setState(() {
+        _isLoading = false;
+        _isUserReady = true;
+      });
+    } else {
+      setState(() => _isUserReady = true);
+    }
   }
 
   void _navigateToStep(int index) {
@@ -80,74 +87,131 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
     }
   }
 
-  void nextStep() => _navigateToStep(currentStepIndex + 1);
+  void nextStep() {
+    if (_isUserReady) {
+      _navigateToStep(currentStepIndex + 1);
+    }
+  }
+
   void prevStep() => _navigateToStep(currentStepIndex - 1);
 
-  Future<User> fetchOrCreateUser(fb.User firebaseUser) async {
-    final idToken = await firebaseUser.getIdToken();
+  Future<User> createOrPatchUser(fb.User firebaseUser) async {
+    final idToken = await Auth.getIdToken();
     final headers = {
       'Content-Type': 'application/json',
       'Authorization': 'Bearer $idToken',
     };
 
-    final response = await Server.instance.get<Map<String, dynamic>>(
-      "/api/users/?uid=${firebaseUser.uid}",
-      headers,
-    );
+    if (Auth.serverUser != null) {
+      dev.log(
+        "Patching existing server user: ${userNotifier.user.firebaseUid}",
+        name: 'UserSetup',
+      );
+      final response = await Server.instance.patch<Map<String, dynamic>>(
+        "/api/users/me/",
+        userNotifier.user.toJson(),
+        headers: headers,
+      );
 
-    if (response.ok && response.data != null) {
-      final data = response.data!;
-      return User.fromJson(data);
+      dev.log(
+        "Patch response: ok=${response.ok}, message=${response.message}",
+        name: 'UserSetup',
+      );
+
+      if (response.ok) {
+        final data = response.data;
+        if (data != null) {
+          dev.log("Patch successful, user data: $data", name: 'UserSetup');
+          return User.fromJson(data);
+        } else {
+          dev.log(
+            "Patch failed: server returned null data",
+            name: 'UserSetup',
+            level: 1000,
+          );
+          throw Exception("Server returned empty data on patch");
+        }
+      } else {
+        dev.log(
+          "Patch failed: ${response.message}",
+          name: 'UserSetup',
+          level: 1000,
+        );
+        throw Exception(response.message ?? "Failed to patch user");
+      }
+    } else {
+      final current = userNotifier.user;
+      current.firebaseUid = firebaseUser.uid;
+      dev.log(
+        "Creating new user with Firebase UID: ${firebaseUser.uid}",
+        name: 'UserSetup',
+      );
+      dev.log("User payload: ${current.toJson()}", name: 'UserSetup');
+
+      final createResponse = await Server.instance.post<Map<String, dynamic>>(
+        "/api/users/",
+        current.toJson(),
+        headers: headers,
+      );
+
+      dev.log(
+        "Create response: ok=${createResponse.ok}, message=${createResponse.message}",
+        name: 'UserSetup',
+      );
+
+      if (createResponse.ok) {
+        final data = createResponse.data;
+        if (data != null) {
+          dev.log("User creation successful, data: $data", name: 'UserSetup');
+          return User.fromJson(data);
+        } else {
+          dev.log(
+            "User creation failed: server returned null data",
+            name: 'UserSetup',
+            level: 1000,
+          );
+          throw Exception("Server returned empty data on creation");
+        }
+      } else {
+        dev.log(
+          "User creation failed: ${createResponse.message}",
+          name: 'UserSetup',
+          level: 1000,
+        );
+        throw Exception(createResponse.message ?? "Failed to create user");
+      }
     }
-
-    user = User(
-      firebaseUid: firebaseUser.uid,
-      displayName: firebaseUser.displayName ?? '',
-      age: user.age,
-      academic: user.academic,
-      study: user.study,
-      groupDynamic: user.groupDynamic,
-    );
-
-    final createResponse = await Server.instance.post<Map<String, dynamic>>(
-      "/api/users/",
-      user.toJson(),
-      headers: headers,
-    );
-
-    if (createResponse.ok && createResponse.data != null) {
-      final createdJson = createResponse.data!;
-      return User.fromJson(createdJson);
-    }
-
-    throw Exception(createResponse.message ?? 'Failed to fetch or create user');
   }
 
   Future<void> submit(BuildContext context) async {
+    final navigator = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     setState(() => _isLoading = true);
     try {
-      final fbUser = fb.FirebaseAuth.instance.currentUser;
-      if (fbUser == null) throw Exception('No Firebase user');
+      if (Auth.user == null) throw Exception('Not fb authenticated');
+      await createOrPatchUser(Auth.user!);
+      navigator.go("/dashboard");
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Error: $e')));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
-      final idToken = await fbUser.getIdToken();
-      final patchResponse = await http.patch(
-        Uri.parse('$apiBaseUrl/users/me/'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $idToken',
-        },
-        body: json.encode(user.toJson()),
-      );
-
-      if (patchResponse.statusCode == 200) {
-        context.go('/dashboard');
-      } else {
-        throw Exception('Update failed');
+  _onGoogleSignIn() async {
+    setState(() => _isLoading = true);
+    try {
+      await Auth.signIn();
+      final serverUser = Auth.serverUser;
+      if (serverUser != null) {
+        userNotifier.user = serverUser;
+      }
+      if (mounted) {
+        setState(() => _isUserReady = true);
+        nextStep();
       }
     } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Error: $e')));
+      debugPrint("Sign-in error: $e");
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -156,37 +220,29 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
   Widget _buildStepWidget() {
     switch (widget.currentStep) {
       case 'auth':
-        return AuthStep(
-          onGoogleSignIn: (ctx) async {
-            final fb.User? firebaseUser = await Auth.signIn();
-            if (firebaseUser == null) return;
-            try {
-              final existingUser = await fetchOrCreateUser(firebaseUser);
-              setState(() => user = existingUser);
-              if (user.displayName.isNotEmpty) {
-                context.go('/dashboard');
-                return;
-              }
-            } catch (_) {}
-            nextStep();
-          },
-        );
+        return AuthStep(onGoogleSignIn: _onGoogleSignIn);
       case 'identity':
-        return IdentityStep(user: user, onNext: nextStep);
+        return _isUserReady
+            ? IdentityStep(userNotifier: userNotifier, onNext: nextStep)
+            : const Center(child: CircularProgressIndicator());
       case 'academic':
-        return AcademicStep(user: user, onNext: nextStep);
+        return _isUserReady
+            ? AcademicStep(userNotifier: userNotifier, onNext: nextStep)
+            : const Center(child: CircularProgressIndicator());
       case 'study':
-        return StudyStep(user: user, onNext: nextStep);
+        return _isUserReady
+            ? StudyStep(userNotifier: userNotifier, onNext: nextStep)
+            : const Center(child: CircularProgressIndicator());
       case 'group-dynamic':
-        return GroupDynamicStep(user: user, onNext: nextStep);
+        return _isUserReady
+            ? GroupDynamicStep(userNotifier: userNotifier, onNext: nextStep)
+            : const Center(child: CircularProgressIndicator());
       case 'confirmation':
-        return ConfirmationStep(user: user, onNext: submit);
+        return _isUserReady
+            ? ConfirmationStep(userNotifier: userNotifier, onNext: submit)
+            : const Center(child: CircularProgressIndicator());
       default:
-        return AuthStep(
-          onGoogleSignIn: (ctx) async {
-            nextStep();
-          },
-        );
+        return AuthStep(onGoogleSignIn: _onGoogleSignIn);
     }
   }
 

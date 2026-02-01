@@ -13,13 +13,10 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
   void _openMoodle() {
     final currentUrl = Uri.base.toString();
     final uri = Uri.parse(
+      //'http://lenny.tailcd756f.ts.net:8080/local/redirector/local_redirector.php',
       'http://revtrov-pc.tailcdc80.ts.net:8080/local/redirector/local_redirector.php',
     ).replace(queryParameters: {'return': currentUrl});
-    launchUrl(
-      uri,
-      mode: LaunchMode.inAppWebView,
-      webOnlyWindowName: '_self',
-    );
+    launchUrl(uri, mode: LaunchMode.inAppWebView, webOnlyWindowName: '_self');
   }
 
   Future<void> _syncWithMoodle() async {
