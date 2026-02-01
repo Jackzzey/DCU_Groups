@@ -1,14 +1,21 @@
 <?php
 require '../../config.php';
+require_once __DIR__ . '/classes/api_client.php';
 
-// 1. Get and validate return URL
+if (!defined('DEBUG_DEVELOPER')) {
+    define('DEBUG_DEVELOPER', 0);
+}
+
 $return = required_param('return', PARAM_URL);
-
-$flutter_base_url = "http://revtrov-pc.tailcdc80.ts.net:52432/#/";
+$flutter_port = '5243';
+$flutter_base_url =
+    'http://revtrov-pc.tailcdc80.ts.net:' . $flutter_port . '/#/';
 $allowed = [
-    'http://localhost:52432/callback',
-    $flutter_base_url . "academia",
-    $flutter_base_url . "user/setup/academic",
+    'http://localhost:' . $flutter_port . '/callback',
+    'http://localhost:' . $flutter_port . '/#/academia',
+    'http://localhost:' . $flutter_port . '/#/user/setup/academic',
+    $flutter_base_url . 'academia',
+    $flutter_base_url . 'user/setup/academic',
 ];
 
 if (!in_array($return, $allowed, true)) {
@@ -17,16 +24,4 @@ if (!in_array($return, $allowed, true)) {
 
 require_login();
 
-global $USER;
-
-$payload = [
-    'userid' => $USER->id,
-    'email' => $USER->email,
-    'ts' => time(),
-];
-
-$secret = getenv('MOODLE_REDIRECT_SECRET') ?: 'add-from-env-in-compose-later';
-$payload['sig'] = hash_hmac('sha256', json_encode($payload), $secret);
-
-$redirecturl = $return . '?' . http_build_query($payload);
-redirect($redirecturl);
+redirect($return);

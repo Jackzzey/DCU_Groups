@@ -2,65 +2,52 @@ import 'dart:convert';
 import 'dart:developer' as dev;
 import 'package:dcu_groups/services/server/reponse.dart';
 import 'package:http/http.dart' as http;
+import 'package:meta/meta.dart';
+
+import 'client_stub.dart' if (dart.library.js_interop) 'client_web.dart';
+
+enum BaseUrl {
+  server,
+  moodle;
+
+  String get url {
+    switch (this) {
+      case BaseUrl.server:
+        return "http://localhost:8082";
+      case BaseUrl.moodle:
+        return "http://revtrov-pc.tailcdc80.ts.net:8080";
+    }
+  }
+}
 
 class Server {
-  final String baseUrl;
   final http.Client _client;
 
-  Server._internal(this.baseUrl, this._client);
+  Server._internal(this._client);
 
-  static final Server _instance = Server._internal(
-    'http://localhost:8082',
-    http.Client(),
-  );
+  @visibleForTesting
+  Server.test(this._client);
+
+  static final Server _instance = Server._internal(getPlatformClient());
 
   static Server get instance => _instance;
 
-  factory Server.test({required String baseUrl, required http.Client client}) {
-    return Server._internal(baseUrl, client);
+  Uri _resolveUrl(String endpoint, BaseUrl? base) {
+    final baseUrl = (base ?? BaseUrl.moodle).url;
+    return Uri.parse('$baseUrl$endpoint');
   }
 
   Future<ApiResponse<T>> get<T>(
-    String endpoint,
-    Map<String, String>? headers, {
+    String endpoint, {
+    Map<String, String>? headers,
     T Function(dynamic data)? fromJson,
+    BaseUrl? base,
   }) async {
-    final url = Uri.parse('$baseUrl$endpoint');
+    final url = _resolveUrl(endpoint, base);
     dev.log('GET $url', name: 'Server');
-
     try {
       final response = await _client.get(url, headers: headers);
-      dev.log(
-        'Response ${response.statusCode}: ${response.body}',
-        name: 'Server',
-      );
-
-      if (response.statusCode == 200) {
-        if (response.body.isEmpty) {
-          return ApiResponse.error(
-            statusCode: response.statusCode,
-            message: 'Empty response body',
-          );
-        }
-
-        final decoded = jsonDecode(response.body);
-
-        if (decoded == null) {
-          return ApiResponse.error(
-            statusCode: response.statusCode,
-            message: 'Decoded JSON is null',
-          );
-        }
-
-        final result = fromJson != null ? fromJson(decoded) : decoded as T;
-
-        return ApiResponse.success(result, statusCode: response.statusCode);
-      }
-
-      return ApiResponse.error(
-        statusCode: response.statusCode,
-        message: response.body,
-      );
+      return _handleResponse<T>(response, fromJson);
     } catch (e) {
       return ApiResponse.error(message: e.toString());
     }
@@ -71,82 +58,17 @@ class Server {
     Map<String, dynamic> data, {
     Map<String, String>? headers,
     T Function(dynamic data)? fromJson,
+    BaseUrl? base,
   }) async {
-    final url = Uri.parse('$baseUrl$endpoint');
-    dev.log('POST $url → $data', name: 'Server');
-
+    final url = _resolveUrl(endpoint, base);
+    dev.log('POST $url', name: 'Server');
     try {
       final response = await _client.post(
         url,
         headers: headers ?? {'Content-Type': 'application/json'},
         body: jsonEncode(data),
       );
-
-      dev.log(
-        'Response ${response.statusCode}: ${response.body}',
-        name: 'Server',
-      );
-
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        if (response.body.isEmpty) {
-          return ApiResponse.error(
-            statusCode: response.statusCode,
-            message: 'Empty response body',
-          );
-        }
-
-        final decoded = jsonDecode(response.body);
-        final result = fromJson != null ? fromJson(decoded) : decoded as T;
-
-        return ApiResponse.success(result, statusCode: response.statusCode);
-      }
-
-      return ApiResponse.error(
-        statusCode: response.statusCode,
-        message: response.body,
-      );
-    } catch (e) {
-      return ApiResponse.error(message: e.toString());
-    }
-  }
-
-  Future<ApiResponse<T>> patch<T>(
-    String endpoint,
-    Map<String, dynamic> data, {
-    Map<String, String>? headers,
-    T Function(dynamic data)? fromJson,
-  }) async {
-    final url = Uri.parse('$baseUrl$endpoint');
-    dev.log('PATCH $url → $data', name: 'Server');
-
-    try {
-      final response = await _client.patch(
-        url,
-        headers: headers ?? {'Content-Type': 'application/json'},
-        body: jsonEncode(data),
-      );
-
-      dev.log(
-        'Response ${response.statusCode}: ${response.body}',
-        name: 'Server',
-      );
-
-      if (response.statusCode == 200) {
-        if (response.body.isEmpty) {
-          return ApiResponse.error(
-            statusCode: response.statusCode,
-            message: 'Empty response body',
-          );
-        }
-        final decoded = jsonDecode(response.body);
-        final result = fromJson != null ? fromJson(decoded) : decoded as T;
-        return ApiResponse.success(result, statusCode: response.statusCode);
-      }
-
-      return ApiResponse.error(
-        statusCode: response.statusCode,
-        message: response.body,
-      );
+      return _handleResponse<T>(response, fromJson);
     } catch (e) {
       return ApiResponse.error(message: e.toString());
     }
@@ -157,38 +79,36 @@ class Server {
     Map<String, dynamic> data, {
     Map<String, String>? headers,
     T Function(dynamic data)? fromJson,
+    BaseUrl? base,
   }) async {
-    final url = Uri.parse('$baseUrl$endpoint');
-    dev.log('PUT $url → $data', name: 'Server');
-
+    final url = _resolveUrl(endpoint, base);
     try {
       final response = await _client.put(
         url,
         headers: headers ?? {'Content-Type': 'application/json'},
         body: jsonEncode(data),
       );
+      return _handleResponse<T>(response, fromJson);
+    } catch (e) {
+      return ApiResponse.error(message: e.toString());
+    }
+  }
 
-      dev.log(
-        'Response ${response.statusCode}: ${response.body}',
-        name: 'Server',
+  Future<ApiResponse<T>> patch<T>(
+    String endpoint,
+    Map<String, dynamic> data, {
+    Map<String, String>? headers,
+    T Function(dynamic data)? fromJson,
+    BaseUrl? base,
+  }) async {
+    final url = _resolveUrl(endpoint, base);
+    try {
+      final response = await _client.patch(
+        url,
+        headers: headers ?? {'Content-Type': 'application/json'},
+        body: jsonEncode(data),
       );
-
-      if (response.statusCode == 200) {
-        if (response.body.isEmpty) {
-          return ApiResponse.error(
-            statusCode: response.statusCode,
-            message: 'Empty response body',
-          );
-        }
-        final decoded = jsonDecode(response.body);
-        final result = fromJson != null ? fromJson(decoded) : decoded as T;
-        return ApiResponse.success(result, statusCode: response.statusCode);
-      }
-
-      return ApiResponse.error(
-        statusCode: response.statusCode,
-        message: response.body,
-      );
+      return _handleResponse<T>(response, fromJson);
     } catch (e) {
       return ApiResponse.error(message: e.toString());
     }
@@ -198,32 +118,60 @@ class Server {
     String endpoint, {
     Map<String, String>? headers,
     T Function(dynamic data)? fromJson,
+    BaseUrl? base,
   }) async {
-    final url = Uri.parse('$baseUrl$endpoint');
-    dev.log('DELETE $url', name: 'Server');
-
+    final url = _resolveUrl(endpoint, base);
     try {
       final response = await _client.delete(url, headers: headers);
-      dev.log(
-        'Response ${response.statusCode}: ${response.body}',
-        name: 'Server',
-      );
-
-      if (response.statusCode == 200 || response.statusCode == 204) {
-        if (response.body.isNotEmpty) {
-          final decoded = jsonDecode(response.body);
-          final result = fromJson != null ? fromJson(decoded) : decoded as T;
-          return ApiResponse.success(result, statusCode: response.statusCode);
-        }
-        return ApiResponse.success(null as T, statusCode: response.statusCode);
-      }
-
-      return ApiResponse.error(
-        statusCode: response.statusCode,
-        message: response.body,
-      );
+      return _handleResponse<T>(response, fromJson);
     } catch (e) {
       return ApiResponse.error(message: e.toString());
     }
   }
+
+  ApiResponse<T> _handleResponse<T>(
+    http.Response response,
+    T Function(dynamic data)? fromJson,
+  ) {
+    dev.log(
+      'Response ${response.statusCode}: ${response.body}',
+      name: 'Server',
+    );
+
+    final bool isSuccess =
+        response.statusCode >= 200 && response.statusCode < 300;
+
+    if (isSuccess) {
+      if (response.body.isEmpty) {
+        if (T == dynamic || T == Object || _isNullable<T>()) {
+          return ApiResponse.success(
+            null as T,
+            statusCode: response.statusCode,
+          );
+        }
+        return ApiResponse.error(
+          statusCode: response.statusCode,
+          message: "Expected data but body was empty.",
+        );
+      }
+
+      try {
+        final decoded = jsonDecode(response.body);
+        final T result = fromJson != null ? fromJson(decoded) : decoded as T;
+        return ApiResponse.success(result, statusCode: response.statusCode);
+      } catch (e) {
+        return ApiResponse.error(
+          statusCode: response.statusCode,
+          message: "Parsing error: $e",
+        );
+      }
+    }
+
+    return ApiResponse.error(
+      statusCode: response.statusCode,
+      message: response.body,
+    );
+  }
+
+  bool _isNullable<T>() => null is T;
 }
