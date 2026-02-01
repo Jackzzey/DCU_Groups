@@ -1,55 +1,40 @@
-import firebase_admin
-from firebase_admin import auth, credentials
+import logging
 from rest_framework import authentication, exceptions
-from django.conf import settings
+from firebase_admin import auth as firebase_auth
 from django_app.models import User
 
-# Initialize Firebase app only once
-try:
-    default_app = firebase_admin.get_app()
-except ValueError:
-    cred = credentials.Certificate("path/to/serviceAccountKey.json")
-    default_app = firebase_admin.initialize_app(cred)
-
+logger = logging.getLogger(__name__)
 
 class FirebaseAuthentication(authentication.BaseAuthentication):
-    """
-    Authenticate with Firebase ID token.
-    Auto-creates Django user on first login.
-    """
-
     def authenticate(self, request):
         auth_header = request.headers.get("Authorization")
-
         if not auth_header:
             return None
 
         parts = auth_header.split()
-
         if len(parts) != 2 or parts[0].lower() != "bearer":
-            raise exceptions.AuthenticationFailed("Invalid Authorization header")
+            raise exceptions.AuthenticationFailed("Invalid Authorization header format")
 
         id_token = parts[1]
-
         try:
-            decoded_token = auth.verify_id_token(id_token)
-        except Exception:
+            decoded_token = firebase_auth.verify_id_token(id_token)
+            uid = decoded_token["uid"]
+        except Exception as e:
+            logger.error(f"Firebase token verification failed: {e}")
             raise exceptions.AuthenticationFailed("Invalid Firebase token")
 
-        uid = decoded_token.get("uid")
-        email = decoded_token.get("email")
-        name = decoded_token.get("name", "")
-
-        if not uid:
-            raise exceptions.AuthenticationFailed("Firebase token missing UID")
-
-        # Try to find existing user, else create
-        user, created = User.objects.get_or_create(
+        user = User.objects.filter(firebase_uid=uid).first()
+        
+        if user:
+            # User exists in DB; standard behavior
+            user.is_transient = False
+            return (user, None)
+        
+        # User NOT in DB; return a transient instance so 'create' can access UID
+        transient_user = User(
             firebase_uid=uid,
-            defaults={
-                "display_name": name,
-                "email": email,
-            },
+            email=decoded_token.get("email"),
         )
-
-        return (user, None)
+        # Custom attribute to help the Permission class distinguish status
+        transient_user.is_transient = True 
+        return (transient_user, None)

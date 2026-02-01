@@ -2,6 +2,7 @@ from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.conf import settings
 
+
 class User(AbstractUser):
     firebase_uid = models.CharField(max_length=128, unique=True, null=True, blank=True)
     age = models.PositiveIntegerField(null=True, blank=True)
@@ -9,22 +10,21 @@ class User(AbstractUser):
     pronouns = models.CharField(max_length=50, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     display_name = models.CharField(max_length=128, null=True, blank=True)
-    
 
     # Links to other profiles
     academic_profile = models.OneToOneField(
-        "AcademicProfile", on_delete=models.SET_NULL, null=True, blank=True
+        "AcademicProfile", on_delete=models.PROTECT, blank=True
     )
     study_profile = models.OneToOneField(
-        "StudyProfile", on_delete=models.SET_NULL, null=True, blank=True
+        "StudyProfile", on_delete=models.PROTECT, blank=True
     )
     group_role_profile = models.OneToOneField(
-        "GroupRoleProfile", on_delete=models.SET_NULL, null=True, blank=True
+        "GroupRoleProfile", on_delete=models.PROTECT, blank=True
     )
 
-    
     def __str__(self):
         return self.username or self.email
+
 
 class Course(models.Model):
     code = models.CharField(max_length=20)
@@ -42,4 +42,3 @@ class AcademicProfile(models.Model):
 
     def __str__(self):
         return f"{self.degree} Year {self.year}"
-

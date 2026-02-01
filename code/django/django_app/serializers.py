@@ -9,15 +9,19 @@ from django_app.models import (
     Course,
     Availability,
     TimeRange,
+    WeekdayModel,
 )
-import logging
 
-logger = logging.getLogger(__name__)
 
 class CourseSerializer(serializers.ModelSerializer):
     class Meta:
         model = Course
         fields = ["code", "name", "semester"]
+
+    def create(self, validated_data):
+        course, _ = Course.objects.get_or_create(**validated_data)
+        return course
+
 
 class AcademicProfileSerializer(serializers.ModelSerializer):
     courses = CourseSerializer(many=True)
@@ -30,7 +34,7 @@ class AcademicProfileSerializer(serializers.ModelSerializer):
         courses_data = validated_data.pop("courses", [])
         academic = AcademicProfile.objects.create(**validated_data)
         for course_data in courses_data:
-            course, _ = Course.objects.get_or_create(**course_data)
+            course = CourseSerializer().create(course_data)
             academic.courses.add(course)
         return academic
 
@@ -39,51 +43,88 @@ class AcademicProfileSerializer(serializers.ModelSerializer):
         if courses_data is not None:
             instance.courses.clear()
             for course_data in courses_data:
-                course, _ = Course.objects.get_or_create(**course_data)
+                course = CourseSerializer().create(course_data)
                 instance.courses.add(course)
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         instance.save()
         return instance
 
-class TimeRangeSerializer(serializers.ModelSerializer):
-    start_time = serializers.TimeField()
-    end_time = serializers.TimeField()
 
+class TimeRangeSerializer(serializers.ModelSerializer):
     class Meta:
         model = TimeRange
         fields = ["start_time", "end_time"]
-        validators = [] 
+        validators = []
 
     def to_internal_value(self, data):
-        if isinstance(data.get("start_time"), int):
-            data["start_time"] = time(hour=data["start_time"])
-        if isinstance(data.get("end_time"), int):
-            data["end_time"] = time(hour=data["end_time"])
+        def to_time_field(val):
+            if isinstance(val, int):
+                return time(hour=val)
+            if isinstance(val, str) and val.isdigit():
+                return time(hour=int(val))
+            return val
+
+        if "start_time" in data:
+            data["start_time"] = to_time_field(data.get("start_time"))
+        if "end_time" in data:
+            data["end_time"] = to_time_field(data.get("end_time"))
         return super().to_internal_value(data)
+
+    def create(self, validated_data):
+        time_range, _ = TimeRange.objects.get_or_create(**validated_data)
+        return time_range
+
 
 class AvailabilitySerializer(serializers.ModelSerializer):
     time_range = TimeRangeSerializer()
 
+    days = serializers.SlugRelatedField(
+        many=True,
+        slug_field="name", 
+        queryset=WeekdayModel.objects.all(),
+    )
+
     class Meta:
         model = Availability
-        fields = ["id", "weekday", "time_range"]
+        fields = ["id", "days", "time_range"]
 
     def create(self, validated_data):
         time_data = validated_data.pop("time_range")
-        time_range, _ = TimeRange.objects.get_or_create(**time_data)
-        return Availability.objects.create(time_range=time_range, **validated_data)
+        days_instances = validated_data.pop("days", [])
+
+        # TimeRange logic
+        start = time(hour=int(time_data["start_time"].hour))
+        end = time(hour=int(time_data["end_time"].hour))
+        time_range, _ = TimeRange.objects.get_or_create(start_time=start, end_time=end)
+
+        availability = Availability.objects.create(
+            time_range=time_range, **validated_data
+        )
+        availability.days.set(days_instances)
+        return availability
 
     def update(self, instance, validated_data):
         time_data = validated_data.pop("time_range", None)
+        days_instances = validated_data.pop("days", None)
+
         if time_data:
-            time_range, _ = TimeRange.objects.get_or_create(**time_data)
+            start = time(hour=int(time_data["start_time"].hour))
+            end = time(hour=int(time_data["end_time"].hour))
+            time_range, _ = TimeRange.objects.get_or_create(
+                start_time=start, end_time=end
+            )
             instance.time_range = time_range
-            
+
+        if days_instances is not None:
+            instance.days.set(days_instances)
+
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
+
         instance.save()
         return instance
+
 
 class StudyProfileSerializer(serializers.ModelSerializer):
     availability = AvailabilitySerializer()
@@ -94,41 +135,22 @@ class StudyProfileSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         availability_data = validated_data.pop("availability")
-        time_data = availability_data.pop("time_range")
-        
-        time_range, _ = TimeRange.objects.get_or_create(**time_data)
-        
-        user = self.context.get("user")
-        if not user:
-            raise serializers.ValidationError("User context required.")
-
-        availability = Availability.objects.create(
-            user=user,
-            time_range=time_range,
-            **availability_data
+        availability = AvailabilitySerializer().create(availability_data)
+        profile = StudyProfile.objects.create(
+            availability=availability, **validated_data
         )
-
-        return StudyProfile.objects.create(availability=availability, **validated_data)
+        return profile
 
     def update(self, instance, validated_data):
         availability_data = validated_data.pop("availability", None)
-
         if availability_data:
-            time_data = availability_data.pop("time_range", None)
-            
             if instance.availability:
-                avail_serializer = AvailabilitySerializer(instance.availability, context=self.context)
-                avail_serializer.update(instance.availability, {
-                    **availability_data,
-                    "time_range": time_data
-                })
+                AvailabilitySerializer(instance.availability).update(
+                    instance.availability, availability_data
+                )
             else:
-                user = self.context.get("user")
-                time_range, _ = TimeRange.objects.get_or_create(**time_data)
-                instance.availability = Availability.objects.create(
-                    user=user,
-                    time_range=time_range,
-                    **availability_data
+                instance.availability = AvailabilitySerializer().create(
+                    availability_data
                 )
 
         for attr, value in validated_data.items():
@@ -136,10 +158,12 @@ class StudyProfileSerializer(serializers.ModelSerializer):
         instance.save()
         return instance
 
+
 class GroupRoleProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = GroupRoleProfile
         fields = ["leadership", "collaboration", "creativity", "reliability"]
+
 
 class UserSerializer(serializers.ModelSerializer):
     id = serializers.CharField(source="pk", read_only=True)
@@ -147,25 +171,39 @@ class UserSerializer(serializers.ModelSerializer):
     study_profile = StudyProfileSerializer()
     group_role_profile = GroupRoleProfileSerializer()
     display_name = serializers.CharField(required=True)
-    firebase_uid = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    firebase_uid = serializers.CharField(read_only=True)
 
     class Meta:
         model = User
         fields = [
-            "id", "display_name", "firebase_uid", "age", "pronouns", "bio",
-            "academic_profile", "study_profile", "group_role_profile",
+            "id",
+            "display_name",
+            "firebase_uid",
+            "age",
+            "pronouns",
+            "bio",
+            "academic_profile",
+            "study_profile",
+            "group_role_profile",
         ]
 
     def create(self, validated_data):
         academic_data = validated_data.pop("academic_profile")
         study_profile_data = validated_data.pop("study_profile")
         group_role_profile_data = validated_data.pop("group_role_profile")
+        firebase_uid = self.initial_data.get("firebase_uid")
+        if not firebase_uid:
+            raise serializers.ValidationError(
+                {"firebase_uid": "This field is required."}
+            )
 
         academic_profile = AcademicProfileSerializer().create(academic_data)
-        study_profile = StudyProfileSerializer(context=self.context).create(study_profile_data)
         group_role_profile = GroupRoleProfile.objects.create(**group_role_profile_data)
+        study_profile = StudyProfileSerializer().create(study_profile_data)
 
         validated_data["username"] = f"user_{uuid.uuid4().hex[:8]}"
+        validated_data["firebase_uid"] = firebase_uid
+
         user = User.objects.create(
             academic_profile=academic_profile,
             study_profile=study_profile,
@@ -175,25 +213,27 @@ class UserSerializer(serializers.ModelSerializer):
         return user
 
     def update(self, instance, validated_data):
-        for attr in ["display_name", "firebase_uid", "age", "pronouns", "bio"]:
+        for attr in ["display_name", "age", "pronouns", "bio"]:
             if attr in validated_data:
-                setattr(instance, attr, validated_data.pop(attr))
+                setattr(instance, attr, validated_data.get(attr))
 
         if "academic_profile" in validated_data:
             academic_data = validated_data.pop("academic_profile")
             if instance.academic_profile:
-                academic_serializer = AcademicProfileSerializer(instance.academic_profile)
-                academic_serializer.update(instance.academic_profile, academic_data)
+                AcademicProfileSerializer().update(
+                    instance.academic_profile, academic_data
+                )
             else:
-                instance.academic_profile = AcademicProfileSerializer().create(academic_data)
+                instance.academic_profile = AcademicProfileSerializer().create(
+                    academic_data
+                )
 
         if "study_profile" in validated_data:
             study_data = validated_data.pop("study_profile")
             if instance.study_profile:
-                study_serializer = StudyProfileSerializer(instance.study_profile, context={'user': instance})
-                study_serializer.update(instance.study_profile, study_data)
+                StudyProfileSerializer().update(instance.study_profile, study_data)
             else:
-                instance.study_profile = StudyProfileSerializer(context={'user': instance}).create(study_data)
+                instance.study_profile = StudyProfileSerializer().create(study_data)
 
         if "group_role_profile" in validated_data:
             group_data = validated_data.pop("group_role_profile")
@@ -202,7 +242,9 @@ class UserSerializer(serializers.ModelSerializer):
                     setattr(instance.group_role_profile, attr, value)
                 instance.group_role_profile.save()
             else:
-                instance.group_role_profile = GroupRoleProfile.objects.create(**group_data)
+                instance.group_role_profile = GroupRoleProfile.objects.create(
+                    **group_data
+                )
 
         instance.save()
         return instance
