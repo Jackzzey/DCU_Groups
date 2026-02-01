@@ -45,7 +45,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
                       'Authorization': 'Bearer $idToken',
                     };
                     debugPrint(
-                      (await Server.instance.get("/api/users/me", headers)).toString(),
+                      (await Server.instance.get("/api/users/me", headers:headers, base: BaseUrl.server)).toString(),
                     );
                     await Profile.show(
                       context,

@@ -111,6 +111,7 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
         "/api/users/me/",
         userNotifier.user.toJson(),
         headers: headers,
+        base: BaseUrl.server,
       );
 
       dev.log(
@@ -152,6 +153,7 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
         "/api/users/",
         current.toJson(),
         headers: headers,
+        base: BaseUrl.server,
       );
 
       dev.log(

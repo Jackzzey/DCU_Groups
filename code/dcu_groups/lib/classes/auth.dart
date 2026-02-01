@@ -53,7 +53,8 @@ class Auth {
 
       final response = await Server.instance.get<Map<String, dynamic>>(
         "/api/users/me",
-        headers,
+        headers:headers,
+        base: BaseUrl.server
       );
 
       if (response.ok && response.data != null) {
