@@ -9,5 +9,4 @@ def internal_only(view_func):
         if not getattr(settings, "MOODLE_INTERNAL_ONLY", False):
             return JsonResponse({"error": "Forbidden"}, status=403)
         return view_func(request, *args, **kwargs)
-
     return _wrapped
