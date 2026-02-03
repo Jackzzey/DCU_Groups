@@ -36,13 +36,19 @@ class _IdentityStepState extends State<IdentityStep> {
   void initState() {
     super.initState();
     _nameController = TextEditingController();
-    _setFieldsFromUser(widget.userNotifier.user);
 
-    // Listen for changes in the notifier
+    final user = widget.userNotifier.user;
+    if (user != null) {
+      _setFieldsFromUser(user);
+    }
+
     _listener = () {
       final user = widget.userNotifier.user;
-      if (mounted) setState(() => _setFieldsFromUser(user));
+      if (user != null && mounted) {
+        setState(() => _setFieldsFromUser(user));
+      }
     };
+
     widget.userNotifier.addListener(_listener);
   }
 
@@ -57,6 +63,8 @@ class _IdentityStepState extends State<IdentityStep> {
   bool get _isValid => _nameController.text.trim().isNotEmpty && _age != null;
 
   void _updateUser() {
+    if (widget.userNotifier.user == null) return;
+
     widget.userNotifier.update(
       displayName: _nameController.text,
       age: _age,
@@ -73,6 +81,9 @@ class _IdentityStepState extends State<IdentityStep> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.userNotifier.user == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final isWide = MediaQuery.of(context).size.width > 600;

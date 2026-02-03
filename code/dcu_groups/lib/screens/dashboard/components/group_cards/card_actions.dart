@@ -21,10 +21,9 @@ class CardActions extends StatelessWidget {
           textDirection: TextDirection.ltr,
         )..layout();
 
-        // Calculate required width more tightly - add some buffer for safety
         final requiredWidth =
             iconSize + spacing + painter.width + spacing + iconSize + 
-            (horizontalPadding * 2) + (borderWidth * 2) + 4; // small buffer
+            (horizontalPadding * 2) + (borderWidth * 2) + 4;
         final showText = constraints.maxWidth >= requiredWidth;
 
         if (showText) {

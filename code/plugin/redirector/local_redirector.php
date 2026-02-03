@@ -8,8 +8,7 @@ if (!defined('DEBUG_DEVELOPER')) {
 
 $return = required_param('return', PARAM_URL);
 $flutter_port = '5243';
-$flutter_base_url =
-    'http://revtrov-pc.tailcdc80.ts.net:' . $flutter_port . '/#/';
+$flutter_base_url = 'http://revtrov-pc.tailcdc80.ts.net:' . $flutter_port . '/#/';
 $allowed = [
     'http://localhost:' . $flutter_port . '/callback',
     'http://localhost:' . $flutter_port . '/#/academia',
@@ -25,5 +24,14 @@ if (!in_array($return, $allowed, true)) {
 }
 
 require_login();
+global $USER, $DB;
 
-redirect($return);
+$token = bin2hex(random_bytes(32));
+
+$cache = cache::make('local_redirector', 'login_tokens');
+$cache->set($token, $USER->id);
+
+$connector = (strpos($return, '?') === false) ? '?' : '&';
+$redirect_url = $return . $connector . 'auth_ticket=' . $token;
+
+redirect($redirect_url);

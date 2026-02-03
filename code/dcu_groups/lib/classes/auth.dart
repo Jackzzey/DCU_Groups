@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
 import 'package:dcu_groups/services/server/server.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -19,11 +20,11 @@ class Auth {
 
   static User? get user => _authInstance.currentUser;
 
-  static final ValueNotifier<userModel.User?> serverUserNotifier =
-      ValueNotifier(null);
-  static userModel.User? get serverUser => serverUserNotifier.value;
+  static final UserNotifier serverUserNotifier = UserNotifier(null);
+  static userModel.User? get serverUser => serverUserNotifier.user;
   static set serverUser(userModel.User? user) {
-    serverUserNotifier.value = user;
+    if (user == null) return;
+    serverUserNotifier.setUser(user);
   }
 
   static Stream<User?> get authStateChanges =>
@@ -43,7 +44,7 @@ class Auth {
     }
   }
 
-  static Future<userModel.User?> _fetchServerUser(User firebaseUser) async {
+  static Future<userModel.User?> fetchServerUser(User firebaseUser) async {
     try {
       final idToken = await getIdToken();
       final headers = {
@@ -53,8 +54,8 @@ class Auth {
 
       final response = await Server.instance.get<Map<String, dynamic>>(
         "/api/users/me",
-        headers:headers,
-        base: BaseUrl.server
+        headers: headers,
+        base: BaseUrl.server,
       );
 
       if (response.ok && response.data != null) {
@@ -87,7 +88,7 @@ class Auth {
 
       if (firebaseUser == null) return null;
 
-      serverUser = await _fetchServerUser(firebaseUser);
+      serverUser = await fetchServerUser(firebaseUser);
 
       return firebaseUser;
     } on FirebaseAuthException catch (e) {
@@ -115,9 +116,7 @@ class Auth {
   }
 
   static Future<String?> getIdToken() async {
-    if (user == null) {
-      await signIn();
-    }
+    await signInIfNeeded();
     return user!.getIdToken();
   }
 }
