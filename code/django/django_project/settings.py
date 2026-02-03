@@ -30,6 +30,9 @@ os.makedirs(os.path.join(BASE_DIR, 'static'), exist_ok=True)
 DEBUG = env("DEBUG")
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 MOODLE_SECRET = env("MOODLE_SECRET")
+MOODLE_BASE_URL = env("MOODLE_BASE_URL")
+MOODLE_TOKEN = env("MOODLE_TOKEN")
+MOODLE_INTERNAL_ONLY=True
 
 print(f"DEBUG = {DEBUG}")
 
@@ -49,6 +52,7 @@ print(f"ALLOWED_HOSTS = {ALLOWED_HOSTS}")
 
 INSTALLED_APPS = [
     "django_app",
+    "moodle_integration",
     "corsheaders",
     "django.contrib.admin",
     "django.contrib.auth",
@@ -126,6 +130,10 @@ REST_FRAMEWORK = {
 }
 
 CORS_ALLOW_ALL_ORIGINS = True  # needs changing
+# CORS_ALLOWED_ORIGINS = [
+#     "http://localhost:5243",
+#     "http://your-pc-hostname:5243",
+# ]
 CORS_ALLOW_CREDENTIALS = True
 
 CSRF_TRUSTED_ORIGINS = [
