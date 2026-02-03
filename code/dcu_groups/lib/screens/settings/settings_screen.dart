@@ -39,100 +39,485 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     if (_settings == null) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(
+        child: CircularProgressIndicator(
+          valueColor: AlwaysStoppedAnimation<Color>(colorScheme.primary),
+        ),
+      );
     }
 
     return ResponsiveScaffold(
       title: widget.title,
       showFab: false,
-      body: Padding(
-        padding: const EdgeInsets.all(16),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [colorScheme.surface, colorScheme.background],
+          ),
+        ),
         child: ListView(
+          padding: const EdgeInsets.all(20),
           children: [
-            // Theme color
-            ListTile(
-              title: const Text('Theme Color'),
-              trailing: DropdownButton<int>(
-                value: _settings!.colorIndex,
-                items: List.generate(
-                  themeColors.length,
-                  (i) => DropdownMenuItem(
-                    value: i,
-                    child: Container(
-                      width: 24,
-                      height: 24,
-                      color: themeColors[i],
+            Padding(
+              padding: const EdgeInsets.only(bottom: 24, top: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Preferences',
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      color: colorScheme.onSurface.withAlpha(240),
+                      shadows: [
+                        Shadow(
+                          color: Colors.black.withAlpha(30),
+                          blurRadius: 2,
+                          offset: const Offset(0, 1),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                onChanged: (i) {
-                  if (i != null) setState(() => _settings!.colorIndex = i);
-                },
+                  const SizedBox(height: 4),
+                  Text(
+                    'Customize your experience',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: colorScheme.onSurface.withAlpha(180),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 16),
 
-            // Language
-            ListTile(
-              title: const Text('Language'),
-              trailing: DropdownButton<Languages>(
-                value: _settings!.language,
-                items: Languages.values
-                    .map(
-                      (lang) => DropdownMenuItem(
-                        value: lang,
-                        child: Text(lang.displayName),
+            _buildSectionHeader('Appearance', colorScheme),
+            _buildSettingCard(
+              colorScheme,
+              child: Column(
+                children: [
+                  _buildSettingRow(
+                    colorScheme,
+                    icon: Icons.palette_outlined,
+                    title: 'Theme Color',
+                    trailing: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: colorScheme.primary.withAlpha(100),
+                          width: 1,
+                        ),
                       ),
-                    )
-                    .toList(),
-                onChanged: (lang) {
-                  if (lang != null) setState(() => _settings!.language = lang);
-                },
+                      child: Stack(
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              gradient: LinearGradient(
+                                begin: Alignment.bottomLeft,
+                                end: Alignment.topRight,
+                                colors: [
+                                  colorScheme.inversePrimary.withAlpha(30),
+                                  colorScheme.inversePrimary.withAlpha(50),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
+                            child: DropdownButton<int>(
+                              value: _settings!.colorIndex,
+                              underline: const SizedBox(),
+                              dropdownColor: colorScheme.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              icon: Icon(
+                                Icons.arrow_drop_down,
+                                color: colorScheme.onSurface.withAlpha(220),
+                              ),
+                              items: List.generate(
+                                themeColors.length,
+                                (i) => DropdownMenuItem(
+                                  value: i,
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 28,
+                                        height: 28,
+                                        decoration: BoxDecoration(
+                                          color: themeColors[i],
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: Border.all(
+                                            color: Colors.white.withAlpha(50),
+                                            width: 1,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'Color ${i + 1}',
+                                        style: TextStyle(
+                                          color: colorScheme.onSurface,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              onChanged: (i) {
+                                if (i != null)
+                                  setState(() => _settings!.colorIndex = i);
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Divider(height: 32, color: colorScheme.primary.withAlpha(80)),
+                  _buildSettingRow(
+                    colorScheme,
+                    icon: Icons.animation_outlined,
+                    title: 'Disable Animations',
+                    subtitle: 'Reduce motion for better performance',
+                    trailing: Transform.scale(
+                      scale: 0.9,
+                      child: Switch(
+                        value: _settings!.animationsDisabled,
+                        onChanged: (value) {
+                          setState(() => _settings!.animationsDisabled = value);
+                          _settings!.applyDisableAnimations(context);
+                        },
+                        activeColor: colorScheme.primary,
+                        activeTrackColor: colorScheme.inversePrimary.withAlpha(
+                          100,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 16),
 
-            // Anonymous checkbox
-            CheckboxListTile(
-              title: const Text('Use anonymously'),
-              value: _settings!.isAnonymous,
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() => _settings!.isAnonymous = value);
-                }
-              },
+            const SizedBox(height: 24),
+
+            _buildSectionHeader('Language & Region', colorScheme),
+            _buildSettingCard(
+              colorScheme,
+              child: _buildSettingRow(
+                colorScheme,
+                icon: Icons.language_outlined,
+                title: 'Language',
+                trailing: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: colorScheme.primary.withAlpha(100),
+                      width: 1,
+                    ),
+                  ),
+                  child: Stack(
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          gradient: LinearGradient(
+                            begin: Alignment.bottomLeft,
+                            end: Alignment.topRight,
+                            colors: [
+                              colorScheme.inversePrimary.withAlpha(30),
+                              colorScheme.inversePrimary.withAlpha(50),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
+                        child: DropdownButton<Languages>(
+                          value: _settings!.language,
+                          underline: const SizedBox(),
+                          dropdownColor: colorScheme.surface,
+                          borderRadius: BorderRadius.circular(12),
+                          icon: Icon(
+                            Icons.arrow_drop_down,
+                            color: colorScheme.onSurface.withAlpha(220),
+                          ),
+                          items: Languages.values
+                              .map(
+                                (lang) => DropdownMenuItem(
+                                  value: lang,
+                                  child: Text(
+                                    lang.displayName,
+                                    style: TextStyle(color: colorScheme.onSurface),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (lang) {
+                            if (lang != null)
+                              setState(() => _settings!.language = lang);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
+
+            const SizedBox(height: 24),
+
+            _buildSectionHeader('Privacy', colorScheme),
+            _buildSettingCard(
+              colorScheme,
+              child: _buildSettingRow(
+                colorScheme,
+                icon: Icons.visibility_off_outlined,
+                title: 'Use Anonymously',
+                subtitle: 'Hide your identity from other users',
+                trailing: Transform.scale(
+                  scale: 0.9,
+                  child: Switch(
+                    value: _settings!.isAnonymous,
+                    onChanged: (value) {
+                      setState(() => _settings!.isAnonymous = value);
+                    },
+                    activeColor: colorScheme.primary,
+                    activeTrackColor: colorScheme.inversePrimary.withAlpha(100),
+                  ),
+                ),
+              ),
+            ),
+
             const SizedBox(height: 32),
-            CheckboxListTile(
-              title: const Text('Disable animations'),
-              value: _settings!.animationsDisabled,
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() => _settings!.animationsDisabled = value);
-                  _settings!.applyDisableAnimations(context);
-                }
-              },
-            ),
-            ElevatedButton(
+
+            _buildActionButton(
+              colorScheme,
               onPressed: () async {
                 GoRouter.of(context).push("/user/setup");
               },
-              child: const Text('User Settings'),
+              icon: Icons.person_outline,
+              label: 'User Settings',
+              isPrimary: false,
             ),
-            // Save button
-            ElevatedButton(
+
+            const SizedBox(height: 12),
+
+            _buildActionButton(
+              colorScheme,
               onPressed: () async {
                 _settings!.applyTheme(context);
 
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Settings saved!')),
+                  SnackBar(
+                    content: Row(
+                      children: [
+                        Icon(Icons.check_circle, color: colorScheme.onPrimary),
+                        const SizedBox(width: 12),
+                        const Text('Settings saved successfully!'),
+                      ],
+                    ),
+                    backgroundColor: colorScheme.primary,
+                    behavior: SnackBarBehavior.floating,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
                 );
-                await _settings!.save(); // put last
+                await _settings!.save();
               },
-              child: const Text('Save Settings'),
+              icon: Icons.save_outlined,
+              label: 'Save Settings',
+              isPrimary: true,
             ),
+
+            const SizedBox(height: 24),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(String title, ColorScheme colorScheme) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 12),
+      child: Text(
+        title.toUpperCase(),
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: colorScheme.onSurface.withAlpha(180),
+          letterSpacing: 1.2,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSettingCard(ColorScheme colorScheme, {required Widget child}) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white.withAlpha(10),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colorScheme.primary.withAlpha(100), width: 1),
+      ),
+      child: Stack(
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              gradient: LinearGradient(
+                begin: Alignment.bottomLeft,
+                end: Alignment.topRight,
+                colors: [
+                  colorScheme.inversePrimary.withAlpha(100),
+                  colorScheme.inversePrimary.withAlpha(200),
+                ],
+              ),
+            ),
+          ),
+          Padding(padding: const EdgeInsets.all(16), child: child),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSettingRow(
+    ColorScheme colorScheme, {
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    required Widget trailing,
+  }) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Colors.white.withAlpha(40), Colors.white.withAlpha(10)],
+            ),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.white.withAlpha(50), width: 1),
+          ),
+          child: Icon(
+            icon,
+            color: colorScheme.onSurface.withAlpha(220),
+            size: 24,
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: colorScheme.onSurface.withAlpha(240),
+                  shadows: [
+                    Shadow(
+                      color: Colors.black.withAlpha(30),
+                      blurRadius: 2,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
+                ),
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: colorScheme.onSurface.withAlpha(180),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        trailing,
+      ],
+    );
+  }
+
+  Widget _buildActionButton(
+    ColorScheme colorScheme, {
+    required VoidCallback onPressed,
+    required IconData icon,
+    required String label,
+    required bool isPrimary,
+  }) {
+    final primaryDecoration = BoxDecoration(
+      borderRadius: BorderRadius.circular(14),
+      gradient: LinearGradient(
+        begin: Alignment.bottomLeft,
+        end: Alignment.topRight,
+        colors: [
+          colorScheme.inversePrimary.withAlpha(100),
+          colorScheme.inversePrimary.withAlpha(200),
+        ],
+      ),
+      border: Border.all(color: colorScheme.primary.withAlpha(100), width: 1),
+    );
+
+    final secondaryDecoration = BoxDecoration(
+      borderRadius: BorderRadius.circular(14),
+      color: Colors.white.withAlpha(10),
+      border: Border.all(color: colorScheme.primary.withAlpha(100), width: 1),
+    );
+
+    return Container(
+      decoration: isPrimary ? primaryDecoration : secondaryDecoration,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  color: colorScheme.onSurface.withAlpha(220),
+                  size: 22,
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: colorScheme.onSurface.withAlpha(240),
+                    shadows: [
+                      Shadow(
+                        color: Colors.black.withAlpha(30),
+                        blurRadius: 2,
+                        offset: const Offset(0, 1),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

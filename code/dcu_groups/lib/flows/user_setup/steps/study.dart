@@ -28,7 +28,12 @@ class _StudyStepState extends State<StudyStep> {
   @override
   void initState() {
     super.initState();
-    _syncFromUser(widget.userNotifier.user);
+
+    final user = widget.userNotifier.user;
+    if (user != null) {
+      _syncFromUser(user);
+    }
+
     widget.userNotifier.addListener(_onUserChanged);
   }
 
@@ -39,7 +44,10 @@ class _StudyStepState extends State<StudyStep> {
   }
 
   void _onUserChanged() {
-    _syncFromUser(widget.userNotifier.user);
+    final user = widget.userNotifier.user;
+    if (!mounted || user == null) return;
+
+    _syncFromUser(user);
   }
 
   void _syncFromUser(User user) {
@@ -56,6 +64,8 @@ class _StudyStepState extends State<StudyStep> {
   }
 
   void _commitUser() {
+    if (widget.userNotifier.user == null) return;
+
     widget.userNotifier.update(
       study: StudyProfile(
         style: _selectedStyle ?? StudyStyle.solo,
@@ -64,10 +74,7 @@ class _StudyStepState extends State<StudyStep> {
         urgency: _urgency,
         availability: Availability(
           days: _selectedDays.toList(),
-          timeRange: TimeRange(
-            startHour: _startHour,
-            endHour: _endHour,
-          ),
+          timeRange: TimeRange(startHour: _startHour, endHour: _endHour),
         ),
       ),
     );
@@ -84,6 +91,10 @@ class _StudyStepState extends State<StudyStep> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.userNotifier.user == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final isWide = MediaQuery.of(context).size.width > 600;
@@ -194,7 +205,11 @@ class _StudyStepState extends State<StudyStep> {
     );
   }
 
-  Widget _buildAvailabilityCard(ThemeData theme, ColorScheme colors, bool isWide) {
+  Widget _buildAvailabilityCard(
+    ThemeData theme,
+    ColorScheme colors,
+    bool isWide,
+  ) {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -271,7 +286,11 @@ class _StudyStepState extends State<StudyStep> {
     );
   }
 
-  Widget _buildSlider(String label, double value, ValueChanged<double> onChanged) {
+  Widget _buildSlider(
+    String label,
+    double value,
+    ValueChanged<double> onChanged,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

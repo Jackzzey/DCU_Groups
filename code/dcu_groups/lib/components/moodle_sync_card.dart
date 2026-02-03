@@ -1,4 +1,7 @@
 import 'dart:developer' as dev;
+import 'package:dcu_groups/classes/auth.dart';
+import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
+import 'package:dcu_groups/models/user.dart';
 import 'package:dcu_groups/services/server/server.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +10,7 @@ import 'package:web/web.dart' as web;
 class MoodleSyncCard extends StatefulWidget {
   const MoodleSyncCard({super.key});
 
+  UserNotifier get userNotifier => Auth.serverUserNotifier;
   @override
   State<MoodleSyncCard> createState() => _MoodleSyncCardState();
 }
@@ -19,6 +23,17 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
   void initState() {
     super.initState();
     _checkInitialSync();
+    widget.userNotifier.addListener(_onUserChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.userNotifier.removeListener(_onUserChanged);
+    super.dispose();
+  }
+
+  void _onUserChanged() {
+    setState(() {});
   }
 
   void _checkInitialSync() {
@@ -52,6 +67,88 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
     }
   }
 
+  Future<void> _serverSync() async {
+    final idToken = await Auth.getIdToken();
+    final headers = {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $idToken',
+    };
+
+    dev.log(
+      'Auth.serverUser (cached): ${Auth.serverUser}',
+      name: 'UserSetup:Auth',
+    );
+
+    User? serverUser = await Auth.fetchServerUser(Auth.user!);
+    dev.log(
+      'Fetched serverUser from backend: $serverUser',
+      name: 'UserSetup:Auth',
+    );
+
+    dev.log('_moodleData raw: $_moodleData', name: 'UserSetup:Moodle');
+
+    if (serverUser != null) {
+      final moodleIdDynamic = _moodleData?["user"]?["id"];
+      int? moodleId;
+      if (moodleIdDynamic != null) {
+        if (moodleIdDynamic is int) {
+          moodleId = moodleIdDynamic;
+        } else if (moodleIdDynamic is num) {
+          moodleId = moodleIdDynamic.toInt();
+        } else {
+          moodleId = int.tryParse(moodleIdDynamic.toString());
+        }
+      }
+
+      dev.log('Resolved Moodle ID: $moodleId', name: 'UserSetup:Moodle');
+
+      serverUser.academic = serverUser.academic.copyWith(moodleId: moodleId);
+
+      dev.log(
+        "Patching server user with Moodle ID: $moodleId, Firebase UID: ${serverUser.firebaseUid}",
+        name: 'UserSetup:Patch',
+      );
+
+      final response = await Server.instance.patch<Map<String, dynamic>>(
+        "/api/users/me/",
+        serverUser.toJson(),
+        headers: headers,
+        base: BaseUrl.server,
+      );
+
+      if (response.ok) {
+        final data = response.data;
+        if (data != null) {
+          dev.log(
+            "Patch successful. Server returned: $data",
+            name: 'UserSetup:Patch',
+          );
+          widget.userNotifier.update(academic: serverUser.academic);
+        } else {
+          dev.log(
+            "Patch failed: server returned null data",
+            name: 'UserSetup:Patch',
+            level: 1000,
+          );
+          throw Exception("Server returned empty data on patch");
+        }
+      } else {
+        dev.log(
+          "Patch failed: ${response.message}",
+          name: 'UserSetup:Patch',
+          level: 1000,
+        );
+        throw Exception(response.message ?? "Failed to patch user");
+      }
+    } else {
+      dev.log(
+        "No serverUser found to patch",
+        name: 'UserSetup:Auth',
+        level: 900,
+      );
+    }
+  }
+
   Future<void> _verifyTicket(String ticket) async {
     setState(() => _isLoading = true);
     dev.log('Exchanging ticket for session...', name: 'MoodleSync');
@@ -62,14 +159,17 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
         base: BaseUrl.moodle,
       );
 
-      if (response.ok && response.data != null) {
+      if (response.ok &&
+          response.data != null &&
+          response.data is Map<String, dynamic>) {
         dev.log('Ticket verified. Session established.', name: 'MoodleSync');
         setState(() {
           _moodleData = response.data as Map<String, dynamic>;
         });
+        await _serverSync();
       } else {
         dev.log(
-          'Ticket exchange failed: ${response.message}',
+          'Ticket exchange failed: ${response.message ?? 'No data received'}',
           name: 'MoodleSync',
         );
       }
@@ -100,7 +200,6 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
         final height = constraints.maxHeight;
         final minDimension = width < height ? width : height;
 
-        // Below 200px, show compact button version
         if (minDimension < 200) {
           return _buildCompactButton(context);
         }
@@ -131,7 +230,6 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
-    // Muted light green color for synced state
     final syncedColor = const Color(0xFF81C784);
     final buttonColor = _isSynced ? syncedColor : colors.primary;
 

@@ -49,7 +49,12 @@ class _AcademicStepState extends State<AcademicStep> {
   @override
   void initState() {
     super.initState();
-    _syncFromUser(widget.userNotifier.user);
+
+    final user = widget.userNotifier.user;
+    if (user != null) {
+      _syncFromUser(user);
+    }
+
     widget.userNotifier.addListener(_onUserChanged);
   }
 
@@ -60,7 +65,10 @@ class _AcademicStepState extends State<AcademicStep> {
   }
 
   void _onUserChanged() {
-    _syncFromUser(widget.userNotifier.user);
+    final user = widget.userNotifier.user;
+    if (!mounted || user == null) return;
+
+    _syncFromUser(user);
   }
 
   void _syncFromUser(User user) {
@@ -92,6 +100,9 @@ class _AcademicStepState extends State<AcademicStep> {
   }
 
   void _commitUser() {
+    if (widget.userNotifier.user == null) return;
+    if (_selectedDegree == null || _selectedYear == null) return;
+
     widget.userNotifier.update(
       academic: AcademicProfile(
         degree: _selectedDegree!,
@@ -105,6 +116,9 @@ class _AcademicStepState extends State<AcademicStep> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.userNotifier.user == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final isWide = MediaQuery.of(context).size.width > 600;

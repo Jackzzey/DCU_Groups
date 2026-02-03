@@ -2,13 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:dcu_groups/models/user.dart';
 
 class UserNotifier extends ChangeNotifier {
-  User _user;
+  User? _user;
 
   UserNotifier(this._user);
 
-  User get user => _user;
+  User? get user => _user;
 
-  set user(User u) {
+  void setUser(User u) {
     _user = u;
     notifyListeners();
   }
@@ -22,14 +22,16 @@ class UserNotifier extends ChangeNotifier {
     GroupRoleProfile? groupDynamic,
     String? bio,
   }) {
-    _user = _user.copyWith(
-      displayName: displayName ?? _user.displayName,
-      age: age ?? _user.age,
-      pronouns: pronouns ?? _user.pronouns,
-      academic: academic ?? _user.academic,
-      study: study ?? _user.study,
-      groupDynamic: groupDynamic ?? _user.groupDynamic,
-      bio: bio ?? _user.bio,
+    if (_user == null) return;
+
+    _user = _user!.copyWith(
+      displayName: displayName,
+      age: age,
+      pronouns: pronouns,
+      academic: academic,
+      study: study,
+      groupDynamic: groupDynamic,
+      bio: bio,
     );
     notifyListeners();
   }

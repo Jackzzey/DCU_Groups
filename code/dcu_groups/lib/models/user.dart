@@ -2,6 +2,7 @@ import 'dart:developer' as dev;
 import 'package:flutter/material.dart';
 
 enum StudyStyle { solo, group, mixed }
+
 enum Weekday { mon, tue, wed, thu, fri, sat, sun }
 
 class Course {
@@ -9,7 +10,11 @@ class Course {
   final String name;
   final String semester;
 
-  const Course({required this.code, required this.name, required this.semester});
+  const Course({
+    required this.code,
+    required this.name,
+    required this.semester,
+  });
 
   Map<String, dynamic> toJson() {
     final data = {'code': code, 'name': name, 'semester': semester};
@@ -29,14 +34,21 @@ class Course {
 }
 
 class AcademicProfile {
+  final int? moodleId;
   final String degree;
   final int year;
   final List<Course> courses;
 
-  const AcademicProfile({required this.degree, required this.year, this.courses = const []});
+  const AcademicProfile({
+    this.moodleId,
+    required this.degree,
+    required this.year,
+    this.courses = const [],
+  });
 
   Map<String, dynamic> toJson() {
     final data = {
+      "moodle_id": moodleId,
       'degree': degree,
       'year': year,
       'courses': courses.map((c) => c.toJson()).toList(),
@@ -47,15 +59,31 @@ class AcademicProfile {
 
   factory AcademicProfile.fromJson(Map<String, dynamic> json) {
     final profile = AcademicProfile(
+      moodleId: json['moodle_id'],
       degree: json['degree'] ?? '',
       year: json['year'] ?? 1,
-      courses: (json['courses'] as List<dynamic>?)
+      courses:
+          (json['courses'] as List<dynamic>?)
               ?.map((e) => Course.fromJson(e))
               .toList() ??
           [],
     );
     dev.log('AcademicProfile fromJson: $json => $profile', name: 'UserSetup');
     return profile;
+  }
+
+  AcademicProfile copyWith({
+    int? moodleId,
+    String? degree,
+    int? year,
+    List<Course>? courses,
+  }) {
+    return AcademicProfile(
+      moodleId: moodleId ?? this.moodleId,
+      degree: degree ?? this.degree,
+      year: year ?? this.year,
+      courses: courses ?? this.courses,
+    );
   }
 }
 
@@ -64,9 +92,9 @@ class TimeRange {
   final int endHour;
 
   const TimeRange({required this.startHour, required this.endHour})
-      : assert(startHour >= 0 && startHour < 24),
-        assert(endHour > 0 && endHour <= 24),
-        assert(startHour < endHour);
+    : assert(startHour >= 0 && startHour < 24),
+      assert(endHour > 0 && endHour <= 24),
+      assert(startHour < endHour);
 
   Map<String, dynamic> toJson() {
     final data = {'start_time': startHour, 'end_time': endHour};
@@ -97,23 +125,26 @@ class Availability {
   const Availability({required this.days, required this.timeRange});
 
   Map<String, dynamic> toJson() {
-    final data = {'days': days.map((d) => d.name).toList(), 'time_range': timeRange.toJson()};
+    final data = {
+      'days': days.map((d) => d.name).toList(),
+      'time_range': timeRange.toJson(),
+    };
     dev.log('Availability toJson: $data', name: 'UserSetup');
     return data;
   }
 
   factory Availability.fromJson(Map<String, dynamic> json) {
     final availability = Availability(
-      days: (json['days'] as List<dynamic>?)
-              ?.map((d) {
-                if (d is String) {
-                  return Weekday.values.firstWhere(
-                    (e) => e.name == d,
-                    orElse: () => Weekday.mon,
-                  );
-                }
-                return Weekday.mon;
-              }).toList() ??
+      days:
+          (json['days'] as List<dynamic>?)?.map((d) {
+            if (d is String) {
+              return Weekday.values.firstWhere(
+                (e) => e.name == d,
+                orElse: () => Weekday.mon,
+              );
+            }
+            return Weekday.mon;
+          }).toList() ??
           [],
       timeRange: TimeRange.fromJson(json['time_range'] ?? {}),
     );

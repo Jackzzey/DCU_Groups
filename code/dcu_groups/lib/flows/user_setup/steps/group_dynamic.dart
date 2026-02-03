@@ -6,7 +6,11 @@ class GroupDynamicStep extends StatefulWidget {
   final UserNotifier userNotifier;
   final VoidCallback onNext;
 
-  const GroupDynamicStep({super.key, required this.userNotifier, required this.onNext});
+  const GroupDynamicStep({
+    super.key,
+    required this.userNotifier,
+    required this.onNext,
+  });
 
   @override
   State<GroupDynamicStep> createState() => _GroupDynamicStepState();
@@ -21,7 +25,12 @@ class _GroupDynamicStepState extends State<GroupDynamicStep> {
   @override
   void initState() {
     super.initState();
-    _syncFromUser(widget.userNotifier.user);
+
+    final user = widget.userNotifier.user;
+    if (user != null) {
+      _syncFromUser(user);
+    }
+
     widget.userNotifier.addListener(_onUserChanged);
   }
 
@@ -32,7 +41,10 @@ class _GroupDynamicStepState extends State<GroupDynamicStep> {
   }
 
   void _onUserChanged() {
-    _syncFromUser(widget.userNotifier.user);
+    final user = widget.userNotifier.user;
+    if (!mounted || user == null) return;
+
+    _syncFromUser(user);
   }
 
   void _syncFromUser(User user) {
@@ -46,6 +58,8 @@ class _GroupDynamicStepState extends State<GroupDynamicStep> {
   }
 
   void _commitUser() {
+    if (widget.userNotifier.user == null) return;
+
     widget.userNotifier.update(
       groupDynamic: GroupRoleProfile(
         leadership: _leadership,
@@ -65,6 +79,10 @@ class _GroupDynamicStepState extends State<GroupDynamicStep> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.userNotifier.user == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final isWide = MediaQuery.of(context).size.width > 600;

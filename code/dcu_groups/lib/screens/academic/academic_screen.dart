@@ -1,7 +1,9 @@
+import 'package:dcu_groups/classes/auth.dart';
 import 'package:dcu_groups/components/moodle_sync_card.dart';
 import 'package:dcu_groups/components/responsive_scaffold.dart';
 import 'package:dcu_groups/screens/interfaces/nav_screen.dart';
 import 'package:dcu_groups/screens/types/screen_info.dart';
+import 'package:dcu_groups/services/server/server.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 

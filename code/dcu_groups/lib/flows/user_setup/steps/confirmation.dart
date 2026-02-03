@@ -36,6 +36,10 @@ class ConfirmationStep extends StatelessWidget {
 
     final user = userNotifier.user;
 
+    if (user == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
     return SingleChildScrollView(
       child: Padding(
         padding: const EdgeInsets.all(16),

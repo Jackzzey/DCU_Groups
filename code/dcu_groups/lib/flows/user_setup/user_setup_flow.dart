@@ -25,8 +25,7 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
     'group-dynamic',
     'confirmation',
   ];
-
-  late UserNotifier userNotifier;
+  UserNotifier get userNotifier => Auth.serverUserNotifier;
   bool _isLoading = false;
   bool _isUserReady = false;
 
@@ -38,11 +37,15 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
   @override
   void initState() {
     super.initState();
-    _initializeUser();
-    _loadServerUserIfAuthenticated();
+    _ensureUserInitialized();
   }
 
-  void _initializeUser() {
+  void _ensureUserInitialized() {
+    if (Auth.serverUserNotifier.user != null) {
+      _isUserReady = true;
+      return;
+    }
+
     final initialUser = User(
       firebaseUid: 'temp-id',
       displayName: '',
@@ -65,20 +68,9 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
         reliability: 0.5,
       ),
     );
-    userNotifier = UserNotifier(initialUser);
-  }
 
-  Future<void> _loadServerUserIfAuthenticated() async {
-    if (Auth.user != null && Auth.serverUser != null) {
-      setState(() => _isLoading = true);
-      userNotifier.user = Auth.serverUser!;
-      setState(() {
-        _isLoading = false;
-        _isUserReady = true;
-      });
-    } else {
-      setState(() => _isUserReady = true);
-    }
+    Auth.serverUserNotifier.setUser(initialUser);
+    _isUserReady = true;
   }
 
   void _navigateToStep(int index) {
@@ -102,53 +94,35 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
       'Authorization': 'Bearer $idToken',
     };
 
-    if (Auth.serverUser != null) {
+    final current = userNotifier.user!;
+    current.firebaseUid = firebaseUser.uid;
+
+    final serverUser = await Auth.fetchServerUser(firebaseUser);
+    if (serverUser != null) {
       dev.log(
-        "Patching existing server user: ${userNotifier.user.firebaseUid}",
+        "Patching existing server user: ${current.firebaseUid}",
         name: 'UserSetup',
       );
       final response = await Server.instance.patch<Map<String, dynamic>>(
         "/api/users/me/",
-        userNotifier.user.toJson(),
+        current.toJson(),
         headers: headers,
         base: BaseUrl.server,
       );
 
-      dev.log(
-        "Patch response: ok=${response.ok}, message=${response.message}",
-        name: 'UserSetup',
-      );
-
-      if (response.ok) {
-        final data = response.data;
-        if (data != null) {
-          dev.log("Patch successful, user data: $data", name: 'UserSetup');
-          return User.fromJson(data);
-        } else {
-          dev.log(
-            "Patch failed: server returned null data",
-            name: 'UserSetup',
-            level: 1000,
-          );
-          throw Exception("Server returned empty data on patch");
-        }
+      if (response.ok && response.data != null) {
+        dev.log("Patch successful: ${response.data}", name: 'UserSetup');
+        final updatedUser = User.fromJson(response.data!);
+        userNotifier.setUser(updatedUser);
+        return updatedUser;
       } else {
-        dev.log(
-          "Patch failed: ${response.message}",
-          name: 'UserSetup',
-          level: 1000,
-        );
         throw Exception(response.message ?? "Failed to patch user");
       }
     } else {
-      final current = userNotifier.user;
-      current.firebaseUid = firebaseUser.uid;
       dev.log(
         "Creating new user with Firebase UID: ${firebaseUser.uid}",
         name: 'UserSetup',
       );
-      dev.log("User payload: ${current.toJson()}", name: 'UserSetup');
-
       final createResponse = await Server.instance.post<Map<String, dynamic>>(
         "/api/users/",
         current.toJson(),
@@ -156,30 +130,11 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
         base: BaseUrl.server,
       );
 
-      dev.log(
-        "Create response: ok=${createResponse.ok}, message=${createResponse.message}",
-        name: 'UserSetup',
-      );
-
-      if (createResponse.ok) {
-        final data = createResponse.data;
-        if (data != null) {
-          dev.log("User creation successful, data: $data", name: 'UserSetup');
-          return User.fromJson(data);
-        } else {
-          dev.log(
-            "User creation failed: server returned null data",
-            name: 'UserSetup',
-            level: 1000,
-          );
-          throw Exception("Server returned empty data on creation");
-        }
+      if (createResponse.ok && createResponse.data != null) {
+        final createdUser = User.fromJson(createResponse.data!);
+        userNotifier.setUser(createdUser);
+        return createdUser;
       } else {
-        dev.log(
-          "User creation failed: ${createResponse.message}",
-          name: 'UserSetup',
-          level: 1000,
-        );
         throw Exception(createResponse.message ?? "Failed to create user");
       }
     }
@@ -206,7 +161,7 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
       await Auth.signIn();
       final serverUser = Auth.serverUser;
       if (serverUser != null) {
-        userNotifier.user = serverUser;
+        userNotifier.setUser(serverUser);
       }
       if (mounted) {
         setState(() => _isUserReady = true);
