@@ -28,7 +28,7 @@ class AcademicProfileSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = AcademicProfile
-        fields = ["degree", "year", "courses"]
+        fields = ["moodle_id", "degree", "year", "courses"]
 
     def create(self, validated_data):
         courses_data = validated_data.pop("courses", [])
@@ -81,7 +81,7 @@ class AvailabilitySerializer(serializers.ModelSerializer):
 
     days = serializers.SlugRelatedField(
         many=True,
-        slug_field="name", 
+        slug_field="name",
         queryset=WeekdayModel.objects.all(),
     )
 
@@ -93,7 +93,6 @@ class AvailabilitySerializer(serializers.ModelSerializer):
         time_data = validated_data.pop("time_range")
         days_instances = validated_data.pop("days", [])
 
-        # TimeRange logic
         start = time(hour=int(time_data["start_time"].hour))
         end = time(hour=int(time_data["end_time"].hour))
         time_range, _ = TimeRange.objects.get_or_create(start_time=start, end_time=end)

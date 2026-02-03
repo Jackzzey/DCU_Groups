@@ -36,9 +36,10 @@ class Course(models.Model):
 
 
 class AcademicProfile(models.Model):
+    moodle_id = models.IntegerField(null=True)
     degree = models.CharField(max_length=100, blank=True)
     year = models.PositiveSmallIntegerField()
     courses = models.ManyToManyField(Course, blank=True)
 
     def __str__(self):
-        return f"{self.degree} Year {self.year}"
+        return f"Moodle User: {self.degree} Year {self.year}"
