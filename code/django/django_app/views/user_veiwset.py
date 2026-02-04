@@ -3,6 +3,11 @@ import uuid
 from rest_framework import viewsets, permissions, status
 from rest_framework.response import Response
 from rest_framework.decorators import action
+from moodle_integration.services import (
+    get_users_courses,
+    get_assignments,
+    get_users_courses_with_assignments,
+)
 
 from django_app.models import User
 from ..serializers import UserSerializer
@@ -80,3 +85,30 @@ class UserViewSet(viewsets.ModelViewSet):
 
         serializer = self.get_serializer(user)
         return Response(serializer.data)
+    
+    @action(detail=False, methods=["get"], url_path="me/courses")
+    def me_courses(self, request):
+        user = request.user
+        courses = get_users_courses(user_id=user.academic_profile.moodle_id)
+        return Response(courses, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=["get"], url_path="me/activities")
+    def me_activities(self, request):
+        user = request.user
+        courses_with_assignments = get_users_courses_with_assignments(user_id=user.academic_profile.moodle_id)
+        activities = []
+        for course in courses_with_assignments:
+            for assignment in course.get("assignments", []):
+                activities.append({
+                    "name": assignment.get("name"),
+                    "course": course.get("fullname"),
+                    "due_date": assignment.get("duedate"),
+                    "is_group": assignment.get("teamsubmission", False)
+                })
+        return Response(activities, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=["get"], url_path="me/courses/activities")
+    def me_courses_activities(self, request):
+        user = request.user
+        courses_with_assignments = get_users_courses_with_assignments(user_id=user.academic_profile.moodle_id)
+        return Response(courses_with_assignments, status=status.HTTP_200_OK)
