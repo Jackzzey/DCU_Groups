@@ -3,7 +3,8 @@ import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
 import 'package:dcu_groups/services/server/server.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:dcu_groups/models/user.dart' as userModel;
+import 'package:dcu_groups/models/user.dart' as user_model;
+import 'dart:developer' as dev;
 
 class Auth {
   Auth._();
@@ -21,30 +22,61 @@ class Auth {
   static User? get user => _authInstance.currentUser;
 
   static final UserNotifier serverUserNotifier = UserNotifier(null);
-  static userModel.User? get serverUser => serverUserNotifier.user;
-  static set serverUser(userModel.User? user) {
+  static user_model.User? get serverUser => serverUserNotifier.user;
+  static set serverUser(user_model.User? user) {
     if (user == null) return;
     serverUserNotifier.setUser(user);
   }
 
   static Stream<User?> get authStateChanges =>
-      _authStateStream ?? _authInstance.authStateChanges();
+      _authStateStream ?? _authInstance.userChanges();
 
   static Future<void> initialize() async {
     try {
-      await _authInstance.setPersistence(Persistence.SESSION);
+      dev.log('Starting auth initialization', name: 'Auth');
+      await _authInstance.setPersistence(Persistence.LOCAL);
+      dev.log('Persistence set to LOCAL', name: 'Auth');
       await Future.delayed(const Duration(milliseconds: 100));
-
+      final existingUser = _authInstance.currentUser;
+      if (existingUser != null) {
+        dev.log(
+          'Recovered existing Firebase session',
+          name: 'Auth',
+          error: {'uid': existingUser.uid, 'email': existingUser.email},
+        );
+      } else {
+        dev.log('No existing Firebase session found', name: 'Auth');
+      }
       final result = await _authInstance.getRedirectResult();
       if (result.user != null) {
-        debugPrint('Redirect sign-in successful: ${result.user!.email}');
+        dev.log(
+          'Redirect sign-in completed',
+          name: 'Auth',
+          error: {'uid': result.user!.uid, 'email': result.user!.email},
+        );
+        serverUser = await fetchServerUser(result.user!);
+        dev.log('Server user fetched from redirect result', name: 'Auth');
+        return;
       }
-    } catch (e) {
-      debugPrint('Auth initialization error: $e');
+      if (existingUser != null) {
+        dev.log('Using recovered session (no redirect result)', name: 'Auth');
+
+        serverUser = await fetchServerUser(existingUser);
+        dev.log('Server user fetched from recovered session', name: 'Auth');
+        return;
+      }
+      dev.log('No redirect result and no recovered session', name: 'Auth');
+    } catch (e, st) {
+      dev.log(
+        'Auth initialization failed',
+        name: 'Auth',
+        error: e,
+        stackTrace: st,
+      );
     }
   }
 
-  static Future<userModel.User?> fetchServerUser(User firebaseUser) async {
+  static Future<user_model.User?> fetchServerUser(User firebaseUser) async {
     try {
       final idToken = await getIdToken();
       final headers = {
@@ -59,7 +91,7 @@ class Auth {
       );
 
       if (response.ok && response.data != null) {
-        return userModel.User.fromJson(response.data!);
+        return user_model.User.fromJson(response.data!);
       }
     } catch (e) {
       debugPrint('Error fetching server user: $e');

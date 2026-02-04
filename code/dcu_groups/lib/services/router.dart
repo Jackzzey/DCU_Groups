@@ -1,4 +1,3 @@
-import 'package:dcu_groups/classes/auth.dart';
 import 'package:dcu_groups/flows/user_setup/user_setup_flow.dart';
 import 'package:dcu_groups/screens/academic/academic_screen.dart';
 import 'package:dcu_groups/screens/dashboard/dashboard_screen.dart';
