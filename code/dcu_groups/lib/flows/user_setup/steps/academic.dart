@@ -100,17 +100,21 @@ class _AcademicStepState extends State<AcademicStep> {
   }
 
   void _commitUser() {
-    if (widget.userNotifier.user == null) return;
-    if (_selectedDegree == null || _selectedYear == null) return;
+  final currentUser = widget.userNotifier.user;
+  if (currentUser == null) return;
+  if (_selectedDegree == null || _selectedYear == null) return;
 
-    widget.userNotifier.update(
-      academic: AcademicProfile(
-        degree: _selectedDegree!,
-        year: _selectedYear!,
-        courses: _courses,
-      ),
-    );
-  }
+  final currentAcademic = currentUser.academic;
+
+  widget.userNotifier.update(
+    academic: currentAcademic.copyWith(
+      degree: _selectedDegree!,
+      year: _selectedYear!,
+      courses: _courses,
+    ),
+  );
+}
+
 
   bool get _isFormValid => _selectedDegree != null && _selectedYear != null;
 
@@ -157,10 +161,6 @@ class _AcademicStepState extends State<AcademicStep> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(child: _buildManualForm(colors)),
-        const SizedBox(width: 48),
-        Container(width: 1, height: 400, color: colors.onSurface.withAlpha(30)),
-        const SizedBox(width: 48),
-        Expanded(child: MoodleSyncCard()),
       ],
     );
   }
