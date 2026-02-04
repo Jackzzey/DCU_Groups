@@ -90,7 +90,7 @@ def get_users_courses(user_id: int) -> list[dict]:
         return []
 
 
-def get_assignments(course_id: int) -> list[dict]:
+def get_course_assignments(course_id: int) -> list[dict]:
     url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
     params = {
         "wstoken": MOODLE_TOKEN,
@@ -132,7 +132,7 @@ def get_assignments(course_id: int) -> list[dict]:
 def get_users_courses_with_assignments(user_id: int) -> list[dict]:
     courses = get_users_courses(user_id=user_id)
     for course in courses:
-        course_assignments = get_assignments(course_id=course["id"])
+        course_assignments = get_course_assignments(course_id=course["id"])
         course["assignments"] = course_assignments
     return courses
 

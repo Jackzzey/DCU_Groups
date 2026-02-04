@@ -117,6 +117,163 @@ class MoodleIntegration {
     }
   }
 
+  static Future<List<dynamic>> getCourse({required int courseId}) async {
+    final idToken = await Auth.getIdToken();
+    final headers = {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $idToken',
+    };
+
+    final response = await Server.instance.get(
+      "/api/users/me/courses",
+      headers: headers,
+      base: BaseUrl.server,
+    );
+
+    if (response.ok) {
+      final data = response.data;
+      if (data != null) {
+        dev.log(
+          "GET successful. Server returned: $data",
+          name: 'MoodleIntegration:getUserCourses',
+        );
+        if (data is List) return data;
+        if (data is Map) return [data];
+        return [];
+      } else {
+        final e = "GET failed: server returned null data";
+        dev.log(e, name: 'MoodleIntegration:getUserCourses', level: 1000);
+        throw Exception(e);
+      }
+    } else {
+      final e = "GET failed: ${response.message}";
+      dev.log(e, name: 'MoodleIntegration:getUserCourses', level: 1000);
+      throw Exception(e);
+    }
+  }
+
+  static Future<Map<String, dynamic>> getUserCourse({
+    required int courseId,
+  }) async {
+    final idToken = await Auth.getIdToken();
+    final headers = {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $idToken',
+    };
+
+    final response = await Server.instance.get(
+      "/api/users/me/courses/$courseId",
+      headers: headers,
+      base: BaseUrl.server,
+    );
+
+    if (response.ok) {
+      final data = response.data;
+      if (data != null) {
+        dev.log(
+          "GET successful. Server returned: $data",
+          name: 'MoodleIntegration:getUserCourse',
+        );
+        return data;
+      } else {
+        final e = "GET failed: server returned null data";
+        dev.log(e, name: 'MoodleIntegration:getUserCourse', level: 1000);
+        throw Exception(e);
+      }
+    } else {
+      final e = "GET failed: ${response.message}";
+      dev.log(e, name: 'MoodleIntegration:getUserCourse', level: 1000);
+      throw Exception(e);
+    }
+  }
+
+  static Future<Map<String, dynamic>> getUserCourseWithAssignments({
+    required int courseId,
+  }) async {
+    final idToken = await Auth.getIdToken();
+    final headers = {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $idToken',
+    };
+
+    final response = await Server.instance.get(
+      "/api/users/me/courses/$courseId/assignments",
+      headers: headers,
+      base: BaseUrl.server,
+    );
+
+    if (response.ok) {
+      final data = response.data;
+      if (data != null) {
+        dev.log(
+          "GET successful. Server returned: $data",
+          name: 'MoodleIntegration:getUserCourseWithAssignments',
+        );
+        return data;
+      } else {
+        final e = "GET failed: server returned null data";
+        dev.log(
+          e,
+          name: 'MoodleIntegration:getUserCourseWithAssignments',
+          level: 1000,
+        );
+        throw Exception(e);
+      }
+    } else {
+      final e = "GET failed: ${response.message}";
+      dev.log(
+        e,
+        name: 'MoodleIntegration:getUserCourseWithAssignments',
+        level: 1000,
+      );
+      throw Exception(e);
+    }
+  }
+
+  static Future<Map<String, dynamic>> getUserCourseAssignment({
+    required int courseId,
+    required int assignmentId,
+  }) async {
+    final idToken = await Auth.getIdToken();
+    final headers = {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $idToken',
+    };
+
+    final response = await Server.instance.get(
+      "/api/users/me/courses/$courseId/assignments/$assignmentId",
+      headers: headers,
+      base: BaseUrl.server,
+    );
+
+    if (response.ok) {
+      final data = response.data;
+      if (data != null) {
+        dev.log(
+          "GET successful. Server returned: $data",
+          name: 'MoodleIntegration:getUserCourseAssignment',
+        );
+        return data;
+      } else {
+        final e = "GET failed: server returned null data";
+        dev.log(
+          e,
+          name: 'MoodleIntegration:getUserCourseAssignment',
+          level: 1000,
+        );
+        throw Exception(e);
+      }
+    } else {
+      final e = "GET failed: ${response.message}";
+      dev.log(
+        e,
+        name: 'MoodleIntegration:getUserCourseAssignment',
+        level: 1000,
+      );
+      throw Exception(e);
+    }
+  }
+
   static Future<List<dynamic>> getUserCourses() async {
     final idToken = await Auth.getIdToken();
     final headers = {

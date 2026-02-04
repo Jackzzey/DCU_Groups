@@ -5,6 +5,7 @@ import 'package:dcu_groups/screens/interfaces/nav_screen.dart';
 import 'package:dcu_groups/screens/types/screen_info.dart';
 import 'package:dcu_groups/services/moodle_integration.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 class AcademicScreen extends StatefulWidget implements NavScreen {
@@ -130,7 +131,6 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
   @override
   void initState() {
     super.initState();
-    // Initialize futures here
     _coursesFuture = MoodleIntegration.getUserCourses();
     _activitiesFuture = MoodleIntegration.getUserActivities();
   }
@@ -170,7 +170,6 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
                     return _buildCoursesList(courses, context);
                   },
                 ),
-                // Activities Tab
                 FutureBuilder<List<dynamic>>(
                   future: _activitiesFuture,
                   builder: (context, snapshot) {
@@ -199,11 +198,16 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
             height: constraints.maxHeight,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             children: courses.map((course) {
-              return Course(
-                title: course['fullname'] ?? 'Unnamed Course',
-                subtitle: course['summary'] ?? '',
-                imageUrl: course?["courseimage"],
-                onTap: () {},
+              return Hero(
+                tag: "course-${course['id']}",
+                child: Course(
+                  title: course['fullname'] ?? 'Unnamed Course',
+                  subtitle: course['summary'] ?? '',
+                  imageUrl: course?["courseimage"],
+                  onTap: () {
+                    GoRouter.of(context).push("/course/${course['id']}");
+                  },
+                ),
               );
             }).toList(),
           );
@@ -222,17 +226,22 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
             height: constraints.maxHeight,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             children: activities.map((activity) {
+              debugPrint(activity.toString());
               return Activity(
                 name: activity['name'] ?? 'Unnamed Activity',
-                course: activity['course'] ?? '',
-                dueDate: activity['due_date'] != null
+                course: activity['courseName'] ?? '',
+                dueDate: activity['duedate'] != null
                     ? DateTime.fromMillisecondsSinceEpoch(
-                        (activity['due_date'] as int) * 1000,
+                        (activity['duedate'] as int) * 1000,
                       )
                     : DateTime.now(),
-                isGroup: (activity['is_group'] as int?) == 1,
+                isGroup: (activity['teamsubmission'] as int?) == 1,
 
-                onTap: () {},
+                onTap: () {
+                  GoRouter.of(context).push(
+                    "/course/${activity['course']}/assignment/${activity["id"]}",
+                  );
+                },
               );
             }).toList(),
           );
