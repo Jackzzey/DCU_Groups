@@ -7,6 +7,32 @@ logger = logging.getLogger(__name__)
 MOODLE_BASE_URL = settings.MOODLE_BASE_URL
 MOODLE_TOKEN = settings.MOODLE_TOKEN
 
+def get_user_by_id(user_id: int) -> list[dict]:
+    url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
+    params = {
+        "wstoken": MOODLE_TOKEN,
+        "wsfunction": "core_user_get_users_by_field",
+        "field" : "id",
+        "values[0]": user_id,
+        "moodlewsrestformat": "json",
+    }
+    logger.debug("Fetching user from Moodle: %s with params: %s", url, params)
+    try:
+        resp = requests.get(url, params=params, timeout=10)
+        resp.raise_for_status()
+        data = resp.json()
+        logger.debug("Response for user: %s", data)
+        if isinstance(data, list):
+            return data
+        elif isinstance(data, dict):
+            return [data]
+    except requests.RequestException as e:
+        logger.error("Failed to fetch user %s: %s", user_id, e)
+        return []
+    except ValueError as e:
+        logger.error("Invalid JSON for user %s: %s", user_id, e)
+        return []
+
 
 def get_courses() -> list[dict]:
     url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
@@ -23,9 +49,8 @@ def get_courses() -> list[dict]:
         logger.debug("Courses response: %s", data)
         if isinstance(data, list):
             return data
-        elif isinstance(data, dict):
-            return [data]
-        return []
+        else:
+            return []
     except requests.RequestException as e:
         logger.error("Failed to fetch courses: %s", e)
         return []
@@ -48,7 +73,7 @@ def get_users_courses(user_id: int) -> list[dict]:
     )
 
     try:
-        resp = requests.post(url, data=params, timeout=10)
+        resp = requests.post(url, params=params, timeout=10)
         resp.raise_for_status()
         data = resp.json()
         logger.debug("Courses response for user %s: %s", user_id, data)
@@ -136,3 +161,49 @@ def get_course_groups(course_id: int) -> list[dict]:
     except ValueError as e:
         logger.error("Invalid JSON in groups response for course %s: %s", course_id, e)
         return []
+    
+def get_group_members(course_id: int) -> list[dict]:
+    url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
+    params = {
+        "wstoken": MOODLE_TOKEN,
+        "wsfunction": "core_group_get_group_members",
+        "courseid": course_id,
+        "moodlerestformat": "json",
+    }
+    logger.debug("Fetching group members %s: %s", course_id, params)
+    try:
+        resp = requests.get(url, params=params, timeout=10)
+        resp.raise_for_status()
+        data = resp.json()
+        logger.debug("Groups response for course %s: %s", course_id, data)
+        if isintance(data, list):
+            return data
+        elif isinstance(data, dict):
+            return [data]
+    except requests.RequestException as e:
+        logger.error("Failed to fetch groups for course %s: %s", course_id, e)
+        return []
+    except ValueError as e:
+        logger.error("Invalid JSON in groups response for course %s: %s", course_id, e)
+        return []
+    
+
+def add_group_members():
+    #core_group_add_group_members 
+    return []
+
+def create_group():
+    #core_group_create_groups 
+    return []
+
+def update_groups():
+    #core_group_update_groups 
+    return []
+
+def delete_group_members():
+    #core_group_delete_group_members 
+    return []
+
+def delete_groups():
+    #core_group_delete_groups 
+    return []
