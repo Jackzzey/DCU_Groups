@@ -20,7 +20,7 @@ def users_courses_with_assignments_view(request, user_id: int):
 
 @internal_only
 def assignments_view(request, course_id: int):
-    return JsonResponse(get_course_assignments(course_id), safe=False)
+    return JsonResponse(get_assignments(course_id), safe=False)
 
 @internal_only
 def group_members_view(request, group_id: int):
@@ -29,3 +29,12 @@ def group_members_view(request, group_id: int):
 @internal_only
 def groups_view(request, course_id: int):
     return JsonResponse(get_course_groups(course_id), safe=False)
+
+@internal_only
+def courses_groupings_view(request, course_id: int):
+    return JsonResponse(get_course_groupings(course_id), safe=False)
+
+@internal_only
+def grouping_view(request, grouping_id: int):
+    return JsonResponse(get_grouping(grouping_id), safe=False)
+

@@ -1,5 +1,5 @@
 from django.urls import path
-from .views.views import *
+from .views import *
 
 urlpatterns = [
     path("courses/", courses_view, name="internal-courses"),
@@ -29,4 +29,6 @@ urlpatterns = [
       name="internal-group-members",
     ),
     path("courses/<int:course_id>/groups/", groups_view, name="internal-groups"),
+    path("courses/<int:course_id>/groupings/", courses_groupings_view, name="internal-course-groupings"),
+    path("grouping/<int:grouping_id>/", grouping_view, name="internal-grouping"),
 ]

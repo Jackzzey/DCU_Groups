@@ -15,8 +15,8 @@ enum BaseUrl {
       case BaseUrl.server:
         return "http://localhost:8082";
       case BaseUrl.moodle:
-        return "http://revtrov-pc.tailcdc80.ts.net:8080";
-      //return "http://lenny.tailcd756f.ts.net:8080";
+        //return "http://revtrov-pc.tailcdc80.ts.net:8080";
+        return "http://lenny.tailcd756f.ts.net:8080";
     }
   }
 }

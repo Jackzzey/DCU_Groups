@@ -90,7 +90,7 @@ def get_users_courses(user_id: int) -> list[dict]:
         return []
 
 
-def get_course_assignments(course_id: int) -> list[dict]:
+def get_assignments(course_id: int) -> list[dict]:
     url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
     params = {
         "wstoken": MOODLE_TOKEN,
@@ -132,7 +132,7 @@ def get_course_assignments(course_id: int) -> list[dict]:
 def get_users_courses_with_assignments(user_id: int) -> list[dict]:
     courses = get_users_courses(user_id=user_id)
     for course in courses:
-        course_assignments = get_course_assignments(course_id=course["id"])
+        course_assignments = get_assignments(course_id=course["id"])
         course["assignments"] = course_assignments
     return courses
 
@@ -168,7 +168,7 @@ def get_group_members(course_id: int) -> list[dict]:
         "wstoken": MOODLE_TOKEN,
         "wsfunction": "core_group_get_group_members",
         "courseid": course_id,
-        "moodlerestformat": "json",
+        "moodlewsrestformat": "json",
     }
     logger.debug("Fetching group members %s: %s", course_id, params)
     try:
@@ -176,7 +176,7 @@ def get_group_members(course_id: int) -> list[dict]:
         resp.raise_for_status()
         data = resp.json()
         logger.debug("Groups response for course %s: %s", course_id, data)
-        if isintance(data, list):
+        if isinstance(data, list):
             return data
         elif isinstance(data, dict):
             return [data]
@@ -207,3 +207,65 @@ def delete_group_members():
 def delete_groups():
     #core_group_delete_groups 
     return []
+
+def get_course_groupings(course_id: int) -> list[dict]:
+    url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
+    params = {
+        "wstoken": MOODLE_TOKEN,
+        "wsfunction": "core_group_get_course_groupings",
+        "courseid": course_id,
+        "moodlewsrestformat": "json",
+    }
+    logger.debug("Fetching grouping %s: %s", course_id, params)
+    try:
+        resp = requests.get(url, params=params, timeout=10)
+        resp.raise_for_status()
+        data = resp.json()
+        logger.debug("Grouping response %s: %s", course_id, data)
+        if isinstance(data, list):
+            return data
+        elif isinstance(data, dict):
+            return [data]
+    except requests.RequestException as e:
+        logger.error("Failed to fetch grouping %s", course_id, exc_info=True)
+        if e.response is not None:
+            logger.error(
+                "Moodle response status=%s body=%s",
+                e.response.status_code,
+                e.response.text,
+            )
+        return []
+    except ValueError as e:
+        logger.error("Invalid JSON in grouping response %s: %s", course_id, e)
+        return []
+
+def get_grouping(grouping_id: int) -> list[dict]:
+    url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
+    params = {
+        "wstoken": MOODLE_TOKEN,
+        "wsfunction": "core_group_get_groupings",
+        "groupingids[0]": grouping_id,
+        "moodlewsrestformat": "json",
+    }
+    logger.debug("Fetching grouping %s: %s", grouping_id, params)
+    try:
+        resp = requests.get(url, params=params, timeout=10)
+        resp.raise_for_status()
+        data = resp.json()
+        logger.debug("Grouping response %s: %s", grouping_id, data)
+        if isinstance(data, list):
+            return data
+        elif isinstance(data, dict):
+            return [data]
+    except requests.RequestException as e:
+        logger.error("Failed to fetch grouping %s", grouping_id, exc_info=True)
+        if e.response is not None:
+            logger.error(
+                "Moodle response status=%s body=%s",
+                e.response.status_code,
+                e.response.text,
+            )
+        return []
+    except ValueError as e:
+        logger.error("Invalid JSON in grouping response %s: %s", grouping_id, e)
+        return []
