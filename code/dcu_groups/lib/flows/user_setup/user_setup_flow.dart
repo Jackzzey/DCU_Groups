@@ -215,7 +215,7 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
                 onPressed: prevStep,
               )
             : null,
-        title: const Text('User Setup'),
+        title: const Text('User Details'),
       ),
       body: Stack(
         children: [

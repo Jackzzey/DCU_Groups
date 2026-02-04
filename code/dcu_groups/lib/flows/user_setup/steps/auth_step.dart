@@ -60,7 +60,7 @@ class AuthStep extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'If you already have an account, you\'ll skip setup and go straight to your dashboard.',
+                  'Please login with your DCU email to continue.',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
