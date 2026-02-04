@@ -3,11 +3,7 @@ import uuid
 from rest_framework import viewsets, permissions, status
 from rest_framework.response import Response
 from rest_framework.decorators import action
-from moodle_integration.services import (
-    get_users_courses,
-    get_assignments,
-    get_users_courses_with_assignments,
-)
+from moodle_integration.services import *
 
 from django_app.models import User
 from ..serializers import UserSerializer
@@ -84,8 +80,65 @@ class UserViewSet(viewsets.ModelViewSet):
             return Response(serializer.data)
 
         serializer = self.get_serializer(user)
-        return Response(serializer.data)
-    
+
+    @action(detail=False, methods=["get"], url_path=r"me/courses/(?P<course_id>[0-9]+)")
+    def me_course(self, request, course_id=None):
+        user = request.user
+        courses = get_users_courses(user_id=user.academic_profile.moodle_id)
+        course = next((c for c in courses if str(c.get("id")) == str(course_id)), None)
+        if not course:
+            return Response(
+                {"detail": "Course not found."}, status=status.HTTP_404_NOT_FOUND
+            )
+        return Response(course, status=status.HTTP_200_OK)
+
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path=r"me/courses/(?P<course_id>[0-9]+)/assignments",
+    )
+    def me_course(self, request, course_id=None):
+        user = request.user
+        courses = get_users_courses_with_assignments(
+            user_id=user.academic_profile.moodle_id
+        )
+        course = next((c for c in courses if str(c.get("id")) == str(course_id)), None)
+        if not course:
+            return Response(
+                {"detail": "Course not found."}, status=status.HTTP_404_NOT_FOUND
+            )
+        return Response(course, status=status.HTTP_200_OK)
+
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path=r"me/courses/(?P<course_id>[0-9]+)/assignments/(?P<assignment_id>[0-9]+)",
+    )
+    def me_course_assignment(self, request, course_id=None, assignment_id=None):
+        try:
+            course_id = int(course_id)
+            assignment_id = int(assignment_id)
+        except (TypeError, ValueError):
+            return Response(
+                {"detail": "Invalid course or assignment ID."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        assignments = get_course_assignments(course_id)
+        if not assignments:
+            return Response(
+                {"detail": "No assignments found for this course."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        assignment = next(
+            (a for a in assignments if a.get("id") == assignment_id), None
+        )
+        if not assignment:
+            return Response(
+                {"detail": "Assignment not found in this course."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response(assignment, status=status.HTTP_200_OK)
+
     @action(detail=False, methods=["get"], url_path="me/courses")
     def me_courses(self, request):
         user = request.user
@@ -95,20 +148,20 @@ class UserViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["get"], url_path="me/activities")
     def me_activities(self, request):
         user = request.user
-        courses_with_assignments = get_users_courses_with_assignments(user_id=user.academic_profile.moodle_id)
+        courses_with_assignments = get_users_courses_with_assignments(
+            user_id=user.academic_profile.moodle_id
+        )
         activities = []
         for course in courses_with_assignments:
             for assignment in course.get("assignments", []):
-                activities.append({
-                    "name": assignment.get("name"),
-                    "course": course.get("fullname"),
-                    "due_date": assignment.get("duedate"),
-                    "is_group": assignment.get("teamsubmission", False)
-                })
+                assignment["courseName"] = course["fullname"]
+                activities.append(assignment)
         return Response(activities, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=["get"], url_path="me/courses/activities")
     def me_courses_activities(self, request):
         user = request.user
-        courses_with_assignments = get_users_courses_with_assignments(user_id=user.academic_profile.moodle_id)
+        courses_with_assignments = get_users_courses_with_assignments(
+            user_id=user.academic_profile.moodle_id
+        )
         return Response(courses_with_assignments, status=status.HTTP_200_OK)
