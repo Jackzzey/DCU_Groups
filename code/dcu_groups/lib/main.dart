@@ -1,4 +1,4 @@
-import 'package:dcu_groups/classes/auth.dart';
+import 'package:dcu_groups/services/auth.dart';
 import 'package:dcu_groups/constants/colors.dart';
 import 'package:dcu_groups/constants/global_transitions.dart';
 import 'package:dcu_groups/services/router.dart';

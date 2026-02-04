@@ -1,5 +1,5 @@
 import 'dart:developer' as dev;
-import 'package:dcu_groups/classes/auth.dart';
+import 'package:dcu_groups/services/auth.dart';
 import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
 import 'package:dcu_groups/models/user.dart';
 import 'package:dcu_groups/services/server/server.dart';
