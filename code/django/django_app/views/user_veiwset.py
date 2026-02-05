@@ -4,7 +4,7 @@ from rest_framework import viewsets, permissions, status
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from moodle_integration.services import *
-
+from django.db.models import Q
 from django_app.models import User
 from ..serializers import UserSerializer
 from django_app.auth.firebase import FirebaseAuthentication
@@ -80,6 +80,7 @@ class UserViewSet(viewsets.ModelViewSet):
             return Response(serializer.data)
 
         serializer = self.get_serializer(user)
+        return Response(serializer.data)
 
     @action(detail=False, methods=["get"], url_path=r"me/courses/(?P<course_id>[0-9]+)")
     def me_course(self, request, course_id=None):
@@ -165,3 +166,27 @@ class UserViewSet(viewsets.ModelViewSet):
             user_id=user.academic_profile.moodle_id
         )
         return Response(courses_with_assignments, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=["get"], url_path="search")
+    def search(self, request):
+        query = request.query_params.get("q", "").strip()
+        logger.info(f"User search requested by {request.user} with query: '{query}'")
+
+        if not query:
+            logger.info("Empty search query, returning empty list")
+            return Response([])
+
+        users = (
+            User.objects.filter(
+                Q(display_name__icontains=query)
+                | Q(username__icontains=query)
+                | Q(email__icontains=query)
+            )
+            .exclude(firebase_uid=request.user.firebase_uid)
+            .values("firebase_uid", "display_name")[:10]
+        )
+
+        logger.info(
+            f"Search returned {users.count() if hasattr(users, 'count') else len(users)} users"
+        )
+        return Response(list(users))
