@@ -1,20 +1,19 @@
-import 'package:dcu_groups/models/user.dart';
+import 'package:dcu_groups/services/db/models/group.dart' as group_models;
+import 'package:dcu_groups/services/db/models/user.dart';
 import 'package:flutter/foundation.dart';
-import 'package:dcu_groups/models/group.dart';
 
 class GroupNotifier extends ChangeNotifier {
-  Group? _group;
-
+  group_models.Group? _group;
   final List<UserSearch> _tempSelectedUsers = [];
 
   GroupNotifier(this._group);
 
-  Group? get group => _group;
+  group_models.Group? get group => _group;
 
   List<UserSearch> get tempSelectedUsers =>
       List.unmodifiable(_tempSelectedUsers);
 
-  void setGroup(Group g) {
+  void setGroup(group_models.Group g) {
     _group = g;
     notifyListeners();
   }
@@ -36,40 +35,41 @@ class GroupNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
-
   void update({
     String? name,
+    group_models.GroupType? type,
+    List<group_models.Category>? categories,
+    int? memberLimit,
     int? moodleGroupingId,
     int? moodleId,
     int? leaderId,
   }) {
     if (_group == null) return;
 
-    _group = Group(
-      id: _group!.id,
-      name: name ?? _group!.name,
-      moodleGroupingId: moodleGroupingId ?? _group!.moodleGroupingId,
-      moodleId: moodleId ?? _group!.moodleId,
-      leaderId: leaderId ?? _group!.leaderId,
-      createdAt: _group!.createdAt,
-      members: _group!.members,
+    _group = _group!.copyWith(
+      name: name,
+      type: type,
+      categories: categories,
+      memberLimit: memberLimit,
+      moodleGroupingId: moodleGroupingId,
+      moodleId: moodleId,
+      leaderId: leaderId,
     );
+
     notifyListeners();
   }
 
-  void addMember(Membership member) {
+  void addMember(group_models.Membership member) {
     if (_group == null) return;
 
-    final updatedMembers = List<Membership>.from(_group!.members)..add(member);
-    _group = Group(
-      id: _group!.id,
-      name: _group!.name,
-      moodleGroupingId: _group!.moodleGroupingId,
-      moodleId: _group!.moodleId,
-      leaderId: _group!.leaderId,
-      createdAt: _group!.createdAt,
+    final updatedMembers = List<group_models.Membership>.from(_group!.members)
+      ..add(member);
+
+    _group = _group!.copyWith(
       members: updatedMembers,
+      memberCount: updatedMembers.length,
     );
+
     notifyListeners();
   }
 
@@ -79,15 +79,12 @@ class GroupNotifier extends ChangeNotifier {
     final updatedMembers = _group!.members
         .where((m) => m.userId != userId)
         .toList();
-    _group = Group(
-      id: _group!.id,
-      name: _group!.name,
-      moodleGroupingId: _group!.moodleGroupingId,
-      moodleId: _group!.moodleId,
-      leaderId: _group!.leaderId,
-      createdAt: _group!.createdAt,
+
+    _group = _group!.copyWith(
       members: updatedMembers,
+      memberCount: updatedMembers.length,
     );
+
     notifyListeners();
   }
 
@@ -96,20 +93,19 @@ class GroupNotifier extends ChangeNotifier {
 
     final updatedMembers = _group!.members.map((m) {
       if (m.userId == userId) {
-        return Membership(id: m.id, userId: m.userId, role: newRole);
+        return group_models.Membership(
+          id: m.id,
+          userId: m.userId,
+          userDisplayName: m.userDisplayName,
+          role: newRole,
+          joinedAt: m.joinedAt,
+        );
       }
       return m;
     }).toList();
 
-    _group = Group(
-      id: _group!.id,
-      name: _group!.name,
-      moodleGroupingId: _group!.moodleGroupingId,
-      moodleId: _group!.moodleId,
-      leaderId: _group!.leaderId,
-      createdAt: _group!.createdAt,
-      members: updatedMembers,
-    );
+    _group = _group!.copyWith(members: updatedMembers);
+
     notifyListeners();
   }
 }

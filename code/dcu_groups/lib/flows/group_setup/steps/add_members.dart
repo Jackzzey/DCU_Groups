@@ -1,6 +1,6 @@
-import 'package:dcu_groups/models/user.dart';
 import 'package:flutter/material.dart';
-import 'package:dcu_groups/models/group.dart';
+import 'package:dcu_groups/services/db/models/group.dart';
+import 'package:dcu_groups/services/db/models/user.dart';
 import 'package:dcu_groups/services/server/server.dart';
 import 'package:dcu_groups/services/auth.dart';
 import 'package:dcu_groups/flows/group_setup/group_notifier.dart';
@@ -8,7 +8,7 @@ import 'package:dcu_groups/flows/group_setup/group_notifier.dart';
 class AddMembersStep extends StatefulWidget {
   final Group group;
   final GroupNotifier notifier;
-  final Future<void> Function(List<UserSearch> selected) onNext;
+  final Function() onNext;
 
   const AddMembersStep({
     super.key,
@@ -70,18 +70,28 @@ class _AddMembersStepState extends State<AddMembersStep> {
     }
   }
 
-  void _toggleUser(UserSearch user) {
-    setState(() {
-      final isSelected = widget.notifier.tempSelectedUsers.any(
-        (u) => u.firebaseUid == user.firebaseUid,
-      );
-      if (isSelected) {
-        widget.notifier.removeTempMember(user);
-      } else {
-        widget.notifier.addTempMember(user);
+  void _handleUserToggle(UserSearch user) {
+    final isAlreadySelected = widget.notifier.tempSelectedUsers.any(
+      (u) => u.firebaseUid == user.firebaseUid,
+    );
+
+    if (isAlreadySelected) {
+      widget.notifier.removeTempMember(user);
+    } else {
+      widget.notifier.addTempMember(user);
+      setState(() {
         _searchResults.removeWhere((u) => u.firebaseUid == user.firebaseUid);
-      }
-    });
+      });
+    }
+  }
+
+  String _getInitials(String? displayName) {
+    if (displayName == null || displayName.isEmpty) return '?';
+    final names = displayName.trim().split(' ');
+    if (names.length >= 2) {
+      return '${names[0][0]}${names[1][0]}'.toUpperCase();
+    }
+    return displayName[0].toUpperCase();
   }
 
   @override
@@ -106,7 +116,7 @@ class _AddMembersStepState extends State<AddMembersStep> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Search for students by name "${widget.group.name}"',
+              'Search for students to add to "${widget.group.name}"',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colors.onSurface.withAlpha(180),
               ),
@@ -133,9 +143,10 @@ class _AddMembersStepState extends State<AddMembersStep> {
               ),
             ),
             const SizedBox(height: 16),
+
             if (selectedUsers.isNotEmpty) ...[
               Text(
-                'Selected to invite:',
+                'Selected to invite (${selectedUsers.length}):',
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -143,11 +154,12 @@ class _AddMembersStepState extends State<AddMembersStep> {
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: selectedUsers
                     .map(
                       (user) => InputChip(
                         label: Text(user.displayName),
-                        onDeleted: () => _toggleUser(user),
+                        onDeleted: () => _handleUserToggle(user),
                         deleteIconColor: colors.error,
                       ),
                     )
@@ -155,11 +167,31 @@ class _AddMembersStepState extends State<AddMembersStep> {
               ),
               const SizedBox(height: 16),
             ],
+
             Expanded(
-              child:
-                  _searchResults.isEmpty &&
-                      _searchController.text.isNotEmpty &&
-                      !_isSearching
+              child: _searchController.text.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.person_search,
+                            size: 64,
+                            color: colors.outline.withAlpha(100),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Search for students to add',
+                            style: TextStyle(
+                              color: colors.onSurface.withAlpha(150),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : _isSearching
+                  ? const Center(child: CircularProgressIndicator())
+                  : _searchResults.isEmpty
                   ? Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -181,12 +213,12 @@ class _AddMembersStepState extends State<AddMembersStep> {
                         final user = _searchResults[index];
                         return ListTile(
                           leading: CircleAvatar(
-                            child: Text(user.displayName.substring(0, 1)),
+                            child: Text(_getInitials(user.displayName)),
                           ),
                           title: Text(user.displayName),
                           subtitle: const Text('Student'),
                           trailing: TextButton.icon(
-                            onPressed: () => _toggleUser(user),
+                            onPressed: () => _handleUserToggle(user),
                             icon: const Icon(Icons.add),
                             label: const Text('Add'),
                           ),
@@ -202,7 +234,7 @@ class _AddMembersStepState extends State<AddMembersStep> {
                     ? null
                     : () async {
                         setState(() => _isSubmitting = true);
-                        await widget.onNext(selectedUsers);
+                        await widget.onNext();
                         if (mounted) setState(() => _isSubmitting = false);
                       },
                 style: ElevatedButton.styleFrom(

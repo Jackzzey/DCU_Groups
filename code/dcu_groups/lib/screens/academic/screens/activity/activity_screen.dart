@@ -1,8 +1,6 @@
 import 'dart:developer' as dev;
 import 'package:flutter/material.dart';
-import 'package:dcu_groups/screens/dashboard/components/fade_list_view.dart';
 import 'package:dcu_groups/services/moodle_integration.dart';
-import 'package:dcu_groups/services/auth.dart';
 
 class ActivityScreen extends StatefulWidget {
   final int courseId;
@@ -171,8 +169,6 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return Scaffold(
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

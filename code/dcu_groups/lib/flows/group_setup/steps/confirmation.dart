@@ -1,17 +1,14 @@
-import 'package:dcu_groups/models/user.dart';
 import 'package:flutter/material.dart';
-import 'package:dcu_groups/models/group.dart';
+import 'package:dcu_groups/flows/group_setup/group_notifier.dart';
 
 class ConfirmationStep extends StatelessWidget {
-  final Group group;
-  final List<UserSearch> selectedUsers;
+  final GroupNotifier notifier;
   final VoidCallback onBack;
   final Future<void> Function() onConfirm;
 
   const ConfirmationStep({
     super.key,
-    required this.group,
-    required this.selectedUsers,
+    required this.notifier,
     required this.onBack,
     required this.onConfirm,
   });
@@ -20,6 +17,9 @@ class ConfirmationStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+
+    final group = notifier.group;
+    final selectedUsers = notifier.tempSelectedUsers;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,14 +50,35 @@ class ConfirmationStep extends StatelessWidget {
             padding: const EdgeInsets.all(16.0),
             child: Column(
               children: [
-                _buildInfoRow(context, Icons.group, 'Name', group.name),
+                _buildInfoRow(
+                  context,
+                  Icons.group,
+                  'Name',
+                  group?.name ?? 'Unnamed Group',
+                ),
+                const Divider(height: 24),
+                _buildInfoRow(
+                  context,
+                  Icons.category,
+                  'Type',
+                  group?.type.displayName ?? 'Regular',
+                ),
                 const Divider(height: 24),
                 _buildInfoRow(
                   context,
                   Icons.account_tree,
                   'Moodle ID',
-                  group.moodleGroupingId.toString(),
+                  group?.moodleGroupingId?.toString() ?? 'None',
                 ),
+                if (group?.categories.isNotEmpty ?? false) ...[
+                  const Divider(height: 24),
+                  _buildInfoRow(
+                    context,
+                    Icons.label,
+                    'Categories',
+                    group!.categories.map((c) => c.name).join(', '),
+                  ),
+                ],
               ],
             ),
           ),
@@ -90,8 +111,8 @@ class ConfirmationStep extends StatelessWidget {
                       leading: CircleAvatar(
                         backgroundColor: colors.primaryContainer,
                         child: Text(
-                          user.displayName.isNotEmpty
-                              ? user.displayName[0]
+                          (user.displayName.isNotEmpty)
+                              ? user.displayName[0].toUpperCase()
                               : '?',
                           style: TextStyle(color: colors.onPrimaryContainer),
                         ),
@@ -157,6 +178,8 @@ class ConfirmationStep extends StatelessWidget {
             value,
             textAlign: TextAlign.right,
             style: const TextStyle(fontWeight: FontWeight.bold),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
       ],

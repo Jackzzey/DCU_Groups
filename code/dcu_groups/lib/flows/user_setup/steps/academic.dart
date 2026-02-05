@@ -1,6 +1,6 @@
 import 'package:dcu_groups/components/moodle_sync_card.dart';
 import 'package:flutter/material.dart';
-import 'package:dcu_groups/models/user.dart';
+import 'package:dcu_groups/services/db/models/user.dart';
 import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
 
 const List<String> dummyDegrees = [
@@ -223,7 +223,7 @@ class _AcademicStepState extends State<AcademicStep> {
             ),
             const SizedBox(height: 24),
             DropdownButtonFormField<String>(
-              value: _selectedDegree,
+              initialValue: _selectedDegree,
               decoration: InputDecoration(
                 labelText: 'Degree Program',
                 border: OutlineInputBorder(
@@ -242,7 +242,7 @@ class _AcademicStepState extends State<AcademicStep> {
             ),
             const SizedBox(height: 20),
             DropdownButtonFormField<int>(
-              value: _selectedYear,
+              initialValue: _selectedYear,
               decoration: InputDecoration(
                 labelText: 'Year of Study',
                 border: OutlineInputBorder(

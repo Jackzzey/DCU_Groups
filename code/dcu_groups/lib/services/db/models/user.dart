@@ -1,5 +1,4 @@
 import 'dart:developer' as dev;
-import 'package:flutter/material.dart';
 
 enum StudyStyle { solo, group, mixed }
 

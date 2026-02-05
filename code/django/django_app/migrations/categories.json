@@ -1,0 +1,258 @@
+[
+  {
+    "name": "Technology",
+    "description": "Tech-related groups including programming, AI, and software development"
+  },
+  {
+    "name": "Sports",
+    "description": "Athletic and fitness groups"
+  },
+  {
+    "name": "Arts",
+    "description": "Creative arts including music, painting, and performing arts"
+  },
+  {
+    "name": "Science",
+    "description": "Scientific research and study groups"
+  },
+  {
+    "name": "Business",
+    "description": "Entrepreneurship, finance, and business development"
+  },
+  {
+    "name": "Health & Wellness",
+    "description": "Mental health, physical fitness, and general wellbeing"
+  },
+  {
+    "name": "Social",
+    "description": "Social gatherings and community building"
+  },
+  {
+    "name": "Academic",
+    "description": "Study groups and academic support"
+  },
+  {
+    "name": "Culture",
+    "description": "Cultural exchange and international communities"
+  },
+  {
+    "name": "Gaming",
+    "description": "Video games, board games, and recreational gaming"
+  },
+  {
+    "name": "Volunteering",
+    "description": "Community service and charitable activities"
+  },
+  {
+    "name": "Environment",
+    "description": "Sustainability and environmental initiatives"
+  },
+  {
+    "name": "Music",
+    "description": "Bands, orchestras, choirs, and music appreciation"
+  },
+  {
+    "name": "Food & Cooking",
+    "description": "Culinary arts, recipe sharing, and food culture"
+  },
+  {
+    "name": "Literature",
+    "description": "Book clubs, creative writing, and literary discussion"
+  },
+  {
+    "name": "Photography",
+    "description": "Photography techniques, photo walks, and visual storytelling"
+  },
+  {
+    "name": "Film & Media",
+    "description": "Film production, cinema appreciation, and media studies"
+  },
+  {
+    "name": "Language",
+    "description": "Language learning and linguistic exchange"
+  },
+  {
+    "name": "Debate",
+    "description": "Public speaking, argumentation, and debate competitions"
+  },
+  {
+    "name": "Politics",
+    "description": "Political discussion, activism, and civic engagement"
+  },
+  {
+    "name": "Religion & Spirituality",
+    "description": "Faith-based communities and spiritual exploration"
+  },
+  {
+    "name": "History",
+    "description": "Historical research, reenactment, and heritage preservation"
+  },
+  {
+    "name": "Mathematics",
+    "description": "Mathematical problem solving and theoretical exploration"
+  },
+  {
+    "name": "Engineering",
+    "description": "Engineering projects, robotics, and technical innovation"
+  },
+  {
+    "name": "Medicine",
+    "description": "Medical education, healthcare discussion, and pre-med support"
+  },
+  {
+    "name": "Law",
+    "description": "Legal studies, mock trial, and justice advocacy"
+  },
+  {
+    "name": "Psychology",
+    "description": "Behavioral science, mental health awareness, and research"
+  },
+  {
+    "name": "Philosophy",
+    "description": "Philosophical inquiry and ethical discussion"
+  },
+  {
+    "name": "Economics",
+    "description": "Economic theory, market analysis, and financial literacy"
+  },
+  {
+    "name": "Dance",
+    "description": "Dance styles, choreography, and performance groups"
+  },
+  {
+    "name": "Theater",
+    "description": "Drama, stage production, and theatrical performance"
+  },
+  {
+    "name": "Fashion",
+    "description": "Fashion design, styling, and textile arts"
+  },
+  {
+    "name": "Architecture",
+    "description": "Architectural design, urban planning, and built environments"
+  },
+  {
+    "name": "Travel",
+    "description": "Travel planning, adventure groups, and cultural exploration"
+  },
+  {
+    "name": "Outdoor Activities",
+    "description": "Hiking, camping, and nature exploration"
+  },
+  {
+    "name": "Chess",
+    "description": "Chess clubs and strategic board games"
+  },
+  {
+    "name": "Esports",
+    "description": "Competitive gaming and esports tournaments"
+  },
+  {
+    "name": "Anime & Manga",
+    "description": "Japanese animation and comic appreciation"
+  },
+  {
+    "name": "Comics",
+    "description": "Comic books, graphic novels, and sequential art"
+  },
+  {
+    "name": "Crafts",
+    "description": "DIY projects, knitting, woodworking, and handmade crafts"
+  },
+  {
+    "name": "Entrepreneurship",
+    "description": "Startup culture, innovation, and business ventures"
+  },
+  {
+    "name": "Investment",
+    "description": "Stock market, trading, and investment strategies"
+  },
+  {
+    "name": "Marketing",
+    "description": "Digital marketing, branding, and advertising"
+  },
+  {
+    "name": "Journalism",
+    "description": "News reporting, student publications, and media ethics"
+  },
+  {
+    "name": "Sustainability",
+    "description": "Green initiatives, recycling, and sustainable living"
+  },
+  {
+    "name": "Animal Welfare",
+    "description": "Animal rights, wildlife conservation, and pet care"
+  },
+  {
+    "name": "Astronomy",
+    "description": "Stargazing, space exploration, and cosmology"
+  },
+  {
+    "name": "Chemistry",
+    "description": "Chemical research and laboratory experiments"
+  },
+  {
+    "name": "Biology",
+    "description": "Life sciences, ecology, and biological research"
+  },
+  {
+    "name": "Physics",
+    "description": "Physical sciences and theoretical physics"
+  },
+  {
+    "name": "Career Development",
+    "description": "Professional networking, resume building, and career planning"
+  },
+  {
+    "name": "Mentorship",
+    "description": "Peer mentoring and guidance programs"
+  },
+  {
+    "name": "Student Government",
+    "description": "Campus leadership and governance"
+  },
+  {
+    "name": "Diversity & Inclusion",
+    "description": "Cultural awareness, equity, and inclusive communities"
+  },
+  {
+    "name": "Mental Health",
+    "description": "Mental health support and wellness advocacy"
+  },
+  {
+    "name": "Meditation & Mindfulness",
+    "description": "Mindfulness practices and stress reduction"
+  },
+  {
+    "name": "Yoga",
+    "description": "Yoga practice and holistic wellness"
+  },
+  {
+    "name": "Martial Arts",
+    "description": "Self-defense, discipline, and martial arts training"
+  },
+  {
+    "name": "Running",
+    "description": "Running clubs and marathon training"
+  },
+  {
+    "name": "Cycling",
+    "description": "Bicycle clubs and cycling adventures"
+  },
+  {
+    "name": "Swimming",
+    "description": "Competitive and recreational swimming"
+  },
+  {
+    "name": "Rock Climbing",
+    "description": "Indoor and outdoor climbing groups"
+  },
+  {
+    "name": "Sailing",
+    "description": "Sailing clubs and maritime activities"
+  },
+  {
+    "name": "Ultimate Frisbee",
+    "description": "Ultimate frisbee teams and recreational play"
+  }
+]

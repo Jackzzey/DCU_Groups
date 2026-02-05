@@ -1,12 +1,25 @@
-import 'package:dcu_groups/models/group.dart';
+import 'package:dcu_groups/services/auth.dart';
+import 'package:dcu_groups/services/db/models/group.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 mixin GroupCard {
-  String get groupId;
-  GroupRole? get role;
+  Group get group;
+
   void onCardClick(BuildContext context) {
-    // print('Group $groupId clicked');
-    GoRouter.of(context).push('/group/$groupId');
+    if (group.id != null) {
+      GoRouter.of(context).push('/group/${group.id}');
+    }
+  }
+
+  Future<GroupRole> getGroupRole() async {
+    final currentUser = await Auth.fetchServerUser(Auth.user!);
+    if (currentUser == null) return GroupRole.member;
+
+    final memberEntry = group.members
+        .where((m) => m.userId == currentUser.firebaseUid)
+        .firstOrNull;
+
+    return GroupRoleExtension.fromString(memberEntry?.role);
   }
 }

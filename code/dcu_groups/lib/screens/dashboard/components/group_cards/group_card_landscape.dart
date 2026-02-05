@@ -1,5 +1,5 @@
 import 'package:dcu_groups/components/async_image.dart';
-import 'package:dcu_groups/models/group.dart';
+import 'package:dcu_groups/services/db/models/group.dart';
 import 'package:dcu_groups/screens/dashboard/components/group_cards/card_actions.dart';
 import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card.dart';
 import 'package:dcu_groups/screens/dashboard/components/group_cards/group_role_badge.dart';
@@ -7,11 +7,9 @@ import 'package:flutter/material.dart';
 
 class GroupCardLandscape extends StatefulWidget with GroupCard {
   @override
-  final String groupId;
-  @override
-  final GroupRole? role;
+  final Group group;
 
-  const GroupCardLandscape({super.key, required this.groupId, this.role});
+  const GroupCardLandscape({super.key, required this.group});
 
   @override
   State<GroupCardLandscape> createState() => _GroupCardLandscapeState();
@@ -19,6 +17,13 @@ class GroupCardLandscape extends StatefulWidget with GroupCard {
 
 class _GroupCardLandscapeState extends State<GroupCardLandscape> {
   bool _hovering = false;
+  late Future<GroupRole> _roleFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _roleFuture = widget.getGroupRole();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,12 +40,21 @@ class _GroupCardLandscapeState extends State<GroupCardLandscape> {
               children: [
                 Expanded(
                   flex: 7,
-                  child: GroupCardImageHeader(
-                    groupId: widget.groupId,
-                    role: widget.role,
+                  child: FutureBuilder<GroupRole>(
+                    future: _roleFuture,
+                    initialData: GroupRole.member,
+                    builder: (context, snapshot) {
+                      return GroupCardImageHeader(
+                        groupId: widget.group.id.toString(),
+                        role: snapshot.data ?? GroupRole.member,
+                      );
+                    },
                   ),
                 ),
-                const Expanded(flex: 3, child: GroupCardFooter()),
+                Expanded(
+                  flex: 3,
+                  child: GroupCardFooter(group: widget.group),
+                ),
               ],
             ),
           ),
@@ -127,7 +141,8 @@ class GroupCardImageHeader extends StatelessWidget {
 }
 
 class GroupCardFooter extends StatelessWidget {
-  const GroupCardFooter({super.key});
+  final Group group;
+  const GroupCardFooter({super.key, required this.group});
 
   @override
   Widget build(BuildContext context) {
@@ -136,7 +151,6 @@ class GroupCardFooter extends StatelessWidget {
         final padding = constraints.maxWidth * 0.05;
         final colorScheme = Theme.of(context).colorScheme;
         const iconSize = 30.0;
-
         final maxRowWidth = constraints.maxWidth - padding * 2;
 
         return Container(
@@ -161,14 +175,17 @@ class GroupCardFooter extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: EdgeInsets.symmetric(horizontal: padding, vertical: 12),
+                padding: EdgeInsets.symmetric(
+                  horizontal: padding,
+                  vertical: 12,
+                ),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: maxRowWidth),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: SizedBox(
-                      width: maxRowWidth, // Make Row take all available width
+                      width: maxRowWidth,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         crossAxisAlignment: CrossAxisAlignment.center,
@@ -178,7 +195,7 @@ class GroupCardFooter extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                "Creative Studio",
+                                group.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -196,7 +213,7 @@ class GroupCardFooter extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                "Project collaboration",
+                                "${group.members.length} Members",
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
