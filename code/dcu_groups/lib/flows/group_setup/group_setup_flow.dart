@@ -3,9 +3,8 @@ import 'package:dcu_groups/flows/group_setup/steps/group_details.dart';
 import 'package:dcu_groups/flows/group_setup/steps/confirmation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:dcu_groups/models/group.dart';
-import 'package:dcu_groups/services/server/server.dart';
-import 'package:dcu_groups/services/auth.dart';
+import 'package:dcu_groups/services/db/models/group.dart' as group_models;
+import 'package:dcu_groups/services/db/db.dart';
 import 'package:dcu_groups/flows/group_setup/group_notifier.dart';
 import 'dart:developer' as dev;
 
@@ -25,18 +24,47 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
   ];
 
   bool _isLoading = false;
+  List<group_models.Category> _availableCategories = [];
   late final GroupNotifier _groupNotifier;
 
   @override
   void initState() {
     super.initState();
-    _groupNotifier = GroupNotifier(Group(id: 0, name: '', moodleGroupingId: 0));
+    _groupNotifier = GroupNotifier(
+      group_models.Group(
+        name: '',
+        type: group_models.GroupType.regular,
+        memberLimit: 50,
+      ),
+    );
+    _loadCategories();
   }
 
   @override
   void dispose() {
     _groupNotifier.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadCategories() async {
+    setState(() => _isLoading = true);
+
+    try {
+      final categories = await GroupDatabase.instance.getCategories();
+
+      if (mounted) {
+        setState(() {
+          _availableCategories = categories;
+        });
+      }
+    } catch (e) {
+      dev.log('Failed to load categories: $e', name: 'GroupSetup');
+      if (mounted) {
+        _showError('Failed to load categories');
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   int get currentStepIndex {
@@ -63,51 +91,48 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
     setState(() => _isLoading = true);
 
     try {
-      final idToken = await Auth.getIdToken();
-      final headers = {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $idToken',
-      };
-
-      final groupBody = {
-        'name': draft.name,
-        'moodle_grouping_id': draft.moodleGroupingId,
-      };
-
-      final response = await Server.instance.post<Map<String, dynamic>>(
-        '/api/groups/',
-        groupBody,
-        headers: headers,
-        base: BaseUrl.server,
+      final createdGroup = await GroupDatabase.instance.createGroup(
+        name: draft.name,
+        type: draft.type,
+        categories: draft.categories,
+        memberLimit: draft.memberLimit,
+        moodleGroupingId: draft.moodleGroupingId,
       );
 
-      if (response.ok && response.data != null) {
-        final createdGroup = Group.fromJson(response.data!);
-        _groupNotifier.setGroup(createdGroup);
-
-        for (final user in _groupNotifier.tempSelectedUsers) {
-          final inviteRes = await Server.instance.post(
-            '/api/groups/${createdGroup.id}/join/',
-            {'user_id': user.firebaseUid},
-            headers: headers,
-            base: BaseUrl.server,
-          );
-
-          if (inviteRes.ok) {
-            _groupNotifier.addMember(
-              Membership(id: 0, userId: user.firebaseUid, role: 'member'),
-            );
-          }
-        }
-
-        _groupNotifier.clearTempMembers();
-        dev.log('Setup complete: ${createdGroup.name}', name: 'GroupSetup');
-        
-        if (mounted) context.go('/dashboard');
-      } else {
-        throw Exception(response.message ?? 'Failed to create group');
+      if (createdGroup == null) {
+        throw Exception('Failed to create group');
       }
+
+      _groupNotifier.setGroup(createdGroup);
+
+      for (final user in _groupNotifier.tempSelectedUsers) {
+        final success = await GroupDatabase.instance.addMemberToGroup(
+          groupId: createdGroup.id!,
+          userId: user.firebaseUid,
+        );
+
+        if (success) {
+          _groupNotifier.addMember(
+            group_models.Membership(
+              userId: user.firebaseUid,
+              userDisplayName: user.displayName ?? '',
+              role: group_models.GroupRole.member.displayString,
+            ),
+          );
+        } else {
+          dev.log(
+            'Failed to add member: ${user.firebaseUid}',
+            name: 'GroupSetup',
+          );
+        }
+      }
+
+      _groupNotifier.clearTempMembers();
+      dev.log('Setup complete: ${createdGroup.name}', name: 'GroupSetup');
+
+      if (mounted) context.go('/dashboard');
     } catch (e) {
+      dev.log('Error in finalSubmit: $e', name: 'GroupSetup');
       _showError(e.toString());
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -115,35 +140,34 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
   }
 
   void _showError(String message) {
+    if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Error: $message'), backgroundColor: Colors.red),
+      SnackBar(
+        content: Text('Error: $message'),
+        backgroundColor: Colors.red,
+        duration: const Duration(seconds: 4),
+      ),
     );
   }
 
-  Widget _buildStepWidget(Group? group) {
+  Widget _buildStepWidget(group_models.Group? group) {
     switch (widget.currentStep) {
       case 'group-details':
         return GroupDetailsStep(
-          onNext: (name, moodleGroupingId) async {
-            _groupNotifier.update(
-              name: name,
-              moodleGroupingId: moodleGroupingId,
-            );
-            nextStep();
-          },
+          notifier: _groupNotifier,
+          availableCategories: _availableCategories,
+          onNext: nextStep,
         );
       case 'add-members':
         return AddMembersStep(
           group: group!,
           notifier: _groupNotifier,
-          onNext: (users) async {
-            nextStep();
-          },
+          onNext: nextStep,
         );
       case 'confirmation':
         return ConfirmationStep(
-          group: group!,
-          selectedUsers: _groupNotifier.tempSelectedUsers,
+          notifier: _groupNotifier,
           onBack: prevStep,
           onConfirm: finalSubmit,
         );
@@ -174,7 +198,10 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
           return Stack(
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
                 child: Column(
                   children: [
                     ClipRRect(

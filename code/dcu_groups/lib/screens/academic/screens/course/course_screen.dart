@@ -3,7 +3,6 @@ import 'package:dcu_groups/screens/academic/academic_screen.dart';
 import 'package:dcu_groups/screens/dashboard/components/fade_list_view.dart';
 import 'package:flutter/material.dart';
 import 'package:dcu_groups/services/moodle_integration.dart';
-import 'package:dcu_groups/services/auth.dart';
 import 'package:go_router/go_router.dart';
 
 class CourseScreen extends StatefulWidget {
@@ -101,7 +100,7 @@ class _CourseScreenState extends State<CourseScreen> {
                       if (!isLoading) ...[
                         const SizedBox(height: 4),
                         Text(
-                          'Shortname: ${course?['shortname'] ?? ''}',
+                          'Shortname: ${course['shortname'] ?? ''}',
                           style: TextStyle(
                             fontSize: 14,
                             color: colorScheme.onSurface.withAlpha(179),
@@ -109,7 +108,7 @@ class _CourseScreenState extends State<CourseScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Enrolled: ${course?['enrolledusercount'] ?? 0} students',
+                          'Enrolled: ${course['enrolledusercount'] ?? 0} students',
                           style: TextStyle(
                             fontSize: 14,
                             color: colorScheme.onSurface.withAlpha(179),
@@ -121,10 +120,10 @@ class _CourseScreenState extends State<CourseScreen> {
                 ),
                 if (!isLoading)
                   Icon(
-                    course?['completed'] == true
+                    course['completed'] == true
                         ? Icons.check_circle
                         : Icons.circle_outlined,
-                    color: course?['completed'] == true
+                    color: course['completed'] == true
                         ? Colors.green
                         : Colors.grey,
                   ),

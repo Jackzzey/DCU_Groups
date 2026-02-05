@@ -1,5 +1,5 @@
 import 'package:dcu_groups/components/responsive_scaffold.dart';
-import 'package:dcu_groups/models/group.dart';
+import 'package:dcu_groups/services/db/models/group.dart';
 import 'package:dcu_groups/screens/interfaces/nav_screen.dart';
 import 'package:dcu_groups/screens/dashboard/components/fade_list_view.dart';
 import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card_landscape.dart';
@@ -7,6 +7,8 @@ import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card_l
 import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card_portrait.dart';
 import 'package:dcu_groups/screens/types/screen_info.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:dcu_groups/services/db/db.dart';
 
 Widget sectionHeader(BuildContext context, String text) {
   final theme = Theme.of(context);
@@ -39,6 +41,18 @@ class DashboardScreen extends StatefulWidget implements NavScreen {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  late Future<List<Group>> _leadingGroupsFuture;
+  late Future<List<Group>> _joinedGroupsFuture;
+  late Future<List<Group>> _suggestedGroupsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _leadingGroupsFuture = GroupDatabase.instance.getOwnedGroups();
+    _joinedGroupsFuture = GroupDatabase.instance.getJoinedGroups();
+    _suggestedGroupsFuture = GroupDatabase.instance.getSuggestedGroups();
+  }
+
   @override
   Widget build(BuildContext context) {
     return ResponsiveScaffold(
@@ -55,28 +69,47 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 sectionHeader(context, "Groups You Have Made"),
                 Expanded(
-                  flex: 1,
                   child: Align(
                     alignment: Alignment.topLeft,
                     child: LayoutBuilder(
                       builder: (context, constraints) {
-                        return HorizontalFadeListView(
-                          height: constraints.maxHeight,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          children:  [
-                            const GroupCardLandscape(
-                              groupId: "1",
-                              role: GroupRole.owner,
-                            ),
-                            const GroupCardLandscape(
-                              groupId: "2",
-                              role: GroupRole.owner,
-                            ),
-                            ElevatedButton(onPressed: (){}, child: Text("Create new"))
-                          ],
+                        return FutureBuilder<List<Group>>(
+                          future: _leadingGroupsFuture,
+                          builder: (context, snapshot) {
+                            if (snapshot.connectionState ==
+                                ConnectionState.waiting) {
+                              return const Center(
+                                child: CircularProgressIndicator(),
+                              );
+                            }
+
+                            final groups = snapshot.data ?? [];
+
+                            return HorizontalFadeListView(
+                              height: constraints.maxHeight,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              children: [
+                                ...groups.map(
+                                  (group) => GroupCardLandscape(group: group),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.all(8.0),
+                                  child: Center(
+                                    child: FilledButton.tonalIcon(
+                                      onPressed: () => GoRouter.of(
+                                        context,
+                                      ).go("/group/setup"),
+                                      icon: const Icon(Icons.add),
+                                      label: const Text("Create new"),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
                         );
                       },
                     ),
@@ -100,21 +133,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           alignment: Alignment.centerLeft,
                           child: LayoutBuilder(
                             builder: (context, constraints) {
-                              return VerticalFadeListView(
-                                width: constraints.maxWidth,
-                                height: constraints.maxHeight,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                  vertical: 4,
-                                ),
-                                children: const [
-                                  GroupCardListItem(
-                                    groupId: "1",
-                                    role: GroupRole.member,
-                                  ),
-                                  GroupCardListItem(groupId: "2"),
-                                  GroupCardListItem(groupId: "3"),
-                                ],
+                              return FutureBuilder<List<Group>>(
+                                future: _joinedGroupsFuture,
+                                builder: (context, snapshot) {
+                                  if (snapshot.connectionState ==
+                                      ConnectionState.waiting) {
+                                    return const Center(
+                                      child: CircularProgressIndicator(),
+                                    );
+                                  }
+
+                                  final groups = snapshot.data ?? [];
+
+                                  return VerticalFadeListView(
+                                    width: constraints.maxWidth,
+                                    height: constraints.maxHeight,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 4,
+                                    ),
+                                    children: groups
+                                        .map(
+                                          (group) =>
+                                              GroupCardListItem(group: group),
+                                        )
+                                        .toList(),
+                                  );
+                                },
                               );
                             },
                           ),
@@ -124,51 +169,52 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
                 Expanded(
-                  flex: 1,
+                  flex: 2,
                   child: Column(
                     children: [
                       sectionHeader(context, "Suggested Groups"),
                       Expanded(
                         child: LayoutBuilder(
                           builder: (context, constraints) {
-                            final cardIds = [
-                              for (int i = 0; i < 16; i++) i.toString(),
-                            ];
-                            const minCardWidth = 150.0;
+                            return FutureBuilder<List<Group>>(
+                              future: _suggestedGroupsFuture,
+                              builder: (context, snapshot) {
+                                if (snapshot.connectionState ==
+                                    ConnectionState.waiting) {
+                                  return const Center(
+                                    child: CircularProgressIndicator(),
+                                  );
+                                }
 
-                            final availableWidth = constraints.maxWidth - 16;
-                            final crossAxisCount =
-                                (availableWidth / minCardWidth).floor().clamp(
-                                  1,
-                                  cardIds.length,
-                                );
+                                final groups = snapshot.data ?? [];
 
-                            final itemWidth = availableWidth / crossAxisCount;
-
-                            final grid = Wrap(
-                              spacing: 0,
-                              runSpacing: 0,
-                              alignment: WrapAlignment.start,
-                              children: [
-                                for (var id in cardIds)
-                                  SizedBox(
-                                    width: itemWidth,
-                                    child: GroupCardPortrait(
-                                      groupId: id,
-                                      role: GroupRole.member,
-                                    ),
+                                return VerticalFadeListView(
+                                  width: constraints.maxWidth,
+                                  height: constraints.maxHeight,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
                                   ),
-                              ],
-                            );
-
-                            return VerticalFadeListView(
-                              width: constraints.maxWidth,
-                              height: constraints.maxHeight,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              children: [grid],
+                                  children: [
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      alignment: WrapAlignment.start,
+                                      children: groups
+                                          .map(
+                                            (group) => SizedBox(
+                                              width:
+                                                  150, 
+                                              child: GroupCardPortrait(
+                                                group: group,
+                                              ),
+                                            ),
+                                          )
+                                          .toList(),
+                                    ),
+                                  ],
+                                );
+                              },
                             );
                           },
                         ),
@@ -181,7 +227,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ],
       ),
-
       showFab: false,
     );
   }

@@ -5,8 +5,8 @@ from rest_framework.response import Response
 from rest_framework.decorators import action
 from moodle_integration.services import *
 from django.db.models import Q
-from django_app.models import User
-from ..serializers import UserSerializer
+from django_app.models import User, Group, Membership
+from ..serializers import UserSerializer, GroupSerializer
 from django_app.auth.firebase import FirebaseAuthentication
 
 logger = logging.getLogger(__name__)
@@ -80,6 +80,47 @@ class UserViewSet(viewsets.ModelViewSet):
             return Response(serializer.data)
 
         serializer = self.get_serializer(user)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=["get"], url_path="me/groups/owned")
+    def my_groups_owned(self, request):
+        user_uid = getattr(request.user, "firebase_uid", "N/A")
+        groups = (
+            Group.objects.filter(
+                memberships__user__firebase_uid=user_uid,
+                memberships__role=Membership.ROLE_LEADER,
+            )
+            .prefetch_related("categories", "memberships__user")
+            .distinct()
+        )
+        serializer = GroupSerializer(groups, many=True)
+        data = serializer.data
+
+        return Response(data)
+
+    @action(detail=False, methods=["get"], url_path="me/groups/joined")
+    def my_groups_joined(self, request):
+        user_uid = getattr(request.user, "firebase_uid", "N/A")
+        groups = (
+            Group.objects.filter(memberships__user__firebase_uid=user_uid)
+            .exclude(memberships__role=Membership.ROLE_LEADER)
+            .prefetch_related("categories", "memberships__user")
+            .distinct()
+        )
+
+        serializer = GroupSerializer(groups, many=True)
+        return Response(serializer.data)
+
+    # needs implementation
+    @action(detail=False, methods=["get"], url_path="me/groups/joined")
+    def my_groups_suggested(self, request):
+        user_uid = getattr(request.user, "firebase_uid", "N/A")
+        groups = (
+            Group.objects.exclude(memberships__user__firebase_uid=user_uid)
+            .prefetch_related("categories", "memberships__user")
+            .distinct()[:10]
+        )
+        serializer = GroupSerializer(groups, many=True)
         return Response(serializer.data)
 
     @action(detail=False, methods=["get"], url_path=r"me/courses/(?P<course_id>[0-9]+)")

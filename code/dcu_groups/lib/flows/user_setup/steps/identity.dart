@@ -1,4 +1,4 @@
-import 'package:dcu_groups/models/user.dart';
+import 'package:dcu_groups/services/db/models/user.dart';
 import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
 import 'package:flutter/material.dart';
 
@@ -122,7 +122,6 @@ class _IdentityStepState extends State<IdentityStep> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Display Name
                       TextFormField(
                         controller: _nameController,
                         decoration: InputDecoration(
@@ -143,9 +142,9 @@ class _IdentityStepState extends State<IdentityStep> {
                       ),
                       const SizedBox(height: 24),
 
-                      // Age
                       DropdownButtonFormField<int>(
-                        value: (_age != null && _age! >= 18 && _age! <= 100)
+                        initialValue:
+                            (_age != null && _age! >= 18 && _age! <= 100)
                             ? _age
                             : null,
                         decoration: InputDecoration(
@@ -173,7 +172,6 @@ class _IdentityStepState extends State<IdentityStep> {
                       ),
                       const SizedBox(height: 24),
 
-                      // Pronouns
                       Text(
                         'Pronouns (Optional)',
                         style: theme.textTheme.titleMedium?.copyWith(

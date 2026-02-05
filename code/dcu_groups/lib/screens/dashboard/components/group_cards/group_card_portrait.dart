@@ -1,5 +1,5 @@
 import 'package:dcu_groups/components/async_image.dart';
-import 'package:dcu_groups/models/group.dart';
+import 'package:dcu_groups/services/db/models/group.dart';
 import 'package:dcu_groups/screens/dashboard/components/group_cards/card_actions.dart';
 import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card.dart';
 import 'package:dcu_groups/screens/dashboard/components/group_cards/group_role_badge.dart';
@@ -7,15 +7,8 @@ import 'package:flutter/material.dart';
 
 class GroupCardPortrait extends StatefulWidget with GroupCard {
   @override
-  final String groupId;
-  @override
-  final GroupRole? role;
-
-  const GroupCardPortrait({
-    super.key,
-    required this.groupId,
-    this.role,
-  });
+  final Group group;
+  const GroupCardPortrait({super.key, required this.group});
 
   @override
   State<GroupCardPortrait> createState() => _GroupCardPortraitState();
@@ -23,6 +16,13 @@ class GroupCardPortrait extends StatefulWidget with GroupCard {
 
 class _GroupCardPortraitState extends State<GroupCardPortrait> {
   bool _hovering = false;
+  late Future<GroupRole> _roleFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _roleFuture = widget.getGroupRole();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,9 +35,15 @@ class _GroupCardPortraitState extends State<GroupCardPortrait> {
             hovering: _hovering,
             onTap: () => widget.onCardClick(context),
             onHoverChanged: (value) => setState(() => _hovering = value),
-            child: GroupCardPortraitContent(
-              groupId: widget.groupId,
-              role: widget.role,
+            child: FutureBuilder<GroupRole>(
+              future: _roleFuture,
+              initialData: GroupRole.member,
+              builder: (context, snapshot) {
+                return GroupCardPortraitContent(
+                  group: widget.group,
+                  role: snapshot.data ?? GroupRole.member,
+                );
+              },
             ),
           ),
         ),
@@ -96,12 +102,12 @@ class _GroupCardContainer extends StatelessWidget {
 }
 
 class GroupCardPortraitContent extends StatelessWidget {
-  final String groupId;
+  final Group group;
   final GroupRole? role;
 
   const GroupCardPortraitContent({
     super.key,
-    required this.groupId,
+    required this.group,
     required this.role,
   });
 
@@ -113,7 +119,7 @@ class GroupCardPortraitContent extends StatelessWidget {
       children: [
         Positioned.fill(
           child: AsyncImage(
-            url: "https://picsum.photos/200/300?group=$groupId",
+            url: "https://picsum.photos/200/300?group=${group.id}",
           ),
         ),
         Positioned(
@@ -124,10 +130,7 @@ class GroupCardPortraitContent extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (role != null)
-                Flexible(
-                  child: GroupRoleBadge(role: role!),
-                ),
+              if (role != null) Flexible(child: GroupRoleBadge(role: role!)),
               const CardActions(),
             ],
           ),
@@ -144,16 +147,29 @@ class GroupCardPortraitContent extends StatelessWidget {
                 end: Alignment.bottomCenter,
                 colors: [
                   Colors.transparent,
+                  colorScheme.surface.withAlpha(200),
                   colorScheme.surface,
                 ],
               ),
             ),
-            child: const Text(
-              "Title",
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  group.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  "${group.members.length} Members",
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
         ),

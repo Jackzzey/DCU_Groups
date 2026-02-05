@@ -1,11 +1,13 @@
 from rest_framework import viewsets, permissions, status
 from rest_framework.response import Response
 from rest_framework.decorators import action
-from django_app.models import Group, Membership, GroupChat, Message
+from rest_framework.exceptions import ValidationError
+from django_app.models import Group, Membership, GroupChat, Message, Category
 from django_app.serializers import (
     GroupSerializer,
     GroupChatSerializer,
     MessageSerializer,
+    CategorySerializer,
 )
 
 
@@ -19,8 +21,26 @@ class IsGroupMember(permissions.BasePermission):
             group = obj.chat.group
         else:
             return False
-
         return Membership.objects.filter(group=group, user=request.user).exists()
+
+
+class IsGroupLeader(permissions.BasePermission):
+    def has_object_permission(self, request, view, obj):
+        if isinstance(obj, Group):
+            group = obj
+        else:
+            return False
+
+        return Membership.objects.filter(
+            group=group, user=request.user, role=Membership.ROLE_LEADER
+        ).exists()
+
+
+class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Category.objects.all()
+    serializer_class = CategorySerializer
+    permission_classes = [permissions.AllowAny]
+    pagination_class = None
 
 
 class GroupViewSet(viewsets.ModelViewSet):
@@ -28,29 +48,127 @@ class GroupViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return Group.objects.filter(memberships__user=self.request.user).distinct()
+        user_groups = self.request.query_params.get("user_groups")
+        if user_groups == "true":
+            return Group.objects.filter(memberships__user=self.request.user).distinct()
+        return Group.objects.all()
 
     def perform_create(self, serializer):
         serializer.save()
 
-    @action(detail=True, methods=["get"])
-    def chat(self, request, pk=None):
+    @action(
+        detail=True,
+        methods=["post"],
+        permission_classes=[permissions.IsAuthenticated, IsGroupLeader],
+    )
+    def add_member(self, request, pk=None):
         group = self.get_object()
-        chat = group.chat
-        serializer = GroupChatSerializer(chat)
-        return Response(serializer.data)
+        user_id = request.data.get("user_id")
 
-    @action(detail=True, methods=["post"])
-    def join(self, request, pk=None):
-        group = self.get_object()
+        if not user_id:
+            return Response(
+                {"error": "user_id is required"}, status=status.HTTP_400_BAD_REQUEST
+            )
 
-        Membership.objects.get_or_create(
-            user=request.user,
-            group=group,
-            defaults={"role": Membership.ROLE_MEMBER},
+        try:
+            from django_app.models.user_models import User
+
+            user = User.objects.get(firebase_uid=user_id)
+        except User.DoesNotExist:
+            return Response(
+                {"error": "User not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        if Membership.objects.filter(user=user, group=group).exists():
+            return Response(
+                {"error": "User is already a member"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        current_member_count = group.memberships.count()
+        if current_member_count >= group.member_limit:
+            return Response({"error": "Group full"}, status=status.HTTP_400_BAD_REQUEST)
+
+        Membership.objects.create(user=user, group=group, role=Membership.ROLE_MEMBER)
+
+        return Response(
+            {"status": "member added", "user_id": user.firebase_uid},
+            status=status.HTTP_201_CREATED,
         )
 
-        return Response({"status": "joined"})
+    @action(
+        detail=True,
+        methods=["post"],
+        permission_classes=[permissions.IsAuthenticated, IsGroupLeader],
+    )
+    def remove_member(self, request, pk=None):
+        group = self.get_object()
+        user_id = request.data.get("user_id")
+
+        if not user_id:
+            return Response(
+                {"error": "user_id is required"}, status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            from django_app.models.user_models import User
+
+            user = User.objects.get(firebase_uid=user_id)
+            membership = Membership.objects.get(user=user, group=group)
+
+            if membership.role == Membership.ROLE_LEADER:
+                return Response(
+                    {"error": "Cannot remove leader"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            membership.delete()
+            return Response({"status": "member removed"})
+
+        except (User.DoesNotExist, Membership.DoesNotExist):
+            return Response(
+                {"error": "Member not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+    @action(
+        detail=True,
+        methods=["post"],
+        permission_classes=[permissions.IsAuthenticated, IsGroupLeader],
+    )
+    def transfer_leadership(self, request, pk=None):
+        group = self.get_object()
+        new_leader_id = request.data.get("user_id")
+
+        try:
+            from django_app.models.user_models import User
+
+            new_leader = User.objects.get(firebase_uid=new_leader_id)
+            new_leader_membership = Membership.objects.get(user=new_leader, group=group)
+            current_leader_membership = Membership.objects.get(
+                user=request.user, group=group
+            )
+
+            current_leader_membership.role = Membership.ROLE_MEMBER
+            current_leader_membership.save()
+
+            new_leader_membership.role = Membership.ROLE_LEADER
+            new_leader_membership.save()
+
+            group.leader = new_leader
+            group.save()
+
+            return Response(
+                {
+                    "status": "leadership transferred",
+                    "new_leader_id": new_leader.firebase_uid,
+                }
+            )
+
+        except (User.DoesNotExist, Membership.DoesNotExist):
+            return Response(
+                {"error": "New leader must be a group member"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
 
 class MessageViewSet(viewsets.ModelViewSet):
@@ -59,9 +177,13 @@ class MessageViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         chat_id = self.request.query_params.get("chat")
-        return Message.objects.filter(
-            chat_id=chat_id, chat__group__memberships__user=self.request.user
-        ).order_by("created_at")
+        return (
+            Message.objects.filter(
+                chat_id=chat_id, chat__group__memberships__user=self.request.user
+            )
+            .select_related("sender")
+            .order_by("created_at")
+        )
 
     def perform_create(self, serializer):
         serializer.save()

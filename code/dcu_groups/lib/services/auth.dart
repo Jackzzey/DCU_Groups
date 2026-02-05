@@ -3,7 +3,7 @@ import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
 import 'package:dcu_groups/services/server/server.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:dcu_groups/models/user.dart' as user_model;
+import 'package:dcu_groups/services/db/models/user.dart' as user_model;
 import 'dart:developer' as dev;
 
 class Auth {

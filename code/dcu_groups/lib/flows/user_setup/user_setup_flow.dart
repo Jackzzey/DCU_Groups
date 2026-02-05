@@ -1,7 +1,7 @@
 import 'package:dcu_groups/services/auth.dart';
 import 'package:dcu_groups/flows/user_setup/steps/barrel.dart';
 import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
-import 'package:dcu_groups/models/user.dart';
+import 'package:dcu_groups/services/db/models/user.dart';
 import 'package:dcu_groups/services/server/server.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:flutter/material.dart';

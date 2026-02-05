@@ -57,7 +57,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [colorScheme.surface, colorScheme.background],
+            colors: [colorScheme.surface, colorScheme.surface],
           ),
         ),
         child: ListView(
@@ -171,8 +171,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                               ),
                               onChanged: (i) {
-                                if (i != null)
+                                if (i != null) {
                                   setState(() => _settings!.colorIndex = i);
+                                }
                               },
                             ),
                           ),
@@ -194,7 +195,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           setState(() => _settings!.animationsDisabled = value);
                           _settings!.applyDisableAnimations(context);
                         },
-                        activeColor: colorScheme.primary,
+                        activeThumbColor: colorScheme.primary,
                         activeTrackColor: colorScheme.inversePrimary.withAlpha(
                           100,
                         ),
@@ -263,8 +264,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               )
                               .toList(),
                           onChanged: (lang) {
-                            if (lang != null)
+                            if (lang != null) {
                               setState(() => _settings!.language = lang);
+                            }
                           },
                         ),
                       ),
@@ -291,7 +293,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onChanged: (value) {
                       setState(() => _settings!.isAnonymous = value);
                     },
-                    activeColor: colorScheme.primary,
+                    activeThumbColor: colorScheme.primary,
                     activeTrackColor: colorScheme.inversePrimary.withAlpha(100),
                   ),
                 ),

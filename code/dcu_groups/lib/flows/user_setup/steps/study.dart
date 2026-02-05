@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:dcu_groups/models/user.dart';
+import 'package:dcu_groups/services/db/models/user.dart';
 import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
 
 class StudyStep extends StatefulWidget {
@@ -157,7 +157,7 @@ class _StudyStepState extends State<StudyStep> {
       child: Padding(
         padding: EdgeInsets.all(isWide ? 32 : 24),
         child: DropdownButtonFormField<StudyStyle>(
-          value: _selectedStyle,
+          initialValue: _selectedStyle,
           decoration: const InputDecoration(labelText: 'Study Style'),
           items: StudyStyle.values
               .map(
@@ -242,7 +242,7 @@ class _StudyStepState extends State<StudyStep> {
               children: [
                 Expanded(
                   child: DropdownButtonFormField<int>(
-                    value: _startHour,
+                    initialValue: _startHour,
                     items: List.generate(
                       23,
                       (i) => DropdownMenuItem(
@@ -263,7 +263,7 @@ class _StudyStepState extends State<StudyStep> {
                 const SizedBox(width: 16),
                 Expanded(
                   child: DropdownButtonFormField<int>(
-                    value: _endHour,
+                    initialValue: _endHour,
                     items: List.generate(
                       23,
                       (i) => DropdownMenuItem(
