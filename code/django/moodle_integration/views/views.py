@@ -1,5 +1,8 @@
 from django.http import JsonResponse
-from ..services import *
+from ..services.moodle_assignments import *
+from ..services.moodle_groupings import *
+from ..services.moodle_groups import *
+from ..services.moodle_user_and_courses import *
 from .internal_moodle import internal_only
 
 @internal_only
@@ -37,4 +40,3 @@ def courses_groupings_view(request, course_id: int):
 @internal_only
 def grouping_view(request, grouping_id: int):
     return JsonResponse(get_grouping(grouping_id), safe=False)
-
