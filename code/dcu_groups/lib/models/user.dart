@@ -312,3 +312,17 @@ class User {
     return user;
   }
 }
+
+class UserSearch {
+  final String firebaseUid;
+  final String displayName;
+
+  UserSearch({required this.firebaseUid, required this.displayName});
+
+  factory UserSearch.fromJson(Map<String, dynamic> json) {
+    return UserSearch(
+      firebaseUid: json['firebase_uid']?.toString() ?? '',
+      displayName: json['display_name']?.toString() ?? 'Anonymous',
+    );
+  }
+}

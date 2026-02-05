@@ -12,7 +12,6 @@ from django_app.models import (
     WeekdayModel,
 )
 
-
 class CourseSerializer(serializers.ModelSerializer):
     class Meta:
         model = Course
@@ -21,7 +20,6 @@ class CourseSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         course, _ = Course.objects.get_or_create(**validated_data)
         return course
-
 
 class AcademicProfileSerializer(serializers.ModelSerializer):
     courses = CourseSerializer(many=True)
