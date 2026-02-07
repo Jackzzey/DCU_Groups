@@ -1,8 +1,10 @@
 import 'dart:developer' as dev;
-import 'package:dcu_groups/screens/academic/academic_screen.dart';
+import 'package:dcu_groups/screens/academic/components/activity_list_item.dart';
 import 'package:dcu_groups/screens/dashboard/components/fade_list_view.dart';
+import 'package:dcu_groups/services/auth/auth.dart';
+import 'package:dcu_groups/services/moodle_integration/moodle_result.dart';
 import 'package:flutter/material.dart';
-import 'package:dcu_groups/services/moodle_integration.dart';
+import 'package:dcu_groups/services/moodle_integration/moodle_integration.dart';
 import 'package:go_router/go_router.dart';
 
 class CourseScreen extends StatefulWidget {
@@ -22,20 +24,47 @@ class CourseScreen extends StatefulWidget {
 }
 
 class _CourseScreenState extends State<CourseScreen> {
-  late Future<Map<String, dynamic>> _courseFuture;
+  late Future<MoodleResult<Map<String, dynamic>>> _courseFuture;
 
   @override
   void initState() {
     super.initState();
+    _fetchCourseWithAssignments();
+    Auth.serverUserNotifier.addListener(_onUserChanged);
+  }
+
+  @override
+  void dispose() {
+    Auth.serverUserNotifier.removeListener(_onUserChanged);
+    super.dispose();
+  }
+
+  void _onUserChanged() {
+    _fetchCourseWithAssignments();
+  }
+
+  void _fetchCourseWithAssignments() {
     _courseFuture = MoodleIntegration.getUserCourseWithAssignments(
       courseId: widget.courseId,
     );
   }
 
-  Widget _buildHeader(Map<String, dynamic>? course) {
+  Widget _buildHeader(MoodleResult<Map<String, dynamic>>? courseResult) {
     final colorScheme = Theme.of(context).colorScheme;
-    final isLoading = course == null;
-
+    final isLoading = courseResult == null;
+    if (courseResult != null && courseResult.ok) {
+      return Center(
+        child: Text(
+          'Failed to load course: ${courseResult.error}',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: colorScheme.error),
+        ),
+      );
+    }
+    final course = courseResult?.data;
+    if (course == null) {
+      return const Center(child: Text('Course not found.'));
+    }
     return Hero(
       tag: "course-${widget.courseId}",
       child: Material(
@@ -143,7 +172,7 @@ class _CourseScreenState extends State<CourseScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          FutureBuilder<Map<String, dynamic>>(
+          FutureBuilder<MoodleResult<Map<String, dynamic>>>(
             future: _courseFuture,
             builder: (context, snapshot) {
               return _buildHeader(snapshot.data);
@@ -151,7 +180,7 @@ class _CourseScreenState extends State<CourseScreen> {
           ),
 
           Expanded(
-            child: FutureBuilder<Map<String, dynamic>>(
+            child: FutureBuilder<MoodleResult<Map<String, dynamic>>>(
               future: _courseFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState != ConnectionState.done) {
@@ -165,14 +194,14 @@ class _CourseScreenState extends State<CourseScreen> {
                   return Center(child: Text('Error loading course'));
                 }
 
-                final course = snapshot.data!;
-
+                final course = snapshot.data!.data;
+                if (course == null || course.isEmpty) {
+                  return const Center(child: Text('Course not found.'));
+                }
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 16),
-
-                    // COURSE DETAILS
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Column(
@@ -252,7 +281,7 @@ class _CourseScreenState extends State<CourseScreen> {
                                             (course['assignments'] as List<dynamic>?)?.map((
                                               assignment,
                                             ) {
-                                              return Activity(
+                                              return ActivityListItem(
                                                 name:
                                                     assignment['name'] ??
                                                     'Unnamed Assignment',

@@ -60,14 +60,15 @@ class _GroupDynamicStepState extends State<GroupDynamicStep> {
   void _commitUser() {
     if (widget.userNotifier.user == null) return;
 
-    widget.userNotifier.update(
-      groupDynamic: GroupRoleProfile(
+    widget.userNotifier.updateUser((User user) {
+      user.groupDynamic = GroupRoleProfile(
         leadership: _leadership,
         collaboration: _collaboration,
         creativity: _creativity,
         reliability: _reliability,
-      ),
-    );
+      );
+      return user;
+    });
   }
 
   String _getSliderLabel(double value) {

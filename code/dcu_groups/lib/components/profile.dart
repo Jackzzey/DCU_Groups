@@ -1,4 +1,4 @@
-import 'package:dcu_groups/services/auth.dart';
+import 'package:dcu_groups/services/auth/auth.dart';
 import 'package:flutter/material.dart';
 
 class Profile extends StatefulWidget {

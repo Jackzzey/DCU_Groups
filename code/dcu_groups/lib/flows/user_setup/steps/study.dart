@@ -66,8 +66,8 @@ class _StudyStepState extends State<StudyStep> {
   void _commitUser() {
     if (widget.userNotifier.user == null) return;
 
-    widget.userNotifier.update(
-      study: StudyProfile(
+    widget.userNotifier.updateUser((User user) {
+      user.study = StudyProfile(
         style: _selectedStyle ?? StudyStyle.solo,
         focus: _focus,
         collaboration: _collaboration,
@@ -76,8 +76,9 @@ class _StudyStepState extends State<StudyStep> {
           days: _selectedDays.toList(),
           timeRange: TimeRange(startHour: _startHour, endHour: _endHour),
         ),
-      ),
-    );
+      );
+      return user;
+    });
   }
 
   bool get _isValid => _selectedStyle != null && _endHour > _startHour;

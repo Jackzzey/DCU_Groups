@@ -1,6 +1,8 @@
 import 'dart:developer' as dev;
+import 'package:dcu_groups/services/auth/auth.dart';
+import 'package:dcu_groups/services/moodle_integration/moodle_result.dart';
 import 'package:flutter/material.dart';
-import 'package:dcu_groups/services/moodle_integration.dart';
+import 'package:dcu_groups/services/moodle_integration/moodle_integration.dart';
 
 class ActivityScreen extends StatefulWidget {
   final int courseId;
@@ -17,21 +19,50 @@ class ActivityScreen extends StatefulWidget {
 }
 
 class _ActivityScreenState extends State<ActivityScreen> {
-  late Future<Map<String, dynamic>> _assignmentFuture;
+  late Future<MoodleResult<Map<String, dynamic>>> _assignmentFuture;
 
   @override
   void initState() {
     super.initState();
-    _assignmentFuture = MoodleIntegration.getUserCourseAssignment(
-      courseId: widget.courseId,
-      assignmentId: widget.assignmentId,
-    );
+    _fetchAssignment();
+    Auth.serverUserNotifier.addListener(_onUserChanged);
   }
 
-  Widget _buildHeader(Map<String, dynamic>? assignment) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isLoading = assignment == null;
+  void _onUserChanged() {
+    _fetchAssignment();
+  }
 
+  @override
+  void dispose() {
+    Auth.serverUserNotifier.removeListener(_onUserChanged);
+    super.dispose();
+  }
+
+  void _fetchAssignment() {
+    setState(() {
+      _assignmentFuture = MoodleIntegration.getUserCourseAssignment(
+        courseId: widget.courseId,
+        assignmentId: widget.assignmentId,
+      );
+    });
+  }
+
+  Widget _buildHeader(MoodleResult<Map<String, dynamic>>? assignmentResult) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isLoading = assignmentResult == null;
+    if (assignmentResult != null && !assignmentResult.ok) {
+      return Center(
+        child: Text(
+          'Failed to load assignment: ${assignmentResult.error}',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: colorScheme.error),
+        ),
+      );
+    }
+    final assignment = assignmentResult?.data;
+    if (assignment == null || assignment.isEmpty) {
+      return const Center(child: Text('Assignment not found found.'));
+    }
     return Hero(
       tag: "assignment-${widget.assignmentId}",
       child: Material(
@@ -159,9 +190,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
           leading: const Icon(Icons.insert_drive_file),
           title: Text(file['filename'] ?? 'Unknown file'),
           subtitle: Text(file['mimetype'] ?? ''),
-          onTap: () {
-            // TODO: Handle file download or open
-          },
+          onTap: () {},
         );
       },
     );
@@ -173,14 +202,14 @@ class _ActivityScreenState extends State<ActivityScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          FutureBuilder<Map<String, dynamic>>(
+          FutureBuilder<MoodleResult<Map<String, dynamic>>>(
             future: _assignmentFuture,
             builder: (context, snapshot) {
               return _buildHeader(snapshot.data);
             },
           ),
           Expanded(
-            child: FutureBuilder<Map<String, dynamic>>(
+            child: FutureBuilder<MoodleResult<Map<String, dynamic>>>(
               future: _assignmentFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState != ConnectionState.done) {
@@ -194,8 +223,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   return Center(child: Text('Error loading assignment'));
                 }
 
-                final assignment = snapshot.data!;
-
+                final assignment = snapshot.data!.data;
+                if (assignment == null || assignment.isEmpty) {
+                  return const Center(child: Text('Assignment not found.'));
+                }
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

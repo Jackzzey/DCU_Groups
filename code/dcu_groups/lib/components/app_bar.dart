@@ -1,4 +1,4 @@
-import 'package:dcu_groups/services/auth.dart';
+import 'package:dcu_groups/services/auth/auth.dart';
 import 'package:dcu_groups/components/profile.dart';
 import 'package:dcu_groups/services/server/server.dart';
 import 'package:firebase_auth/firebase_auth.dart';

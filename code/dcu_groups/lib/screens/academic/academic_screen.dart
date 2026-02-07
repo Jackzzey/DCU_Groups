@@ -1,9 +1,12 @@
+import 'package:dcu_groups/screens/academic/components/activity_list_item.dart';
+import 'package:dcu_groups/screens/academic/components/course_list_item.dart';
 import 'package:dcu_groups/screens/dashboard/components/fade_list_view.dart';
 import 'package:dcu_groups/components/moodle_sync_card.dart';
 import 'package:dcu_groups/components/responsive_scaffold.dart';
 import 'package:dcu_groups/screens/interfaces/nav_screen.dart';
 import 'package:dcu_groups/screens/types/screen_info.dart';
-import 'package:dcu_groups/services/moodle_integration.dart';
+import 'package:dcu_groups/services/moodle_integration/moodle_integration.dart';
+import 'package:dcu_groups/services/moodle_integration/moodle_result.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -125,8 +128,8 @@ class ActivityExplorer extends StatefulWidget {
 }
 
 class _ActivityExplorerState extends State<ActivityExplorer> {
-  late Future<List<dynamic>> _coursesFuture;
-  late Future<List<dynamic>> _activitiesFuture;
+  late Future<MoodleResult<List<dynamic>>> _coursesFuture;
+  late Future<MoodleResult<List<dynamic>>> _activitiesFuture;
 
   @override
   void initState() {
@@ -159,25 +162,28 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
           Expanded(
             child: TabBarView(
               children: [
-                // Courses Tab
-                FutureBuilder<List<dynamic>>(
+                FutureBuilder<MoodleResult<List<dynamic>>>(
                   future: _coursesFuture,
                   builder: (context, snapshot) {
                     if (!snapshot.hasData) {
                       return const Center(child: CircularProgressIndicator());
                     }
                     final courses = snapshot.data!;
-                    return _buildCoursesList(courses, context);
+                    return _buildCoursesList(courses, context, colorScheme);
                   },
                 ),
-                FutureBuilder<List<dynamic>>(
+                FutureBuilder<MoodleResult<List<dynamic>>>(
                   future: _activitiesFuture,
                   builder: (context, snapshot) {
                     if (!snapshot.hasData) {
                       return const Center(child: CircularProgressIndicator());
                     }
                     final activities = snapshot.data!;
-                    return _buildActivitiesList(activities, context);
+                    return _buildActivitiesList(
+                      activities,
+                      context,
+                      colorScheme,
+                    );
                   },
                 ),
               ],
@@ -188,7 +194,24 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
     );
   }
 
-  Widget _buildCoursesList(List<dynamic> courses, BuildContext context) {
+  Widget _buildCoursesList(
+    MoodleResult<List<dynamic>> coursesResult,
+    BuildContext context,
+    ColorScheme colorScheme,
+  ) {
+    if (!coursesResult.ok) {
+      return Center(
+        child: Text(
+          'Failed to load courses: ${coursesResult.error}',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: colorScheme.error),
+        ),
+      );
+    }
+    final courses = coursesResult.data;
+    if (courses == null || courses.isEmpty) {
+      return const Center(child: Text('No courses found.'));
+    }
     return Align(
       alignment: Alignment.topCenter,
       child: LayoutBuilder(
@@ -200,7 +223,7 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
             children: courses.map((course) {
               return Hero(
                 tag: "course-${course['id']}",
-                child: Course(
+                child: CourseListItem(
                   title: course['fullname'] ?? 'Unnamed Course',
                   subtitle: course['summary'] ?? '',
                   imageUrl: course?["courseimage"],
@@ -216,7 +239,24 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
     );
   }
 
-  Widget _buildActivitiesList(List<dynamic> activities, BuildContext context) {
+  Widget _buildActivitiesList(
+    MoodleResult<List<dynamic>> activitiesResult,
+    BuildContext context,
+    ColorScheme colorScheme,
+  ) {
+    if (!activitiesResult.ok) {
+      return Center(
+        child: Text(
+          'Failed to load activities: ${activitiesResult.error}',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: colorScheme.error),
+        ),
+      );
+    }
+    final activities = activitiesResult.data;
+    if (activities == null || activities.isEmpty) {
+      return const Center(child: Text('No activities found.'));
+    }
     return Align(
       alignment: Alignment.topCenter,
       child: LayoutBuilder(
@@ -227,7 +267,7 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             children: activities.map((activity) {
               debugPrint(activity.toString());
-              return Activity(
+              return ActivityListItem(
                 name: activity['name'] ?? 'Unnamed Activity',
                 course: activity['courseName'] ?? '',
                 dueDate: activity['duedate'] != null
@@ -246,388 +286,6 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
             }).toList(),
           );
         },
-      ),
-    );
-  }
-}
-
-class Course extends StatefulWidget {
-  final String title;
-  final String subtitle;
-  final String? imageUrl;
-  final VoidCallback? onTap;
-
-  const Course({
-    super.key,
-    required this.title,
-    required this.subtitle,
-    this.imageUrl,
-    this.onTap,
-  });
-
-  @override
-  State<Course> createState() => _CourseState();
-}
-
-class _CourseState extends State<Course> {
-  bool _hovering = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: AspectRatio(
-        aspectRatio: 5 / 1,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: widget.onTap,
-            onHover: (h) => setState(() => _hovering = h),
-            hoverColor: Colors.transparent,
-            child: AnimatedScale(
-              scale: _hovering ? 1.01 : 1.0,
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeInOut,
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: colorScheme.outlineVariant,
-                    width: 1,
-                  ),
-                ),
-                child: Card(
-                  elevation: _hovering ? 8 : 4,
-                  margin: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.bottomLeft,
-                        end: Alignment.topRight,
-                        colors: [
-                          colorScheme.inversePrimary.withAlpha(90),
-                          colorScheme.inversePrimary.withAlpha(160),
-                        ],
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        AspectRatio(
-                          aspectRatio: 1,
-                          child: Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: widget.imageUrl != null
-                                  ? Image.network(
-                                      widget.imageUrl!,
-                                      fit: BoxFit.cover,
-                                      errorBuilder:
-                                          (context, error, stackTrace) {
-                                            return Container(
-                                              color: colorScheme.primary
-                                                  .withAlpha(38),
-                                              child: Icon(
-                                                Icons.school,
-                                                color: colorScheme.primary,
-                                                size: 32,
-                                              ),
-                                            );
-                                          },
-                                    )
-                                  : Container(
-                                      color: colorScheme.primary.withAlpha(38),
-                                      child: Icon(
-                                        Icons.school,
-                                        color: colorScheme.primary,
-                                        size: 32,
-                                      ),
-                                    ),
-                            ),
-                          ),
-                        ),
-
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Flexible(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: Alignment.centerLeft,
-                                    child: Text(
-                                      widget.title,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Flexible(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: Alignment.centerLeft,
-                                    child: Text(
-                                      widget.subtitle,
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: colorScheme.onSurface.withAlpha(
-                                          179,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  Colors.white.withAlpha(40),
-                                  Colors.white.withAlpha(10),
-                                ],
-                              ),
-                              border: Border.all(
-                                color: Colors.white.withAlpha(80),
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withAlpha(20),
-                                  blurRadius: 4,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Icon(
-                              Icons.arrow_forward_ios_rounded,
-                              size: 14,
-                              color: colorScheme.onSurface.withAlpha(220),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class Activity extends StatefulWidget {
-  final String name;
-  final String course;
-  final DateTime dueDate;
-  final bool isGroup;
-  final VoidCallback? onTap;
-
-  const Activity({
-    super.key,
-    required this.name,
-    required this.course,
-    required this.dueDate,
-    required this.isGroup,
-    this.onTap,
-  });
-
-  @override
-  State<Activity> createState() => _ActivityState();
-}
-
-class _ActivityState extends State<Activity> {
-  bool _hovering = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: AspectRatio(
-        aspectRatio: 5 / 1,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: widget.onTap,
-            onHover: (h) => setState(() => _hovering = h),
-            hoverColor: Colors.transparent,
-            child: AnimatedScale(
-              scale: _hovering ? 1.01 : 1.0,
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeInOut,
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: colorScheme.outlineVariant,
-                    width: 1,
-                  ),
-                ),
-                child: Card(
-                  elevation: _hovering ? 8 : 4,
-                  margin: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.bottomLeft,
-                        end: Alignment.topRight,
-                        colors: [
-                          colorScheme.inversePrimary.withAlpha(90),
-                          colorScheme.inversePrimary.withAlpha(160),
-                        ],
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        AspectRatio(
-                          aspectRatio: 1,
-                          child: Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(8),
-                                color: colorScheme.primary.withAlpha(38),
-                              ),
-                              child: Icon(
-                                widget.isGroup ? Icons.group : Icons.person,
-                                color: colorScheme.primary,
-                                size: 32,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Flexible(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: Alignment.centerLeft,
-                                    child: Text(
-                                      widget.name,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Flexible(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: Alignment.centerLeft,
-                                    child: Text(
-                                      widget.course,
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: colorScheme.onSurface.withAlpha(
-                                          179,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              "Due ${widget.dueDate.day}/${widget.dueDate.month}/${widget.dueDate.year}",
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: colorScheme.onSurface.withAlpha(179),
-                              ),
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  Colors.white.withAlpha(40),
-                                  Colors.white.withAlpha(10),
-                                ],
-                              ),
-                              border: Border.all(
-                                color: Colors.white.withAlpha(80),
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withAlpha(20),
-                                  blurRadius: 4,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Icon(
-                              Icons.arrow_forward_ios_rounded,
-                              size: 14,
-                              color: colorScheme.onSurface.withAlpha(220),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

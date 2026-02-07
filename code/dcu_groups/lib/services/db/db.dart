@@ -1,7 +1,7 @@
 import 'dart:developer' as dev;
 import 'package:dcu_groups/services/db/models/group.dart' as group_models;
 import 'package:dcu_groups/services/server/server.dart';
-import 'package:dcu_groups/services/auth.dart';
+import 'package:dcu_groups/services/auth/auth.dart';
 
 class GroupDatabase {
   static final GroupDatabase _instance = GroupDatabase._internal();
@@ -163,10 +163,14 @@ class GroupDatabase {
       );
       return [];
     } catch (e) {
-      dev.log('Error fetching owned groups: $e', name: 'GroupDatabase:getOwnedGroups');
+      dev.log(
+        'Error fetching owned groups: $e',
+        name: 'GroupDatabase:getOwnedGroups',
+      );
       return [];
     }
   }
+
   Future<List<group_models.Group>> getJoinedGroups() async {
     try {
       final headers = await _getHeaders();
@@ -191,10 +195,14 @@ class GroupDatabase {
       );
       return [];
     } catch (e) {
-      dev.log('Error fetching joined groups: $e', name: 'GroupDatabase:getJoinedGroups');
+      dev.log(
+        'Error fetching joined groups: $e',
+        name: 'GroupDatabase:getJoinedGroups',
+      );
       return [];
     }
   }
+
   Future<List<group_models.Group>> getSuggestedGroups() async {
     try {
       final headers = await _getHeaders();
@@ -219,7 +227,10 @@ class GroupDatabase {
       );
       return [];
     } catch (e) {
-      dev.log('Error fetching suggested groups: $e', name: 'GroupDatabase:getSuggestedGroups');
+      dev.log(
+        'Error fetching suggested groups: $e',
+        name: 'GroupDatabase:getSuggestedGroups',
+      );
       return [];
     }
   }

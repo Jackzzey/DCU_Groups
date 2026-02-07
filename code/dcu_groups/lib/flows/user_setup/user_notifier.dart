@@ -8,31 +8,20 @@ class UserNotifier extends ChangeNotifier {
 
   User? get user => _user;
 
-  void setUser(User u) {
-    _user = u;
+  void setUser(User? user) {
+    _user = user;
     notifyListeners();
   }
 
-  void update({
-    String? displayName,
-    int? age,
-    String? pronouns,
-    AcademicProfile? academic,
-    StudyProfile? study,
-    GroupRoleProfile? groupDynamic,
-    String? bio,
-  }) {
-    if (_user == null) return;
+  void updateUser(User Function(User) updater) {
+    if (_user != null) {
+      _user = updater(_user!);
+      notifyListeners();
+    }
+  }
 
-    _user = _user!.copyWith(
-      displayName: displayName,
-      age: age,
-      pronouns: pronouns,
-      academic: academic,
-      study: study,
-      groupDynamic: groupDynamic,
-      bio: bio,
-    );
+  void clear() {
+    _user = null;
     notifyListeners();
   }
 }

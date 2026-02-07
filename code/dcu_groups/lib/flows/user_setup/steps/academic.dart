@@ -100,21 +100,19 @@ class _AcademicStepState extends State<AcademicStep> {
   }
 
   void _commitUser() {
-  final currentUser = widget.userNotifier.user;
-  if (currentUser == null) return;
-  if (_selectedDegree == null || _selectedYear == null) return;
+    final currentUser = widget.userNotifier.user;
+    if (currentUser == null) return;
+    if (_selectedDegree == null || _selectedYear == null) return;
 
-  final currentAcademic = currentUser.academic;
-
-  widget.userNotifier.update(
-    academic: currentAcademic.copyWith(
-      degree: _selectedDegree!,
-      year: _selectedYear!,
-      courses: _courses,
-    ),
-  );
-}
-
+    widget.userNotifier.updateUser((User user) {
+      user.academic = user.academic.copyWith(
+        degree: _selectedDegree!,
+        year: _selectedYear!,
+        courses: _courses,
+      );
+      return user;
+    });
+  }
 
   bool get _isFormValid => _selectedDegree != null && _selectedYear != null;
 
@@ -159,9 +157,7 @@ class _AcademicStepState extends State<AcademicStep> {
   Widget _buildWideLayout(ColorScheme colors) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(child: _buildManualForm(colors)),
-      ],
+      children: [Expanded(child: _buildManualForm(colors))],
     );
   }
 
