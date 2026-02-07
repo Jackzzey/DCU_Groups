@@ -1,6 +1,6 @@
-import 'package:dcu_groups/services/auth.dart';
 import 'package:dcu_groups/flows/user_setup/steps/barrel.dart';
 import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
+import 'package:dcu_groups/services/auth/auth.dart';
 import 'package:dcu_groups/services/db/models/user.dart';
 import 'package:dcu_groups/services/server/server.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
@@ -25,9 +25,10 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
     'group-dynamic',
     'confirmation',
   ];
-  UserNotifier get userNotifier => Auth.serverUserNotifier;
+  
+  late final UserNotifier _setupUserNotifier;
+  
   bool _isLoading = false;
-  bool _isUserReady = false;
 
   int get currentStepIndex {
     final index = _stepNames.indexOf(widget.currentStep);
@@ -37,40 +38,46 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
   @override
   void initState() {
     super.initState();
-    _ensureUserInitialized();
+    _initializeSetupUser();
   }
 
-  void _ensureUserInitialized() {
-    if (Auth.serverUserNotifier.user != null) {
-      _isUserReady = true;
-      return;
-    }
+  @override
+  void dispose() {
+    _setupUserNotifier.dispose();
+    super.dispose();
+  }
 
-    final initialUser = User(
-      firebaseUid: 'temp-id',
-      displayName: '',
-      age: 15,
-      academic: AcademicProfile(degree: '', year: 1),
-      study: StudyProfile(
-        style: StudyStyle.solo,
-        focus: 0.5,
-        collaboration: 0.5,
-        urgency: 0.5,
-        availability: Availability(
-          days: [],
-          timeRange: TimeRange(startHour: 8, endHour: 17),
+  void _initializeSetupUser() {
+    final existingServerUser = Auth.serverUser;
+    
+    if (existingServerUser != null) {
+      _setupUserNotifier = UserNotifier(existingServerUser);
+    } else {
+      final initialUser = User(
+        firebaseUid: 'temp-id',
+        displayName: '',
+        age: 15,
+        academic: AcademicProfile(degree: '', year: 1),
+        study: StudyProfile(
+          style: StudyStyle.solo,
+          focus: 0.5,
+          collaboration: 0.5,
+          urgency: 0.5,
+          availability: Availability(
+            days: [],
+            timeRange: TimeRange(startHour: 8, endHour: 17),
+          ),
         ),
-      ),
-      groupDynamic: GroupRoleProfile(
-        leadership: 0.5,
-        collaboration: 0.5,
-        creativity: 0.5,
-        reliability: 0.5,
-      ),
-    );
-
-    Auth.serverUserNotifier.setUser(initialUser);
-    _isUserReady = true;
+        groupDynamic: GroupRoleProfile(
+          leadership: 0.5,
+          collaboration: 0.5,
+          creativity: 0.5,
+          reliability: 0.5,
+        ),
+      );
+      
+      _setupUserNotifier = UserNotifier(initialUser);
+    }
   }
 
   void _navigateToStep(int index) {
@@ -80,9 +87,7 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
   }
 
   void nextStep() {
-    if (_isUserReady) {
-      _navigateToStep(currentStepIndex + 1);
-    }
+    _navigateToStep(currentStepIndex + 1);
   }
 
   void prevStep() => _navigateToStep(currentStepIndex - 1);
@@ -94,7 +99,7 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
       'Authorization': 'Bearer $idToken',
     };
 
-    final current = userNotifier.user!;
+    final current = _setupUserNotifier.user!;
     current.firebaseUid = firebaseUser.uid;
 
     final serverUser = await Auth.fetchServerUser(firebaseUser);
@@ -113,7 +118,9 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
       if (response.ok && response.data != null) {
         dev.log("Patch successful: ${response.data}", name: 'UserSetup');
         final updatedUser = User.fromJson(response.data!);
-        userNotifier.setUser(updatedUser);
+        
+        Auth.serverUser = updatedUser;
+        
         return updatedUser;
       } else {
         throw Exception(response.message ?? "Failed to patch user");
@@ -132,7 +139,9 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
 
       if (createResponse.ok && createResponse.data != null) {
         final createdUser = User.fromJson(createResponse.data!);
-        userNotifier.setUser(createdUser);
+        
+        Auth.serverUser = createdUser;
+        
         return createdUser;
       } else {
         throw Exception(createResponse.message ?? "Failed to create user");
@@ -161,10 +170,9 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
       await Auth.signIn();
       final serverUser = Auth.serverUser;
       if (serverUser != null) {
-        userNotifier.setUser(serverUser);
+        _setupUserNotifier.setUser(serverUser);
       }
       if (mounted) {
-        setState(() => _isUserReady = true);
         nextStep();
       }
     } catch (e) {
@@ -179,25 +187,15 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
       case 'auth':
         return AuthStep(onGoogleSignIn: _onGoogleSignIn);
       case 'identity':
-        return _isUserReady
-            ? IdentityStep(userNotifier: userNotifier, onNext: nextStep)
-            : const Center(child: CircularProgressIndicator());
+        return IdentityStep(userNotifier: _setupUserNotifier, onNext: nextStep);
       case 'academic':
-        return _isUserReady
-            ? AcademicStep(userNotifier: userNotifier, onNext: nextStep)
-            : const Center(child: CircularProgressIndicator());
+        return AcademicStep(userNotifier: _setupUserNotifier, onNext: nextStep);
       case 'study':
-        return _isUserReady
-            ? StudyStep(userNotifier: userNotifier, onNext: nextStep)
-            : const Center(child: CircularProgressIndicator());
+        return StudyStep(userNotifier: _setupUserNotifier, onNext: nextStep);
       case 'group-dynamic':
-        return _isUserReady
-            ? GroupDynamicStep(userNotifier: userNotifier, onNext: nextStep)
-            : const Center(child: CircularProgressIndicator());
+        return GroupDynamicStep(userNotifier: _setupUserNotifier, onNext: nextStep);
       case 'confirmation':
-        return _isUserReady
-            ? ConfirmationStep(userNotifier: userNotifier, onNext: submit)
-            : const Center(child: CircularProgressIndicator());
+        return ConfirmationStep(userNotifier: _setupUserNotifier, onNext: submit);
       default:
         return AuthStep(onGoogleSignIn: _onGoogleSignIn);
     }
@@ -229,7 +227,11 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
               ],
             ),
           ),
-          if (_isLoading) const Center(child: CircularProgressIndicator()),
+          if (_isLoading) 
+            Container(
+              color: Colors.black26,
+              child: const Center(child: CircularProgressIndicator()),
+            ),
         ],
       ),
     );

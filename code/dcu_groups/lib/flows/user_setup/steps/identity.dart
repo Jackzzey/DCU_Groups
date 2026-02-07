@@ -65,11 +65,12 @@ class _IdentityStepState extends State<IdentityStep> {
   void _updateUser() {
     if (widget.userNotifier.user == null) return;
 
-    widget.userNotifier.update(
-      displayName: _nameController.text,
-      age: _age,
-      pronouns: _pronouns,
-    );
+    widget.userNotifier.updateUser((User user) {
+      user.displayName = _nameController.text;
+      user.age = _age;
+      user.pronouns = _pronouns;
+      return user;
+    });
   }
 
   @override

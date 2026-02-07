@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:dcu_groups/services/db/models/group.dart';
 import 'package:dcu_groups/services/db/models/user.dart';
 import 'package:dcu_groups/services/server/server.dart';
-import 'package:dcu_groups/services/auth.dart';
+import 'package:dcu_groups/services/auth/auth.dart';
 import 'package:dcu_groups/flows/group_setup/group_notifier.dart';
 
 class AddMembersStep extends StatefulWidget {

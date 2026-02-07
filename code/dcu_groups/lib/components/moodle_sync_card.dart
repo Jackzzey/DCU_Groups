@@ -1,7 +1,6 @@
 import 'dart:developer' as dev;
-import 'package:dcu_groups/services/auth.dart';
-import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
-import 'package:dcu_groups/services/db/models/user.dart';
+import 'package:dcu_groups/services/auth/auth.dart';
+import 'package:dcu_groups/services/moodle_integration/moodle_integration.dart';
 import 'package:dcu_groups/services/server/server.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -10,177 +9,40 @@ import 'package:web/web.dart' as web;
 class MoodleSyncCard extends StatefulWidget {
   const MoodleSyncCard({super.key});
 
-  UserNotifier get userNotifier => Auth.serverUserNotifier;
   @override
   State<MoodleSyncCard> createState() => _MoodleSyncCardState();
 }
 
 class _MoodleSyncCardState extends State<MoodleSyncCard> {
   bool _isLoading = false;
+  bool _syncRequired = false;
   Map<String, dynamic>? _moodleData;
 
   @override
   void initState() {
     super.initState();
-    _checkInitialSync();
-    widget.userNotifier.addListener(_onUserChanged);
+    _syncRequired = _userHasMoodleId();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkTicket();
+    });
+    Auth.serverUserNotifier.addListener(_onUserChanged);
   }
 
   @override
   void dispose() {
-    widget.userNotifier.removeListener(_onUserChanged);
+    Auth.serverUserNotifier.removeListener(_onUserChanged);
     super.dispose();
   }
 
+  bool _userHasMoodleId() {
+    return Auth.serverUserNotifier.user?.academic.moodleId == null;
+  }
+
   void _onUserChanged() {
-    setState(() {});
+    setState(() {
+      _syncRequired = _userHasMoodleId();
+    });
   }
-
-  void _checkInitialSync() {
-    final String fullHref = web.window.location.href;
-    final uri = Uri.parse(fullHref);
-    String? ticket;
-
-    if (uri.queryParameters.containsKey('auth_ticket')) {
-      ticket = uri.queryParameters['auth_ticket'];
-    } else if (uri.fragment.contains('auth_ticket')) {
-      final fragmentPart = uri.fragment.contains('?')
-          ? uri.fragment.split('?').last
-          : uri.fragment;
-      ticket = Uri.splitQueryString(fragmentPart)['auth_ticket'];
-    }
-
-    if (ticket != null && ticket.isNotEmpty) {
-      _verifyTicket(ticket).then((_) {
-        if (!mounted) return;
-
-        final GoRouter router = GoRouter.of(context);
-        final GoRouterState state = GoRouterState.of(context);
-
-        final newParams = Map<String, String>.from(state.uri.queryParameters)
-          ..remove('auth_ticket');
-
-        router.replace(
-          state.uri.replace(queryParameters: newParams).toString(),
-        );
-      });
-    }
-  }
-
-  Future<void> _serverSync() async {
-    final idToken = await Auth.getIdToken();
-    final headers = {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer $idToken',
-    };
-
-    dev.log(
-      'Auth.serverUser (cached): ${Auth.serverUser}',
-      name: 'UserSetup:Auth',
-    );
-
-    User? serverUser = await Auth.fetchServerUser(Auth.user!);
-    dev.log(
-      'Fetched serverUser from backend: $serverUser',
-      name: 'UserSetup:Auth',
-    );
-
-    dev.log('_moodleData raw: $_moodleData', name: 'UserSetup:Moodle');
-
-    if (serverUser != null) {
-      final moodleIdDynamic = _moodleData?["user"]?["id"];
-      int? moodleId;
-      if (moodleIdDynamic != null) {
-        if (moodleIdDynamic is int) {
-          moodleId = moodleIdDynamic;
-        } else if (moodleIdDynamic is num) {
-          moodleId = moodleIdDynamic.toInt();
-        } else {
-          moodleId = int.tryParse(moodleIdDynamic.toString());
-        }
-      }
-
-      dev.log('Resolved Moodle ID: $moodleId', name: 'UserSetup:Moodle');
-
-      serverUser.academic = serverUser.academic.copyWith(moodleId: moodleId);
-
-      dev.log(
-        "Patching server user with Moodle ID: $moodleId, Firebase UID: ${serverUser.firebaseUid}",
-        name: 'UserSetup:Patch',
-      );
-
-      final response = await Server.instance.patch<Map<String, dynamic>>(
-        "/api/users/me/",
-        serverUser.toJson(),
-        headers: headers,
-        base: BaseUrl.server,
-      );
-
-      if (response.ok) {
-        final data = response.data;
-        if (data != null) {
-          dev.log(
-            "Patch successful. Server returned: $data",
-            name: 'UserSetup:Patch',
-          );
-          widget.userNotifier.update(academic: serverUser.academic);
-        } else {
-          dev.log(
-            "Patch failed: server returned null data",
-            name: 'UserSetup:Patch',
-            level: 1000,
-          );
-          throw Exception("Server returned empty data on patch");
-        }
-      } else {
-        dev.log(
-          "Patch failed: ${response.message}",
-          name: 'UserSetup:Patch',
-          level: 1000,
-        );
-        throw Exception(response.message ?? "Failed to patch user");
-      }
-    } else {
-      dev.log(
-        "No serverUser found to patch",
-        name: 'UserSetup:Auth',
-        level: 900,
-      );
-    }
-  }
-
-  Future<void> _verifyTicket(String ticket) async {
-    setState(() => _isLoading = true);
-    dev.log('Exchanging ticket for session...', name: 'MoodleSync');
-
-    try {
-      final response = await Server.instance.get<dynamic>(
-        '/local/redirector/api.php?ticket=$ticket',
-        base: BaseUrl.moodle,
-      );
-
-      if (response.ok &&
-          response.data != null &&
-          response.data is Map<String, dynamic>) {
-        dev.log('Ticket verified. Session established.', name: 'MoodleSync');
-        setState(() {
-          _moodleData = response.data as Map<String, dynamic>;
-        });
-        await _serverSync();
-      } else {
-        dev.log(
-          'Ticket exchange failed: ${response.message ?? 'No data received'}',
-          name: 'MoodleSync',
-        );
-      }
-    } catch (e) {
-      dev.log('Error verifying ticket: $e', name: 'MoodleSync');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  bool get _isSynced => _moodleData != null;
 
   void _moodleRedirect() {
     final currentUrl = web.window.location.href;
@@ -192,6 +54,61 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
     web.window.location.assign(uri.toString());
   }
 
+  void _checkTicket() {
+    final uri = Uri.parse(web.window.location.href);
+    String? ticket = uri.queryParameters['auth_ticket'];
+
+    if (ticket == null && uri.fragment.contains('auth_ticket')) {
+      final fragmentPart = uri.fragment.contains('?')
+          ? uri.fragment.split('?').last
+          : uri.fragment;
+      ticket = Uri.splitQueryString(fragmentPart)['auth_ticket'];
+    }
+
+    if (ticket == null || ticket.isEmpty) return;
+    final router = GoRouter.of(context);
+    final state = GoRouterState.of(context);
+
+    setState(() => _isLoading = true);
+
+    _handleMoodleVerification(ticket).then((success) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      final newQuery = Map<String, String>.from(state.uri.queryParameters)
+        ..remove('auth_ticket');
+
+      router.replace(state.uri.replace(queryParameters: newQuery).toString());
+    });
+  }
+
+  Future<bool> _handleMoodleVerification(String ticket) async {
+    final verifyResult = await MoodleIntegration.verifyTicket(ticket);
+    if (verifyResult.ok && verifyResult.data != null) {
+      _moodleData = verifyResult.data;
+      final syncResult = await MoodleIntegration.syncUserWithMoodle(
+        _moodleData!,
+      );
+      if (syncResult.ok) {
+        dev.log(
+          "Synced Server and Moodle User",
+          name: "MoodleSyncCard:_handleMoodleVerification",
+        );
+      } else {
+        dev.log(
+          "Failed sync Server and Moodle User: ${verifyResult.error}",
+          name: "MoodleSyncCard:_handleMoodleVerification",
+        );
+      }
+      return true;
+    }
+    dev.log(
+      "Failed to fetch or sync ticket: ${verifyResult.error}",
+      name: "MoodleSyncCard:_handleMoodleVerification",
+    );
+    return false;
+  }
+
+  bool get _isSynced => _moodleData != null;
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -230,8 +147,34 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
-    final syncedColor = const Color(0xFF81C784);
-    final buttonColor = _isSynced ? syncedColor : colors.primary;
+    Color buttonColor;
+    if (_syncRequired) {
+      buttonColor = colors.error;
+    } else if (_isSynced) {
+      buttonColor = const Color(0xFF81C784);
+    } else {
+      buttonColor = colors.primary;
+    }
+
+    IconData iconData;
+    if (_syncRequired) {
+      iconData = Icons.warning_amber_rounded;
+    } else if (_isSynced) {
+      iconData = Icons.check_circle;
+    } else {
+      iconData = Icons.sync;
+    }
+
+    String text;
+    if (_isLoading) {
+      text = 'Syncing...';
+    } else if (_syncRequired) {
+      text = 'Sync Required';
+    } else if (_isSynced) {
+      text = 'Synced';
+    } else {
+      text = 'Sync';
+    }
 
     return FittedBox(
       fit: BoxFit.contain,
@@ -262,18 +205,12 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
                       ),
                     )
                   else
-                    Icon(
-                      _isSynced ? Icons.check_circle : Icons.sync,
-                      size: 48,
-                      color: colors.onPrimary,
-                    ),
+                    Icon(iconData, size: 48, color: colors.onPrimary),
                   const SizedBox(height: 8),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      _isLoading
-                          ? 'Syncing...'
-                          : (_isSynced ? 'Synced' : 'Sync'),
+                      text,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
@@ -299,9 +236,28 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
-    // Muted light green color for synced state
-    final syncedColor = const Color(0xFF81C784);
-    final buttonColor = _isSynced ? syncedColor : colors.primary;
+    Color iconColor;
+    Color buttonColor;
+    String title;
+    String subtitle;
+
+    if (_syncRequired) {
+      iconColor = colors.error;
+      buttonColor = colors.error;
+      title = 'Sync Required';
+      subtitle = 'Your Moodle ID is missing. Sync to continue.';
+    } else if (_isSynced) {
+      iconColor = const Color(0xFF81C784);
+      buttonColor = const Color(0xFF81C784);
+      title = 'Synced with Moodle';
+      subtitle = 'Your degree, year, and courses are up to date';
+    } else {
+      iconColor = colors.primary.withAlpha(175);
+      buttonColor = colors.primary;
+      title = 'Quick Sync';
+      subtitle =
+          'Automatically import your degree, year, and courses from Moodle';
+    }
 
     return Card(
       color: colors.surface,
@@ -316,15 +272,19 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              _isSynced ? Icons.check_circle : Icons.sync,
+              _isLoading
+                  ? Icons.sync
+                  : iconColor == colors.error
+                  ? Icons.warning_amber_rounded
+                  : (_isSynced ? Icons.check_circle : Icons.sync),
               size: 64,
-              color: _isSynced ? syncedColor : colors.primary.withAlpha(175),
+              color: _isLoading ? colors.primary : iconColor,
             ),
             const SizedBox(height: 24),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                _isSynced ? 'Synced with Moodle' : 'Quick Sync',
+                title,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: colors.onSurface,
@@ -337,9 +297,7 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
               child: SizedBox(
                 width: 350,
                 child: Text(
-                  _isSynced
-                      ? 'Your degree, year, and courses are up to date'
-                      : 'Automatically import your degree, year, and courses from Moodle',
+                  subtitle,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
@@ -375,7 +333,9 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
                         ? 'Syncing...'
                         : (_isSynced
                               ? 'Re-sync with Moodle'
-                              : 'Sync with Moodle'),
+                              : (_syncRequired
+                                    ? 'Sync Now'
+                                    : 'Sync with Moodle')),
                     style: TextStyle(fontSize: 16, color: colors.onPrimary),
                   ),
                 ),
@@ -397,6 +357,8 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
               child: Text(
                 _isSynced
                     ? 'Re-syncing will update your data'
+                    : _syncRequired
+                    ? 'Moodle ID missing. Sync required.'
                     : 'This will overwrite any manually entered data',
                 style: TextStyle(
                   fontSize: 12,

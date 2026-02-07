@@ -1,7 +1,7 @@
-import 'package:dcu_groups/services/auth.dart';
+import 'package:dcu_groups/services/auth/auth.dart';
 import 'package:dcu_groups/constants/colors.dart';
 import 'package:dcu_groups/constants/global_transitions.dart';
-import 'package:dcu_groups/services/router.dart';
+import 'package:dcu_groups/services/router/router.dart';
 import 'package:dcu_groups/screens/settings/services/settings_storage.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';

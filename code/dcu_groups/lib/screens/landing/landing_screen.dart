@@ -195,7 +195,7 @@ class _HeroSectionState extends State<HeroSection>
           runSpacing: 16,
           children: [
             _AnimatedButton(
-              onPressed: () => context.go('/user/setup'),
+              onPressed: () => context.go('/login'),
               isPrimary: true,
               label: "Get Started",
             ),

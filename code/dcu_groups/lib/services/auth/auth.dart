@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
+import 'package:dcu_groups/services/auth/user_notifier.dart';
 import 'package:dcu_groups/services/server/server.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -24,7 +24,6 @@ class Auth {
   static final UserNotifier serverUserNotifier = UserNotifier(null);
   static user_model.User? get serverUser => serverUserNotifier.user;
   static set serverUser(user_model.User? user) {
-    if (user == null) return;
     serverUserNotifier.setUser(user);
   }
 
@@ -142,6 +141,7 @@ class Auth {
   static Future<void> signOut() async {
     try {
       await _authInstance.signOut();
+      serverUser = null;
     } catch (e) {
       debugPrint('Sign-out error: $e');
     }
