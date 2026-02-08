@@ -98,7 +98,7 @@ class HeaderSection extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    "Activites",
+                    "Moodle",
                     style: TextStyle(
                       color: colorScheme.onSecondaryContainer,
                       fontSize: 32,
