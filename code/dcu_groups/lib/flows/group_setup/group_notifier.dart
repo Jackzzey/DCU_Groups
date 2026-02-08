@@ -9,7 +9,6 @@ class GroupNotifier extends ChangeNotifier {
   GroupNotifier(this._group);
 
   group_models.Group? get group => _group;
-
   List<UserSearch> get tempSelectedUsers =>
       List.unmodifiable(_tempSelectedUsers);
 
@@ -45,52 +44,49 @@ class GroupNotifier extends ChangeNotifier {
     int? leaderId,
   }) {
     if (_group == null) return;
-
-    _group = _group!.copyWith(
-      name: name,
-      type: type,
-      categories: categories,
-      memberLimit: memberLimit,
-      moodleGroupingId: moodleGroupingId,
-      moodleId: moodleId,
-      leaderId: leaderId,
+    
+    _group = group_models.Group(
+      id: _group!.id,
+      name: name ?? _group!.name,
+      type: type ?? _group!.type,
+      categories: categories ?? _group!.categories,
+      memberLimit: memberLimit ?? _group!.memberLimit,
+      moodleGroupingId: moodleGroupingId ?? _group!.moodleGroupingId,
+      moodleId: moodleId ?? _group!.moodleId,
+      leaderId: leaderId ?? _group!.leaderId,
+      members: _group!.members,
+      memberCount: _group!.memberCount,
+      createdAt: _group!.createdAt,
     );
-
+    
     notifyListeners();
   }
 
   void addMember(group_models.Membership member) {
     if (_group == null) return;
-
     final updatedMembers = List<group_models.Membership>.from(_group!.members)
       ..add(member);
-
     _group = _group!.copyWith(
       members: updatedMembers,
       memberCount: updatedMembers.length,
     );
-
     notifyListeners();
   }
 
   void removeMember(String userId) {
     if (_group == null) return;
-
     final updatedMembers = _group!.members
         .where((m) => m.userId != userId)
         .toList();
-
     _group = _group!.copyWith(
       members: updatedMembers,
       memberCount: updatedMembers.length,
     );
-
     notifyListeners();
   }
 
   void updateMemberRole(String userId, String newRole) {
     if (_group == null) return;
-
     final updatedMembers = _group!.members.map((m) {
       if (m.userId == userId) {
         return group_models.Membership(
@@ -103,9 +99,7 @@ class GroupNotifier extends ChangeNotifier {
       }
       return m;
     }).toList();
-
     _group = _group!.copyWith(members: updatedMembers);
-
     notifyListeners();
   }
 }

@@ -23,26 +23,30 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
     'confirmation',
   ];
 
+  static GroupNotifier? _sharedNotifier;
+
   bool _isLoading = false;
   List<group_models.Category> _availableCategories = [];
-  late final GroupNotifier _groupNotifier;
 
   @override
   void initState() {
     super.initState();
-    _groupNotifier = GroupNotifier(
-      group_models.Group(
-        name: '',
-        type: group_models.GroupType.regular,
-        memberLimit: 50,
-      ),
-    );
+    
+    if (_sharedNotifier == null) {
+      _sharedNotifier = GroupNotifier(
+        group_models.Group(
+          name: '',
+          type: group_models.GroupType.regular,
+          memberLimit: 50,
+        ),
+      );
+    }
+    
     _loadCategories();
   }
 
   @override
   void dispose() {
-    _groupNotifier.dispose();
     super.dispose();
   }
 
@@ -82,7 +86,7 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
   void prevStep() => _navigateToStep(currentStepIndex - 1);
 
   Future<void> finalSubmit() async {
-    final draft = _groupNotifier.group;
+    final draft = _sharedNotifier!.group;
     if (draft == null || draft.name.isEmpty) {
       _showError("Group details are incomplete.");
       return;
@@ -103,16 +107,16 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
         throw Exception('Failed to create group');
       }
 
-      _groupNotifier.setGroup(createdGroup);
+      _sharedNotifier!.setGroup(createdGroup);
 
-      for (final user in _groupNotifier.tempSelectedUsers) {
+      for (final user in _sharedNotifier!.tempSelectedUsers) {
         final success = await GroupDatabase.instance.addMemberToGroup(
           groupId: createdGroup.id!,
           userId: user.firebaseUid,
         );
 
         if (success) {
-          _groupNotifier.addMember(
+          _sharedNotifier!.addMember(
             group_models.Membership(
               userId: user.firebaseUid,
               userDisplayName: user.displayName ?? '',
@@ -127,8 +131,11 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
         }
       }
 
-      _groupNotifier.clearTempMembers();
+      _sharedNotifier!.clearTempMembers();
       dev.log('Setup complete: ${createdGroup.name}', name: 'GroupSetup');
+
+      _sharedNotifier!.dispose();
+      _sharedNotifier = null;
 
       if (mounted) context.go('/dashboard');
     } catch (e) {
@@ -155,19 +162,19 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
     switch (widget.currentStep) {
       case 'group-details':
         return GroupDetailsStep(
-          notifier: _groupNotifier,
+          notifier: _sharedNotifier!,
           availableCategories: _availableCategories,
           onNext: nextStep,
         );
       case 'add-members':
         return AddMembersStep(
           group: group!,
-          notifier: _groupNotifier,
+          notifier: _sharedNotifier!,
           onNext: nextStep,
         );
       case 'confirmation':
         return ConfirmationStep(
-          notifier: _groupNotifier,
+          notifier: _sharedNotifier!,
           onBack: prevStep,
           onConfirm: finalSubmit,
         );
@@ -191,9 +198,9 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
         title: const Text('Group Setup'),
       ),
       body: ListenableBuilder(
-        listenable: _groupNotifier,
+        listenable: _sharedNotifier!,
         builder: (context, child) {
-          final currentGroup = _groupNotifier.group;
+          final currentGroup = _sharedNotifier!.group;
 
           return Stack(
             children: [
