@@ -198,6 +198,65 @@ class UserViewSet(viewsets.ModelViewSet):
             course["assignments"] = []
         return Response(course, status=status.HTTP_200_OK)
 
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path=r"me/courses/(?P<course_id>[0-9]+)/assignments/(?P<assignment_id>[0-9]+)",
+    )
+    def me_course_assignment(self, request, course_id=None, assignment_id=None):
+        user = request.user
+        moodle_id = getattr(getattr(user, "academic_profile", None), "moodle_id", None)
+
+        if not moodle_id:
+            logger.warning(f"User {user.firebase_uid} has no Moodle ID")
+            return Response(
+                {"detail": "Moodle ID not set for user."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            courses = get_users_courses_with_assignments(user_id=moodle_id) or []
+        except RequestException as e:
+            logger.error(f"Moodle network error for user {user.firebase_uid}: {e}")
+            return Response(
+                {"detail": "Failed to fetch assignments from Moodle."},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        except Exception as e:
+            logger.exception(
+                f"Unexpected error fetching assignments for user {user.firebase_uid}: {e}"
+            )
+            return Response(
+                {"detail": "Unexpected error fetching assignments."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        courses = [c for c in courses if isinstance(c, dict)]
+
+        course = next(
+            (c for c in courses if str(c.get("id")) == str(course_id)),
+            None,
+        )
+        if not course:
+            return Response(
+                {"detail": "Course not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        assignments = course.get("assignments", [])
+        assignment = next(
+            (a for a in assignments if str(a.get("id")) == str(assignment_id)),
+            None,
+        )
+
+        if not assignment:
+            return Response(
+                {"detail": "Assignment not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        return Response(assignment, status=status.HTTP_200_OK)
+
     @action(detail=False, methods=["get"], url_path="me/courses")
     def me_courses(self, request):
         user = request.user
