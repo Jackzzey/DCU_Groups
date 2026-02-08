@@ -52,10 +52,10 @@ class _CourseScreenState extends State<CourseScreen> {
   Widget _buildHeader(MoodleResult<Map<String, dynamic>>? courseResult) {
     final colorScheme = Theme.of(context).colorScheme;
     final isLoading = courseResult == null;
-    if (courseResult != null && courseResult.ok) {
+    if (courseResult == null || !courseResult.ok) {
       return Center(
         child: Text(
-          'Failed to load course: ${courseResult.error}',
+          'Failed to load course: ${courseResult?.error}',
           textAlign: TextAlign.center,
           style: TextStyle(color: colorScheme.error),
         ),

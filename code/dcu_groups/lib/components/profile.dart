@@ -1,5 +1,6 @@
 import 'package:dcu_groups/services/auth/auth.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class Profile extends StatefulWidget {
   const Profile({super.key, required this.name, required this.email});
@@ -44,7 +45,16 @@ class _ProfileState extends State<Profile> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text('Edit Profile'),
+      title: Text('Profile'),
+      content: Container(
+        child: ElevatedButton(
+          onPressed: () async {
+            Navigator.of(context).pop();
+            GoRouter.of(context).push("/user/setup");
+          },
+          child: Text('User Settings'),
+        ),
+      ),
       actions: [
         TextButton(
           onPressed: () async {

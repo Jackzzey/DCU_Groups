@@ -59,7 +59,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
         ),
       );
     }
-    final assignment = assignmentResult?.data;
+    if (assignmentResult == null) {
+      return Center(child: CircularProgressIndicator());
+    }
+    final assignment = assignmentResult.data;
     if (assignment == null || assignment.isEmpty) {
       return const Center(child: Text('Assignment not found found.'));
     }
