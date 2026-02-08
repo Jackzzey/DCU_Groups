@@ -9,44 +9,47 @@ import 'package:dcu_groups/flows/group_setup/group_notifier.dart';
 import 'dart:developer' as dev;
 
 class GroupSetupFlow extends StatefulWidget {
-  final String currentStep;
-  const GroupSetupFlow({super.key, required this.currentStep});
+  final group_models.Group? group;
+  final VoidCallback? onComplete;
+
+  const GroupSetupFlow({super.key, this.group, this.onComplete});
 
   @override
   State<GroupSetupFlow> createState() => _GroupSetupFlowState();
 }
 
 class _GroupSetupFlowState extends State<GroupSetupFlow> {
-  static const List<String> _stepNames = [
-    'group-details',
-    'add-members',
-    'confirmation',
-  ];
+  late final PageController _pageController;
+  late final GroupNotifier _groupNotifier;
 
-  static GroupNotifier? _sharedNotifier;
-
+  int _currentStep = 0;
   bool _isLoading = false;
   List<group_models.Category> _availableCategories = [];
+  bool _isEditMode = false;
 
   @override
   void initState() {
     super.initState();
-    
-    if (_sharedNotifier == null) {
-      _sharedNotifier = GroupNotifier(
-        group_models.Group(
-          name: '',
-          type: group_models.GroupType.regular,
-          memberLimit: 50,
-        ),
-      );
-    }
-    
+
+    _isEditMode = widget.group != null;
+    _pageController = PageController();
+
+    _groupNotifier = GroupNotifier(
+      widget.group ??
+          group_models.Group(
+            name: '',
+            type: group_models.GroupType.regular,
+            memberLimit: 50,
+          ),
+    );
+
     _loadCategories();
   }
 
   @override
   void dispose() {
+    _pageController.dispose();
+    _groupNotifier.dispose();
     super.dispose();
   }
 
@@ -71,22 +74,58 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
     }
   }
 
-  int get currentStepIndex {
-    final index = _stepNames.indexOf(widget.currentStep);
-    return index != -1 ? index : 0;
-  }
-
-  void _navigateToStep(int index) {
-    if (index >= 0 && index < _stepNames.length) {
-      context.go('/group/setup/${_stepNames[index]}');
+  void nextStep() {
+    if (_currentStep < 2) {
+      setState(() => _currentStep++);
+      _pageController.animateToPage(
+        _currentStep,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
     }
   }
 
-  void nextStep() => _navigateToStep(currentStepIndex + 1);
-  void prevStep() => _navigateToStep(currentStepIndex - 1);
+  void prevStep() {
+    if (_currentStep > 0) {
+      setState(() => _currentStep--);
+      _pageController.animateToPage(
+        _currentStep,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    }
+  }
+
+  Future<void> _resetFlow(group_models.Group updatedGroup) async {
+    setState(() {
+      _currentStep = 0;
+      _groupNotifier.setGroup(updatedGroup);
+      _groupNotifier.clearTempMembers();
+    });
+
+    await _pageController.animateToPage(
+      0,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+    );
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isEditMode
+                ? 'Group updated successfully'
+                : 'Group created successfully',
+          ),
+          backgroundColor: Colors.green,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+  }
 
   Future<void> finalSubmit() async {
-    final draft = _sharedNotifier!.group;
+    final draft = _groupNotifier.group;
     if (draft == null || draft.name.isEmpty) {
       _showError("Group details are incomplete.");
       return;
@@ -95,31 +134,97 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
     setState(() => _isLoading = true);
 
     try {
-      final createdGroup = await GroupDatabase.instance.createGroup(
-        name: draft.name,
-        type: draft.type,
-        categories: draft.categories,
-        memberLimit: draft.memberLimit,
-        moodleGroupingId: draft.moodleGroupingId,
+      if (_isEditMode && draft.id != null) {
+        await _updateExistingGroup(draft);
+      } else {
+        await _createNewGroup(draft);
+      }
+    } catch (e) {
+      dev.log('Error in finalSubmit: $e', name: 'GroupSetup');
+      _showError(e.toString());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _createNewGroup(group_models.Group draft) async {
+    final createdGroup = await GroupDatabase.instance.createGroup(
+      name: draft.name,
+      type: draft.type,
+      categories: draft.categories,
+      memberLimit: draft.memberLimit,
+      moodleGroupingId: draft.moodleGroupingId,
+    );
+
+    if (createdGroup == null) {
+      throw Exception('Failed to create group');
+    }
+
+    _groupNotifier.setGroup(createdGroup);
+
+    for (final user in _groupNotifier.tempSelectedUsers) {
+      final success = await GroupDatabase.instance.addMemberToGroup(
+        groupId: createdGroup.id!,
+        userId: user.firebaseUid,
       );
 
-      if (createdGroup == null) {
-        throw Exception('Failed to create group');
+      if (success) {
+        _groupNotifier.addMember(
+          group_models.Membership(
+            userId: user.firebaseUid,
+            userDisplayName: user.displayName,
+            role: group_models.GroupRole.member.displayString,
+          ),
+        );
+      } else {
+        dev.log(
+          'Failed to add member: ${user.firebaseUid}',
+          name: 'GroupSetup',
+        );
       }
+    }
 
-      _sharedNotifier!.setGroup(createdGroup);
+    _groupNotifier.clearTempMembers();
+    dev.log('Setup complete: ${createdGroup.name}', name: 'GroupSetup');
 
-      for (final user in _sharedNotifier!.tempSelectedUsers) {
+    if (widget.onComplete != null) {
+      widget.onComplete!();
+    } else if (mounted) {
+      GoRouter.of(context).go('/dashboard');
+    }
+  }
+
+  Future<void> _updateExistingGroup(group_models.Group draft) async {
+    final updatedGroup = await GroupDatabase.instance.updateGroup(
+      groupId: draft.id!,
+      name: draft.name,
+      type: draft.type,
+      categories: draft.categories,
+      memberLimit: draft.memberLimit,
+      moodleGroupingId: draft.moodleGroupingId,
+    );
+
+    if (updatedGroup == null) {
+      throw Exception('Failed to update group');
+    }
+
+    final currentMemberIds = draft.members.map((m) => m.userId).toSet();
+    final newMemberIds = _groupNotifier.tempSelectedUsers
+        .map((u) => u.firebaseUid)
+        .toSet();
+
+    for (final user in _groupNotifier.tempSelectedUsers) {
+      if (!currentMemberIds.contains(user.firebaseUid)) {
         final success = await GroupDatabase.instance.addMemberToGroup(
-          groupId: createdGroup.id!,
+          groupId: draft.id!,
           userId: user.firebaseUid,
         );
 
         if (success) {
-          _sharedNotifier!.addMember(
+          _groupNotifier.addMember(
             group_models.Membership(
               userId: user.firebaseUid,
-              userDisplayName: user.displayName ?? '',
+              userDisplayName: user.displayName,
               role: group_models.GroupRole.member.displayString,
             ),
           );
@@ -130,19 +235,28 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
           );
         }
       }
+    }
 
-      _sharedNotifier!.clearTempMembers();
-      dev.log('Setup complete: ${createdGroup.name}', name: 'GroupSetup');
+    for (final member in draft.members) {
+      if (!newMemberIds.contains(member.userId) && !member.isLeader) {
+        await GroupDatabase.instance.removeMemberFromGroup(
+          groupId: draft.id!,
+          userId: member.userId,
+        );
+        _groupNotifier.removeMember(member.userId);
+      }
+    }
 
-      _sharedNotifier!.dispose();
-      _sharedNotifier = null;
+    dev.log('Update complete: ${updatedGroup.name}', name: 'GroupSetup');
 
-      if (mounted) context.go('/dashboard');
-    } catch (e) {
-      dev.log('Error in finalSubmit: $e', name: 'GroupSetup');
-      _showError(e.toString());
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+    final refreshedGroup = await GroupDatabase.instance.getGroup(draft.id!);
+    
+    if (refreshedGroup != null) {
+      await _resetFlow(refreshedGroup);
+      
+      if (widget.onComplete != null) {
+        widget.onComplete!();
+      }
     }
   }
 
@@ -158,49 +272,35 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
     );
   }
 
-  Widget _buildStepWidget(group_models.Group? group) {
-    switch (widget.currentStep) {
-      case 'group-details':
-        return GroupDetailsStep(
-          notifier: _sharedNotifier!,
-          availableCategories: _availableCategories,
-          onNext: nextStep,
-        );
-      case 'add-members':
-        return AddMembersStep(
-          group: group!,
-          notifier: _sharedNotifier!,
-          onNext: nextStep,
-        );
-      case 'confirmation':
-        return ConfirmationStep(
-          notifier: _sharedNotifier!,
-          onBack: prevStep,
-          onConfirm: finalSubmit,
-        );
-      default:
-        return const SizedBox.shrink();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final index = currentStepIndex;
-
     return Scaffold(
       appBar: AppBar(
-        leading: index > 0
+        leading: _currentStep > 0
             ? IconButton(
                 icon: const Icon(Icons.arrow_back),
                 onPressed: prevStep,
               )
-            : null,
-        title: const Text('Group Setup'),
+            : IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () {
+                  if (_isEditMode && widget.group?.id != null) {
+                    if (widget.onComplete != null) {
+                      widget.onComplete!();
+                    } else {
+                      context.go('/group/${widget.group!.id}');
+                    }
+                  } else {
+                    context.go('/dashboard');
+                  }
+                },
+              ),
+        title: Text(_isEditMode ? 'Edit Group' : 'Create Group'),
       ),
       body: ListenableBuilder(
-        listenable: _sharedNotifier!,
+        listenable: _groupNotifier,
         builder: (context, child) {
-          final currentGroup = _sharedNotifier!.group;
+          final currentGroup = _groupNotifier.group;
 
           return Stack(
             children: [
@@ -214,12 +314,36 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
                       child: LinearProgressIndicator(
-                        value: (index + 1) / _stepNames.length,
+                        value: (_currentStep + 1) / 3,
                         minHeight: 6,
                       ),
                     ),
                     const SizedBox(height: 24),
-                    Expanded(child: _buildStepWidget(currentGroup)),
+                    Expanded(
+                      child: PageView(
+                        controller: _pageController,
+                        physics: const NeverScrollableScrollPhysics(),
+                        children: [
+                          GroupDetailsStep(
+                            notifier: _groupNotifier,
+                            availableCategories: _availableCategories,
+                            onNext: nextStep,
+                          ),
+                          AddMembersStep(
+                            group: currentGroup!,
+                            notifier: _groupNotifier,
+                            isEditMode: _isEditMode,
+                            onNext: nextStep,
+                          ),
+                          ConfirmationStep(
+                            notifier: _groupNotifier,
+                            onBack: prevStep,
+                            onConfirm: finalSubmit,
+                            isEditMode: _isEditMode,
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),

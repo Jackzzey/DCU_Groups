@@ -50,16 +50,16 @@ final router = GoRouter(
     GoRoute(
       path: '/group/setup',
       name: 'group-setup',
-      builder: (context, state) => GroupSetupFlow(currentStep: "group-details"),
+      builder: (context, state) => GroupSetupFlow(),
     ),
-    GoRoute(
-      path: '/group/setup/:step',
-      name: 'group-setup-step',
-      builder: (context, state) {
-        final step = state.pathParameters['step']!;
-        return GroupSetupFlow(currentStep: step);
-      },
-    ),
+    // GoRoute(
+    //   path: '/group/setup/:step',
+    //   name: 'group-setup-step',
+    //   builder: (context, state) {
+    //     final step = state.pathParameters['step']!;
+    //     return GroupSetupFlow(currentStep: step);
+    //   },
+    // ),
     GoRoute(
       path: '/group/:groupId',
       name: 'group',

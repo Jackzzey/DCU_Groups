@@ -8,13 +8,15 @@ import 'package:dcu_groups/flows/group_setup/group_notifier.dart';
 class AddMembersStep extends StatefulWidget {
   final Group group;
   final GroupNotifier notifier;
-  final Function() onNext;
+  final VoidCallback onNext;
+  final bool isEditMode;
 
   const AddMembersStep({
     super.key,
     required this.group,
     required this.notifier,
     required this.onNext,
+    this.isEditMode = false,
   });
 
   @override
@@ -52,6 +54,10 @@ class _AddMembersStepState extends State<AddMembersStep> {
       );
 
       if (response.ok && response.data != null) {
+        final existingMemberIds = widget.group.members
+            .map((m) => m.userId)
+            .toSet();
+
         setState(() {
           _searchResults = response.data!
               .map((json) => UserSearch.fromJson(json))
@@ -60,11 +66,14 @@ class _AddMembersStepState extends State<AddMembersStep> {
                     !widget.notifier.tempSelectedUsers.any(
                       (s) => s.firebaseUid == u.firebaseUid,
                     ) &&
+                    !existingMemberIds.contains(u.firebaseUid) &&
                     u.firebaseUid != currentUser?.firebaseUid,
               )
               .toList();
         });
       }
+    } catch (e) {
+      debugPrint('Error searching users: $e');
     } finally {
       if (mounted) setState(() => _isSearching = false);
     }
@@ -85,6 +94,42 @@ class _AddMembersStepState extends State<AddMembersStep> {
     }
   }
 
+  void _removeExistingMember(Membership member) {
+    if (member.isLeader) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Cannot remove the group leader'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove Member'),
+        content: Text(
+          'Are you sure you want to remove ${member.userDisplayName} from this group?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              widget.notifier.removeMember(member.userId);
+              Navigator.pop(context);
+            },
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+  }
+
   String _getInitials(String? displayName) {
     if (displayName == null || displayName.isEmpty) return '?';
     final names = displayName.trim().split(' ');
@@ -103,12 +148,13 @@ class _AddMembersStepState extends State<AddMembersStep> {
       listenable: widget.notifier,
       builder: (context, _) {
         final selectedUsers = widget.notifier.tempSelectedUsers;
+        final existingMembers = widget.group.members;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Add Members',
+              widget.isEditMode ? 'Manage Members' : 'Add Members',
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: colors.onSurface,
@@ -116,20 +162,71 @@ class _AddMembersStepState extends State<AddMembersStep> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Search for students to add to "${widget.group.name}"',
+              widget.isEditMode
+                  ? 'Add or remove members from "${widget.group.name}"'
+                  : 'Search for students to add to "${widget.group.name}"',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colors.onSurface.withAlpha(180),
               ),
             ),
             const SizedBox(height: 24),
+
+            if (widget.isEditMode && existingMembers.isNotEmpty) ...[
+              Text(
+                'Current Members (${existingMembers.length}):',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                constraints: const BoxConstraints(maxHeight: 150),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: existingMembers.length,
+                  itemBuilder: (context, index) {
+                    final member = existingMembers[index];
+                    return ListTile(
+                      dense: true,
+                      leading: CircleAvatar(
+                        backgroundColor: colors.primaryContainer,
+                        radius: 16,
+                        child: Text(
+                          _getInitials(member.userDisplayName),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colors.onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                      title: Text(member.userDisplayName),
+                      subtitle: Text(member.role),
+                      trailing: member.isLeader
+                          ? Icon(Icons.star, color: colors.primary, size: 20)
+                          : IconButton(
+                              icon: Icon(
+                                Icons.remove_circle_outline,
+                                color: colors.error,
+                              ),
+                              onPressed: () => _removeExistingMember(member),
+                              iconSize: 20,
+                            ),
+                    );
+                  },
+                ),
+              ),
+              const Divider(height: 32),
+            ],
+
             TextField(
               controller: _searchController,
               onChanged: _searchUsers,
               decoration: InputDecoration(
                 labelText: 'Find students',
                 hintText: 'Enter name',
-                helperText:
-                    'You can search for any student registered on the platform',
+                helperText: widget.isEditMode
+                    ? 'Search for students to add to the group'
+                    : 'You can search for any student registered on the platform',
                 prefixIcon: const Icon(Icons.person_search),
                 suffixIcon: _isSearching
                     ? const Padding(
@@ -146,7 +243,7 @@ class _AddMembersStepState extends State<AddMembersStep> {
 
             if (selectedUsers.isNotEmpty) ...[
               Text(
-                'Selected to invite (${selectedUsers.length}):',
+                'Selected to add (${selectedUsers.length}):',
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -181,7 +278,9 @@ class _AddMembersStepState extends State<AddMembersStep> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            'Search for students to add',
+                            widget.isEditMode
+                                ? 'Search to add more members'
+                                : 'Search for students to add',
                             style: TextStyle(
                               color: colors.onSurface.withAlpha(150),
                             ),
@@ -230,29 +329,18 @@ class _AddMembersStepState extends State<AddMembersStep> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _isSubmitting
-                    ? null
-                    : () async {
-                        setState(() => _isSubmitting = true);
-                        await widget.onNext();
-                        if (mounted) setState(() => _isSubmitting = false);
-                      },
+                onPressed: _isSubmitting ? null : widget.onNext,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: _isSubmitting
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Text('Review & Create Group'),
+                child: Text(
+                  widget.isEditMode
+                      ? 'Review Changes'
+                      : 'Review & Create Group',
+                ),
               ),
             ),
           ],
