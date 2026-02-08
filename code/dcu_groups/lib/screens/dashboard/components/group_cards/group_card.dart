@@ -2,6 +2,7 @@ import 'package:dcu_groups/services/auth/auth.dart';
 import 'package:dcu_groups/services/db/models/group.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'dart:developer' as dev;
 
 mixin GroupCard {
   Group get group;
@@ -13,13 +14,32 @@ mixin GroupCard {
   }
 
   Future<GroupRole> getGroupRole() async {
+    dev.log("getGroupRole() called", name: "getGroupRole");
+
     final currentUser = await Auth.fetchServerUser(Auth.user!);
-    if (currentUser == null) return GroupRole.member;
+
+    if (currentUser == null) {
+      dev.log(
+        "No server user found — defaulting to member",
+        name: "getGroupRole",
+      );
+      return GroupRole.member;
+    }
+
+    dev.log("Current user UID: ${currentUser.firebaseUid}", name: "getGroupRole");
 
     final memberEntry = group.members
         .where((m) => m.userId == currentUser.firebaseUid)
         .firstOrNull;
 
-    return GroupRoleExtension.fromString(memberEntry?.role);
+    dev.log("Member entry found: ${memberEntry != null}", name: "getGroupRole");
+
+    dev.log("Role string: ${memberEntry?.role}", name: "getGroupRole");
+
+    final role = GroupRoleExtension.fromString(memberEntry?.role);
+
+    dev.log("Resolved role: $role", name: "getGroupRole");
+
+    return role;
   }
 }

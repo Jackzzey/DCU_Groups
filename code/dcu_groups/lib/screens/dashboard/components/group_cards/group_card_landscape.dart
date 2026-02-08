@@ -51,10 +51,7 @@ class _GroupCardLandscapeState extends State<GroupCardLandscape> {
                     },
                   ),
                 ),
-                Expanded(
-                  flex: 3,
-                  child: GroupCardFooter(group: widget.group),
-                ),
+                Expanded(flex: 3, child: GroupCardFooter(group: widget.group)),
               ],
             ),
           ),
@@ -125,6 +122,7 @@ class GroupCardImageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    debugPrint("role: $role");
     return Stack(
       children: [
         Positioned.fill(

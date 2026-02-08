@@ -44,7 +44,7 @@ class GroupSerializer(serializers.ModelSerializer):
         memberships = obj.memberships.select_related("user")
         return [
             {
-                "user_id": m.user.id,
+                "user_id": m.user.firebase_uid,
                 "display_name": m.user.display_name,
                 "role": m.role,
                 "joined_at": m.joined_at,
