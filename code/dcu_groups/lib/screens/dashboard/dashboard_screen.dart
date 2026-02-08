@@ -73,178 +73,221 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.dispose();
   }
 
+  Widget _buildOwnedGroupsSection(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        sectionHeader(context, "Groups You Have Made"),
+        Expanded(
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return FutureBuilder<List<Group>>(
+                  future: _leadingGroupsFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(
+                        child: CircularProgressIndicator(),
+                      );
+                    }
+
+                    final groups = snapshot.data ?? [];
+
+                    return HorizontalFadeListView(
+                      height: constraints.maxHeight,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      children: [
+                        ...groups.map(
+                          (group) => GroupCardLandscape(group: group),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(8.0),
+                          child: Center(
+                            child: FilledButton.tonalIcon(
+                              onPressed: () => GoRouter.of(context).go("/group/setup"),
+                              icon: const Icon(Icons.add),
+                              label: const Text("Create new"),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildJoinedGroupsSection(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        sectionHeader(context, "Groups You Have Joined"),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return FutureBuilder<List<Group>>(
+                  future: _joinedGroupsFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(
+                        child: CircularProgressIndicator(),
+                      );
+                    }
+
+                    final groups = snapshot.data ?? [];
+
+                    return VerticalFadeListView(
+                      width: constraints.maxWidth,
+                      height: constraints.maxHeight,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 4,
+                      ),
+                      children: groups
+                          .map(
+                            (group) => GroupCardListItem(group: group),
+                          )
+                          .toList(),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSuggestedGroupsSection(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        sectionHeader(context, "Suggested Groups"),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return FutureBuilder<List<Group>>(
+                future: _suggestedGroupsFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                      child: CircularProgressIndicator(),
+                    );
+                  }
+
+                  final groups = snapshot.data ?? [];
+
+                  return VerticalFadeListView(
+                    width: constraints.maxWidth,
+                    height: constraints.maxHeight,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.start,
+                        children: groups
+                            .map(
+                              (group) => SizedBox(
+                                width: 150,
+                                child: GroupCardPortrait(
+                                  group: group,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLandscapeLayout(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 2,
+          child: _buildOwnedGroupsSection(context),
+        ),
+        Expanded(
+          flex: 3,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 1,
+                child: _buildJoinedGroupsSection(context),
+              ),
+              Expanded(
+                flex: 2,
+                child: _buildSuggestedGroupsSection(context),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPortraitLayout(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 2,
+          child: _buildOwnedGroupsSection(context),
+        ),
+        Expanded(
+          flex: 4,
+          child: _buildJoinedGroupsSection(context),
+        ),
+        Expanded(
+          flex: 2,
+          child: _buildSuggestedGroupsSection(context),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ResponsiveScaffold(
       title: widget.title,
-      body: Column(
-        mainAxisAlignment: MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 2,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                sectionHeader(context, "Groups You Have Made"),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.topLeft,
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        return FutureBuilder<List<Group>>(
-                          future: _leadingGroupsFuture,
-                          builder: (context, snapshot) {
-                            if (snapshot.connectionState ==
-                                ConnectionState.waiting) {
-                              return const Center(
-                                child: CircularProgressIndicator(),
-                              );
-                            }
-
-                            final groups = snapshot.data ?? [];
-
-                            return HorizontalFadeListView(
-                              height: constraints.maxHeight,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              children: [
-                                ...groups.map(
-                                  (group) => GroupCardLandscape(group: group),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.all(8.0),
-                                  child: Center(
-                                    child: FilledButton.tonalIcon(
-                                      onPressed: () => GoRouter.of(
-                                        context,
-                                      ).go("/group/setup"),
-                                      icon: const Icon(Icons.add),
-                                      label: const Text("Create new"),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            flex: 3,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  flex: 1,
-                  child: Column(
-                    children: [
-                      sectionHeader(context, "Groups You Have Joined"),
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              return FutureBuilder<List<Group>>(
-                                future: _joinedGroupsFuture,
-                                builder: (context, snapshot) {
-                                  if (snapshot.connectionState ==
-                                      ConnectionState.waiting) {
-                                    return const Center(
-                                      child: CircularProgressIndicator(),
-                                    );
-                                  }
-
-                                  final groups = snapshot.data ?? [];
-
-                                  return VerticalFadeListView(
-                                    width: constraints.maxWidth,
-                                    height: constraints.maxHeight,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                      vertical: 4,
-                                    ),
-                                    children: groups
-                                        .map(
-                                          (group) =>
-                                              GroupCardListItem(group: group),
-                                        )
-                                        .toList(),
-                                  );
-                                },
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: Column(
-                    children: [
-                      sectionHeader(context, "Suggested Groups"),
-                      Expanded(
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            return FutureBuilder<List<Group>>(
-                              future: _suggestedGroupsFuture,
-                              builder: (context, snapshot) {
-                                if (snapshot.connectionState ==
-                                    ConnectionState.waiting) {
-                                  return const Center(
-                                    child: CircularProgressIndicator(),
-                                  );
-                                }
-
-                                final groups = snapshot.data ?? [];
-
-                                return VerticalFadeListView(
-                                  width: constraints.maxWidth,
-                                  height: constraints.maxHeight,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                                  children: [
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 8,
-                                      alignment: WrapAlignment.start,
-                                      children: groups
-                                          .map(
-                                            (group) => SizedBox(
-                                              width: 150,
-                                              child: GroupCardPortrait(
-                                                group: group,
-                                              ),
-                                            ),
-                                          )
-                                          .toList(),
-                                    ),
-                                  ],
-                                );
-                              },
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final isLandscape = constraints.maxWidth > constraints.maxHeight;
+          
+          return isLandscape
+              ? _buildLandscapeLayout(context)
+              : _buildPortraitLayout(context);
+        },
       ),
       showFab: false,
     );
