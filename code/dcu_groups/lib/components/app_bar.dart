@@ -1,13 +1,14 @@
 import 'package:dcu_groups/services/auth/auth.dart';
 import 'package:dcu_groups/components/profile.dart';
-import 'package:dcu_groups/services/server/server.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final VoidCallback? onProfileTap;
+
   const CustomAppBar({super.key, required this.title, this.onProfileTap});
+
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
@@ -19,43 +20,68 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
       actions: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12.0),
-          child: StreamBuilder<User?>(
-            stream: Auth.authStateChanges,
-            builder: (context, snapshot) {
-              final user = snapshot.data;
+          child: ListenableBuilder(
+            listenable: Auth.serverUserNotifier,
+            builder: (context, _) {
+              final serverUser = Auth.serverUser;
 
-              return IconButton(
-                style: IconButton.styleFrom(
-                  backgroundColor: user != null
-                      ? Colors.green
-                      : Theme.of(context).colorScheme.onPrimary,
-                  shape: const CircleBorder(),
-                ),
-                icon: Icon(user != null ? Icons.person : Icons.login),
-                tooltip: user != null
-                    ? 'Profile: ${user.email}'
-                    : 'Not signed in',
-                onPressed: () async {
-                  if (user != null) {
-                    final fbUser = FirebaseAuth.instance.currentUser;
-                    if (fbUser == null) throw Exception('No Firebase user');
-                    final idToken = await fbUser.getIdToken();
-                    final headers = {
-                      'Content-Type': 'application/json',
-                      'Authorization': 'Bearer $idToken',
-                    };
-                    debugPrint(
-                      (await Server.instance.get("/api/users/me", headers:headers, base: BaseUrl.server)).toString(),
-                    );
-                    await Profile.show(
-                      context,
-                      name: user.displayName ?? '',
-                      email: user.email ?? '',
-                    );
-                  } else {
+              if (serverUser == null || Auth.user == null) {
+                return IconButton(
+                  style: IconButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.onPrimary,
+                    shape: const CircleBorder(),
+                  ),
+                  icon: const Icon(Icons.login),
+                  tooltip: 'Not signed in',
+                  onPressed: () async {
                     await Auth.signInIfNeeded();
-                  }
-                },
+                  },
+                );
+              }
+              final photoUrl = Auth.user!.photoURL;
+              final cachedProvider = photoUrl != null
+                  ? CachedNetworkImage(
+                      imageUrl: photoUrl,
+                      placeholder: (context, url) =>
+                          CircleAvatar(child: Icon(Icons.person)),
+                      errorWidget: (context, url, error) =>
+                          CircleAvatar(child: Icon(Icons.person)),
+                      imageBuilder: (context, imageProvider) =>
+                          CircleAvatar(backgroundImage: imageProvider),
+                    )
+                  : null;
+              return Row(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(serverUser.displayName),
+                  ),
+                  IconButton(
+                    padding: EdgeInsets.zero,
+                    icon: CircleAvatar(
+                      radius: 18,
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      child:
+                          cachedProvider ??
+                          Text(
+                            serverUser.displayName.isNotEmpty
+                                ? serverUser.displayName[0].toUpperCase()
+                                : '?',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onPrimary,
+                            ),
+                          ),
+                    ),
+                    tooltip: 'Profile: ${serverUser.displayName}',
+                    onPressed: () async {
+                      await Profile.show(
+                        context,
+                        name: serverUser.displayName,
+                        email: Auth.user?.email ?? "None provided",
+                      );
+                    },
+                  ),
+                ],
               );
             },
           ),
