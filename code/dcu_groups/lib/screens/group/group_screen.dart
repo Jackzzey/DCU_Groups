@@ -1,3 +1,7 @@
+import 'package:dcu_groups/components/async_image.dart';
+import 'package:dcu_groups/flows/group_setup/group_setup_flow.dart';
+import 'package:dcu_groups/services/db/db.dart';
+import 'package:dcu_groups/services/db/models/group.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -11,6 +15,41 @@ class GroupScreen extends StatefulWidget {
 
 class _GroupScreenState extends State<GroupScreen> {
   int _selectedIndex = 0;
+  Group? _group;
+  bool _isLoading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadGroup();
+  }
+
+  Future<void> _loadGroup() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      final groupId = int.parse(widget.groupId);
+      final group = await GroupDatabase.instance.getGroup(groupId);
+
+      if (mounted) {
+        setState(() {
+          _group = group;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = 'Failed to load group: $e';
+          _isLoading = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -19,11 +58,40 @@ class _GroupScreenState extends State<GroupScreen> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isCompact = screenWidth < 600;
 
+    if (_isLoading) {
+      return Scaffold(
+        backgroundColor: colorScheme.surface,
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_error != null || _group == null) {
+      return Scaffold(
+        backgroundColor: colorScheme.surface,
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.error_outline, size: 64, color: colorScheme.error),
+              const SizedBox(height: 16),
+              Text(_error ?? 'Group not found'),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () => context.pop(),
+                child: const Text('Go Back'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final group = _group!;
+
     return Scaffold(
       backgroundColor: colorScheme.surface,
       body: Column(
         children: [
-          // Custom header
           Container(
             decoration: BoxDecoration(
               color: colorScheme.surfaceContainerHighest,
@@ -39,7 +107,6 @@ class _GroupScreenState extends State<GroupScreen> {
               bottom: false,
               child: Column(
                 children: [
-                  // Top bar with back button and menu
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -65,7 +132,14 @@ class _GroupScreenState extends State<GroupScreen> {
                             color: colorScheme.onSurface,
                           ),
                           onSelected: (value) {
-                            // Handle menu actions
+                            switch (value) {
+                              case 'edit':
+                                break;
+                              case 'notifications':
+                                break;
+                              case 'leave':
+                                break;
+                            }
                           },
                           itemBuilder: (context) => [
                             const PopupMenuItem(
@@ -103,7 +177,6 @@ class _GroupScreenState extends State<GroupScreen> {
                       ],
                     ),
                   ),
-                  // Group info
                   Padding(
                     padding: EdgeInsets.fromLTRB(
                       isCompact ? 16 : 24,
@@ -117,36 +190,46 @@ class _GroupScreenState extends State<GroupScreen> {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Group icon
-                            Container(
-                              width: isCompact ? 80 : 100,
-                              height: isCompact ? 80 : 100,
-                              decoration: BoxDecoration(
-                                color: colorScheme.primaryContainer,
-                                borderRadius: BorderRadius.circular(16),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withAlpha(15),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
-                              ),
-                              child: Icon(
-                                Icons.group_rounded,
-                                color: colorScheme.onPrimaryContainer,
-                                size: isCompact ? 40 : 50,
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: Container(
+                                width: isCompact ? 80 : 100,
+                                height: isCompact ? 80 : 100,
+                                decoration: BoxDecoration(
+                                  color: colorScheme.primaryContainer,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withAlpha(15),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: Stack(
+                                  children: [
+                                    Icon(
+                                      Icons.group_rounded,
+                                      color: colorScheme.onPrimaryContainer,
+                                      size: isCompact ? 40 : 50,
+                                    ),
+                                    Positioned.fill(
+                                      child: AsyncImage(
+                                        url:
+                                            "https://picsum.photos/500/200?group=${widget.groupId}",
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                             const SizedBox(width: 16),
-                            // Title and stats
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   const SizedBox(height: 4),
                                   Text(
-                                    'Group Title',
+                                    group.name,
                                     style: theme.textTheme.headlineSmall
                                         ?.copyWith(
                                           fontWeight: FontWeight.bold,
@@ -156,8 +239,27 @@ class _GroupScreenState extends State<GroupScreen> {
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                   ),
+                                  const SizedBox(height: 4),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.secondaryContainer,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      group.type.displayName,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: colorScheme
+                                                .onSecondaryContainer,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ),
                                   const SizedBox(height: 8),
-                                  // Stats row
                                   Wrap(
                                     spacing: 16,
                                     runSpacing: 4,
@@ -165,13 +267,16 @@ class _GroupScreenState extends State<GroupScreen> {
                                       _buildStat(
                                         context,
                                         icon: Icons.people_outline,
-                                        label: '24 members',
+                                        label:
+                                            '${group.memberCount}/${group.memberLimit} members',
                                       ),
-                                      _buildStat(
-                                        context,
-                                        icon: Icons.event_outlined,
-                                        label: '5 events',
-                                      ),
+                                      if (group.categories.isNotEmpty)
+                                        _buildStat(
+                                          context,
+                                          icon: Icons.label_outline,
+                                          label:
+                                              '${group.categories.length} categories',
+                                        ),
                                     ],
                                   ),
                                 ],
@@ -179,19 +284,32 @@ class _GroupScreenState extends State<GroupScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
-                        // Description
-                        Text(
-                          'Group description goes here and can be multiple lines. This is where you can explain what the group is about.',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            height: 1.4,
+                        if (group.categories.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: group.categories.map((category) {
+                              return Chip(
+                                label: Text(
+                                  category.name,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: colorScheme.onSecondaryContainer,
+                                  ),
+                                ),
+                                backgroundColor: colorScheme.secondaryContainer,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 2,
+                                ),
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                              );
+                            }).toList(),
                           ),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        ],
                         const SizedBox(height: 16),
-                        // Action buttons
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
@@ -226,7 +344,6 @@ class _GroupScreenState extends State<GroupScreen> {
               ),
             ),
           ),
-          // Segmented button navigation
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -280,20 +397,17 @@ class _GroupScreenState extends State<GroupScreen> {
               ),
             ),
           ),
-          // Content
           Expanded(
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),
-              child: _buildContent(_selectedIndex, context),
+              child: _buildContent(_selectedIndex, context, group),
             ),
           ),
         ],
       ),
       floatingActionButton: _selectedIndex == 1
           ? FloatingActionButton.extended(
-              onPressed: () {
-                // Add member action
-              },
+              onPressed: () {},
               icon: const Icon(Icons.person_add),
               label: const Text('Add Member'),
               backgroundColor: colorScheme.primaryContainer,
@@ -362,64 +476,222 @@ class _GroupScreenState extends State<GroupScreen> {
     );
   }
 
-  Widget _buildContent(int index, BuildContext context) {
+  Widget _buildContent(int index, BuildContext context, Group group) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Container(
-      key: ValueKey(index),
-      color: colorScheme.surface,
-      child: Center(
+    switch (index) {
+      case 0:
+        return _buildDetailsTab(context, group);
+      case 1:
+        return _buildMembersTab(context, group);
+      case 2:
+        return _buildSettingsTab(context, group);
+      default:
+        return const SizedBox.shrink();
+    }
+  }
+
+  Widget _buildDetailsTab(BuildContext context, Group group) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildInfoCard(
+            context,
+            title: 'Group Information',
+            children: [
+              _buildInfoRow('Type', group.type.displayName),
+              const Divider(height: 24),
+              _buildInfoRow('Member Limit', '${group.memberLimit}'),
+              const Divider(height: 24),
+              _buildInfoRow('Current Members', '${group.memberCount}'),
+              const Divider(height: 24),
+              _buildInfoRow('Available Slots', '${group.availableSlots}'),
+              if (group.moodleGroupingId != null) ...[
+                const Divider(height: 24),
+                _buildInfoRow(
+                  'Moodle Grouping ID',
+                  '${group.moodleGroupingId}',
+                ),
+              ],
+              if (group.moodleId != null) ...[
+                const Divider(height: 24),
+                _buildInfoRow('Moodle ID', '${group.moodleId}'),
+              ],
+            ],
+          ),
+          if (group.categories.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            _buildInfoCard(
+              context,
+              title: 'Categories',
+              children: group.categories.map((category) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.label, size: 20, color: colorScheme.primary),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              category.name,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (category.description.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                category.description,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMembersTab(BuildContext context, Group group) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    if (group.members.isEmpty) {
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              _getTabIcon(index),
+              Icons.people_outline,
               size: 64,
               color: colorScheme.onSurfaceVariant,
             ),
             const SizedBox(height: 16),
             Text(
-              '${_getTabName(index)} Content',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(color: colorScheme.onSurface),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Replace with your imported ${_getTabName(index).toLowerCase()} tab',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
+              'No members yet',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: colorScheme.onSurface,
               ),
             ),
+          ],
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: group.members.length,
+      itemBuilder: (context, index) {
+        final member = group.members[index];
+        return Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: colorScheme.primaryContainer,
+              child: Text(
+                member.userDisplayName.isNotEmpty
+                    ? member.userDisplayName[0].toUpperCase()
+                    : '?',
+                style: TextStyle(color: colorScheme.onPrimaryContainer),
+              ),
+            ),
+            title: Text(
+              member.userDisplayName.isNotEmpty
+                  ? member.userDisplayName
+                  : 'Unknown User',
+            ),
+            subtitle: Text(member.role),
+            trailing: member.isLeader
+                ? Icon(Icons.star, color: colorScheme.primary)
+                : null,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSettingsTab(BuildContext context, Group group) {
+    return Center(
+      child: GroupSetupFlow(
+        group: group,
+        onComplete: () {
+          setState(() {});
+        },
+      ),
+    );
+  }
+
+  Widget _buildInfoCard(
+    BuildContext context, {
+    required String title,
+    required List<Widget> children,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Card(
+      elevation: 0,
+      color: colorScheme.surfaceContainerHighest.withAlpha(85),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: colorScheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
+            ...children,
           ],
         ),
       ),
     );
   }
 
-  IconData _getTabIcon(int index) {
-    switch (index) {
-      case 0:
-        return Icons.info_outline_rounded;
-      case 1:
-        return Icons.people_outline_rounded;
-      case 2:
-        return Icons.settings_outlined;
-      default:
-        return Icons.tab;
-    }
-  }
+  Widget _buildInfoRow(String label, String value) {
+    final theme = Theme.of(context);
 
-  String _getTabName(int index) {
-    switch (index) {
-      case 0:
-        return 'Details';
-      case 1:
-        return 'Members';
-      case 2:
-        return 'Settings';
-      default:
-        return 'Tab';
-    }
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        Text(
+          value,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
   }
 }

@@ -5,12 +5,14 @@ class ConfirmationStep extends StatelessWidget {
   final GroupNotifier notifier;
   final VoidCallback onBack;
   final Future<void> Function() onConfirm;
+  final bool isEditMode;
 
   const ConfirmationStep({
     super.key,
     required this.notifier,
     required this.onBack,
     required this.onConfirm,
+    this.isEditMode = false,
   });
 
   @override
@@ -25,14 +27,16 @@ class ConfirmationStep extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Review Group',
+          isEditMode ? 'Review Changes' : 'Review Group',
           style: theme.textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.bold,
           ),
         ),
         const SizedBox(height: 8),
         Text(
-          'Double check the details before creating your group.',
+          isEditMode
+              ? 'Double check the changes before updating your group.'
+              : 'Double check the details before creating your group.',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: colors.onSurface.withAlpha(160),
           ),
@@ -87,7 +91,9 @@ class ConfirmationStep extends StatelessWidget {
         const SizedBox(height: 24),
 
         Text(
-          'Members (${selectedUsers.length})',
+          isEditMode
+              ? 'Members to Add (${selectedUsers.length})'
+              : 'Members (${selectedUsers.length})',
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.bold,
           ),
@@ -98,7 +104,9 @@ class ConfirmationStep extends StatelessWidget {
           child: selectedUsers.isEmpty
               ? Center(
                   child: Text(
-                    'No members added yet.',
+                    isEditMode
+                        ? 'No new members to add.'
+                        : 'No members added yet.',
                     style: TextStyle(color: colors.onSurface.withAlpha(128)),
                   ),
                 )
@@ -118,7 +126,9 @@ class ConfirmationStep extends StatelessWidget {
                         ),
                       ),
                       title: Text(user.displayName),
-                      subtitle: const Text('Pending Invitation'),
+                      subtitle: Text(
+                        isEditMode ? 'Will be added' : 'Pending Invitation',
+                      ),
                     );
                   },
                 ),
@@ -152,7 +162,7 @@ class ConfirmationStep extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text('Create Group'),
+                child: Text(isEditMode ? 'Update Group' : 'Create Group'),
               ),
             ),
           ],
