@@ -71,7 +71,7 @@ class _AcademicStepState extends State<AcademicStep> {
     _syncFromUser(user);
   }
 
-  void _syncFromUser(User user) {
+  void _syncFromUser(UserModel user) {
     setState(() {
       _selectedDegree = user.academic.degree.isNotEmpty
           ? user.academic.degree
@@ -104,7 +104,7 @@ class _AcademicStepState extends State<AcademicStep> {
     if (currentUser == null) return;
     if (_selectedDegree == null || _selectedYear == null) return;
 
-    widget.userNotifier.updateUser((User user) {
+    widget.userNotifier.updateUser((UserModel user) {
       user.academic = user.academic.copyWith(
         degree: _selectedDegree!,
         year: _selectedYear!,

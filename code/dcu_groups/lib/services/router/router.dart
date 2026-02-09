@@ -11,6 +11,7 @@ import 'package:dcu_groups/screens/not_found/not_found_screen.dart';
 import 'package:dcu_groups/screens/server_down/server_down_screen.dart';
 import 'package:dcu_groups/screens/settings/settings_screen.dart';
 import 'package:dcu_groups/services/auth/auth.dart';
+import 'package:dcu_groups/services/router/redirect.dart';
 import 'package:go_router/go_router.dart';
 import 'dart:developer' as dev;
 
@@ -52,14 +53,6 @@ final router = GoRouter(
       name: 'group-setup',
       builder: (context, state) => GroupSetupFlow(),
     ),
-    // GoRoute(
-    //   path: '/group/setup/:step',
-    //   name: 'group-setup-step',
-    //   builder: (context, state) {
-    //     final step = state.pathParameters['step']!;
-    //     return GroupSetupFlow(currentStep: step);
-    //   },
-    // ),
     GoRoute(
       path: '/group/:groupId',
       name: 'group',
@@ -108,77 +101,13 @@ final router = GoRouter(
   redirect: (context, state) {
     final firebaseUser = Auth.user;
     final serverUser = Auth.serverUser;
-    final location = state.uri.path;
 
-    final hasFirebaseAuth = firebaseUser != null;
-    final hasServerUser = serverUser != null;
-    final isFullyAuthenticated = hasFirebaseAuth && hasServerUser;
-
-    dev.log(
-      'redirect called',
-      name: 'Router',
-      error: {
-        'location': location,
-        'hasFirebaseAuth': hasFirebaseAuth,
-        'hasServerUser': hasServerUser,
-        'isFullyAuthenticated': isFullyAuthenticated,
-        'firebaseUid': firebaseUser?.uid,
-        'serverUserId': serverUser?.firebaseUid,
-      },
+    return appRedirect(
+      location: state.uri.path,
+      hasFirebaseAuth: firebaseUser != null,
+      hasServerUser: serverUser != null,
+      firebaseUid: firebaseUser?.uid,
+      serverUserId: serverUser?.firebaseUid,
     );
-    const publicRoutes = ['/', '/landing', '/login', '/404', '/server-down'];
-    final isUserSetupRoute = location.startsWith('/user/setup');
-
-    if (publicRoutes.contains(location)) {
-      if (isFullyAuthenticated && location == '/login') {
-        dev.log(
-          'Redirecting to /dashboard (already authenticated)',
-          name: 'Router',
-        );
-        return '/dashboard';
-      }
-      if (hasFirebaseAuth && !hasServerUser && location == '/login') {
-        dev.log(
-          'Redirecting to /user/setup/identity (needs setup)',
-          name: 'Router',
-        );
-        return '/user/setup/identity';
-      }
-      dev.log('Allowing public route', name: 'Router');
-      return null;
-    }
-
-    if (isUserSetupRoute) {
-      if (!hasFirebaseAuth) {
-        dev.log(
-          'Redirecting to /login (no Firebase auth for setup)',
-          name: 'Router',
-        );
-        return '/login';
-      }
-      if (hasServerUser) {
-        dev.log(
-          'Redirecting to /dashboard (allow edit after re-auth)',
-          name: 'Router',
-        );
-        return null;
-      }
-      dev.log('Allowing user setup route', name: 'Router');
-      return null;
-    }
-    if (!hasFirebaseAuth) {
-      dev.log('Redirecting to /login (no Firebase auth)', name: 'Router');
-      return '/login';
-    }
-
-    if (!hasServerUser) {
-      dev.log(
-        'Redirecting to /user/setup/identity (no server user)',
-        name: 'Router',
-      );
-      return '/user/setup/identity';
-    }
-    dev.log('No redirect (fully authenticated)', name: 'Router');
-    return null;
   },
 );

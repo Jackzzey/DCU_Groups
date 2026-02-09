@@ -97,7 +97,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Image.network(
-                    assignment?['courseimage'] ?? '',
+                    assignment['courseimage'] ?? '',
                     width: 80,
                     height: 80,
                     fit: BoxFit.cover,
@@ -112,7 +112,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 const SizedBox(width: 16),
                 Expanded(
                   child: Text(
-                    assignment?['name'] ?? 'Loading...',
+                    assignment['name'] ?? 'Loading...',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,

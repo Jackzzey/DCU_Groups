@@ -61,7 +61,7 @@ class _CourseScreenState extends State<CourseScreen> {
         ),
       );
     }
-    final course = courseResult?.data;
+    final course = courseResult.data;
     if (course == null) {
       return const Center(child: Text('Course not found.'));
     }
@@ -99,7 +99,7 @@ class _CourseScreenState extends State<CourseScreen> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Image.network(
-                    course?['courseimage'] ?? widget.courseImage ?? '',
+                    course['courseimage'] ?? widget.courseImage ?? '',
                     width: 80,
                     height: 80,
                     fit: BoxFit.cover,
@@ -117,7 +117,7 @@ class _CourseScreenState extends State<CourseScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        course?['fullname'] ??
+                        course['fullname'] ??
                             widget.courseTitle ??
                             'Loading...',
                         style: TextStyle(
