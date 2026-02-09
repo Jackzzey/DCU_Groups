@@ -6,7 +6,12 @@ import 'package:flutter/foundation.dart';
 import 'package:dcu_groups/services/db/models/user.dart' as user_model;
 import 'dart:developer' as dev;
 
+class PlatformInfo {
+  bool get isWeb => kIsWeb;
+}
+
 class AuthService {
+  final PlatformInfo platform;
   final FirebaseAuth firebaseAuth;
   final Server server;
   final UserNotifier _serverUserNotifier;
@@ -16,8 +21,10 @@ class AuthService {
   AuthService({
     required this.firebaseAuth,
     required this.server,
+    PlatformInfo? platform,
     UserNotifier? serverUserNotifier,
-  }) : _serverUserNotifier = serverUserNotifier ?? UserNotifier(null),
+  }) : platform = platform ?? PlatformInfo(),
+       _serverUserNotifier = serverUserNotifier ?? UserNotifier(null),
        _provider = GoogleAuthProvider()
          ..addScope('email')
          ..addScope('profile')
@@ -42,7 +49,9 @@ class AuthService {
       dev.log('Starting auth initialization', name: 'Auth');
       await firebaseAuth.setPersistence(Persistence.LOCAL);
       dev.log('Persistence set to LOCAL', name: 'Auth');
+
       await Future.delayed(const Duration(milliseconds: 100));
+
       final existingUser = firebaseAuth.currentUser;
       if (existingUser != null) {
         dev.log(
@@ -53,6 +62,7 @@ class AuthService {
       } else {
         dev.log('No existing Firebase session found', name: 'Auth');
       }
+
       final result = await firebaseAuth.getRedirectResult();
       if (result.user != null) {
         dev.log(
@@ -64,13 +74,14 @@ class AuthService {
         dev.log('Server user fetched from redirect result', name: 'Auth');
         return;
       }
+
       if (existingUser != null) {
         dev.log('Using recovered session (no redirect result)', name: 'Auth');
-
         serverUser = await fetchServerUser(existingUser);
         dev.log('Server user fetched from recovered session', name: 'Auth');
         return;
       }
+
       dev.log('No redirect result and no recovered session', name: 'Auth');
     } catch (e, st) {
       dev.log(
@@ -82,9 +93,12 @@ class AuthService {
     }
   }
 
-  Future<user_model.UserModel?> fetchServerUser(User firebaseUser) async {
+  Future<user_model.UserModel?> fetchServerUser(
+    User firebaseUser, {
+    String? token,
+  }) async {
     try {
-      final idToken = await getIdToken();
+      final idToken = token ?? await getIdToken();
       final headers = {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $idToken',
@@ -98,11 +112,21 @@ class AuthService {
 
       if (response.ok && response.data != null) {
         return user_model.UserModel.fromJson(response.data!);
+      } else {
+        dev.log(
+          'Server returned error or empty data',
+          name: 'Auth.fetchServerUser',
+          error: 'Status: ${response.statusCode}',
+        );
       }
-    } catch (e) {
-      debugPrint('Error fetching server user: $e');
+    } catch (e, st) {
+      dev.log(
+        'Error fetching server user',
+        name: 'Auth.fetchServerUser',
+        error: e,
+        stackTrace: st,
+      );
     }
-
     return null;
   }
 
@@ -110,32 +134,50 @@ class AuthService {
     final method = forceMethod ?? _usePopup;
 
     try {
-      if (!kIsWeb) {
+      if (!platform.isWeb) {
         throw UnsupportedError('Google sign-in requires Flutter Web.');
       }
 
       User? firebaseUser;
-
       if (method) {
+        dev.log('Attempting sign-in with popup', name: 'Auth.signIn');
         final result = await firebaseAuth.signInWithPopup(_provider);
         firebaseUser = result.user;
       } else {
+        dev.log('Attempting sign-in with redirect', name: 'Auth.signIn');
         await firebaseAuth.signInWithRedirect(_provider);
         return null;
       }
 
-      if (firebaseUser == null) return null;
+      if (firebaseUser == null) {
+        dev.log('Sign-in completed but user is null', name: 'Auth.signIn');
+        return null;
+      }
 
       serverUser = await fetchServerUser(firebaseUser);
-
       return firebaseUser;
-    } on FirebaseAuthException catch (e) {
-      debugPrint('Sign-in error: ${e.code} - ${e.message}');
+    } on FirebaseAuthException catch (e, st) {
+      dev.log(
+        'Firebase Auth error during sign-in',
+        name: 'Auth.signIn',
+        error: '${e.code}: ${e.message}',
+        stackTrace: st,
+      );
 
       if (method && e.code == 'auth/popup-blocked') {
+        dev.log('Popup blocked, falling back to redirect', name: 'Auth.signIn');
         _usePopup = false;
         return await signIn(forceMethod: false);
       }
+      return null;
+    } catch (e, st) {
+      dev.log(
+        'Unexpected error during sign-in',
+        name: 'Auth.signIn',
+        error: e,
+        stackTrace: st,
+      );
+      if (e is UnsupportedError) rethrow;
       return null;
     }
   }
@@ -147,58 +189,61 @@ class AuthService {
 
   Future<void> signOut() async {
     try {
+      dev.log('Attempting sign-out', name: 'Auth.signOut');
       await firebaseAuth.signOut();
       serverUser = null;
-    } catch (e) {
-      debugPrint('Sign-out error: $e');
+      dev.log('Sign-out successful', name: 'Auth.signOut');
+    } catch (e, st) {
+      dev.log('Sign-out error', name: 'Auth.signOut', error: e, stackTrace: st);
     }
   }
 
   Future<String?> getIdToken() async {
-    await signInIfNeeded();
-    return user!.getIdToken();
+    final currentUser = await signInIfNeeded();
+    if (currentUser == null) {
+      dev.log(
+        'Could not get ID token: User is null after sign-in attempt',
+        name: 'Auth.token',
+      );
+      return null;
+    }
+    return currentUser.getIdToken();
   }
 }
 
 class Auth {
   Auth._();
-
-  // Private instance following Server pattern
   static final AuthService _instance = AuthService(
     firebaseAuth: FirebaseAuth.instance,
     server: Server.instance,
+    platform: PlatformInfo(),
   );
 
-  // Public getter following Server pattern
   static AuthService get instance => _instance;
-
-  // Static getters that delegate to instance
   static User? get user => _instance.user;
-
   static UserNotifier get serverUserNotifier => _instance.serverUserNotifier;
   static user_model.UserModel? get serverUser => _instance.serverUser;
   static set serverUser(user_model.UserModel? user) {
     _instance.serverUser = user;
   }
 
-  // Keep these as static fields to maintain original interface
   static Stream<User?>? _authStateStream;
   static final GoogleAuthProvider _provider = GoogleAuthProvider()
     ..addScope('email')
     ..addScope('profile')
     ..setCustomParameters({'prompt': 'select_account'});
   static bool usePopup = true;
-
   static Stream<User?> get authStateChanges =>
       _authStateStream ?? _instance.authStateChanges;
-
   static Future<void> initialize() async {
     _instance.usePopup = usePopup;
     await _instance.initialize();
     usePopup = _instance.usePopup;
   }
 
-  static Future<user_model.UserModel?> fetchServerUser(User firebaseUser) async {
+  static Future<user_model.UserModel?> fetchServerUser(
+    User firebaseUser,
+  ) async {
     return _instance.fetchServerUser(firebaseUser);
   }
 
