@@ -1,4 +1,4 @@
-import 'package:dcu_groups/classes/nav.dart';
+import 'package:dcu_groups/components/navigation/nav.dart';
 import 'package:flutter/material.dart';
 
 class NavDrawer extends StatelessWidget {
