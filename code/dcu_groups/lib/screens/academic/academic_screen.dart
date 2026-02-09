@@ -1,7 +1,7 @@
 import 'package:dcu_groups/screens/academic/components/activity_list_item.dart';
 import 'package:dcu_groups/screens/academic/components/course_list_item.dart';
 import 'package:dcu_groups/screens/dashboard/components/fade_list_view.dart';
-import 'package:dcu_groups/components/moodle_sync_card.dart';
+import 'package:dcu_groups/screens/academic/components/moodle_sync_card.dart';
 import 'package:dcu_groups/components/responsive_scaffold.dart';
 import 'package:dcu_groups/screens/interfaces/nav_screen.dart';
 import 'package:dcu_groups/screens/types/screen_info.dart';

@@ -1,4 +1,4 @@
-import 'package:dcu_groups/components/moodle_sync_card.dart';
+import 'package:dcu_groups/screens/academic/components/moodle_sync_card.dart';
 import 'package:flutter/material.dart';
 import 'package:dcu_groups/services/db/models/user.dart';
 import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
