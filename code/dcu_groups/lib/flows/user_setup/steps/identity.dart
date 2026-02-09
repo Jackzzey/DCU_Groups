@@ -52,7 +52,7 @@ class _IdentityStepState extends State<IdentityStep> {
     widget.userNotifier.addListener(_listener);
   }
 
-  void _setFieldsFromUser(User user) {
+  void _setFieldsFromUser(UserModel user) {
     _nameController.text = user.displayName;
     _age = user.age;
     _pronouns = user.pronouns;
@@ -65,7 +65,7 @@ class _IdentityStepState extends State<IdentityStep> {
   void _updateUser() {
     if (widget.userNotifier.user == null) return;
 
-    widget.userNotifier.updateUser((User user) {
+    widget.userNotifier.updateUser((UserModel user) {
       user.displayName = _nameController.text;
       user.age = _age;
       user.pronouns = _pronouns;

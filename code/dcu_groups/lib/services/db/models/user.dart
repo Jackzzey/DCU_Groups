@@ -72,18 +72,20 @@ class AcademicProfile {
   }
 
   AcademicProfile copyWith({
-    int? moodleId,
+    Object? moodleId = _sentinel,
     String? degree,
     int? year,
     List<Course>? courses,
   }) {
     return AcademicProfile(
-      moodleId: moodleId ?? this.moodleId,
+      moodleId: moodleId == _sentinel ? this.moodleId : moodleId as int?,
       degree: degree ?? this.degree,
       year: year ?? this.year,
       courses: courses ?? this.courses,
     );
   }
+
+  static const _sentinel = Object();
 }
 
 class TimeRange {
@@ -231,7 +233,7 @@ class GroupRoleProfile {
   }
 }
 
-class User {
+class UserModel {
   String firebaseUid;
   String displayName;
   int? age;
@@ -242,7 +244,7 @@ class User {
   String? pronouns;
   DateTime createdAt;
 
-  User({
+  UserModel({
     required this.firebaseUid,
     required this.displayName,
     required this.age,
@@ -269,7 +271,7 @@ class User {
     return data;
   }
 
-  User copyWith({
+  UserModel copyWith({
     String? firebaseUid,
     String? displayName,
     int? age,
@@ -280,7 +282,7 @@ class User {
     String? pronouns,
     DateTime? createdAt,
   }) {
-    return User(
+    return UserModel(
       firebaseUid: firebaseUid ?? this.firebaseUid,
       displayName: displayName ?? this.displayName,
       age: age ?? this.age,
@@ -293,8 +295,8 @@ class User {
     );
   }
 
-  factory User.fromJson(Map<String, dynamic> json) {
-    final user = User(
+  factory UserModel.fromJson(Map<String, dynamic> json) {
+    final user = UserModel(
       firebaseUid: json['firebase_uid']?.toString() ?? '',
       displayName: json['display_name']?.toString() ?? '',
       age: json['age'] as int?,

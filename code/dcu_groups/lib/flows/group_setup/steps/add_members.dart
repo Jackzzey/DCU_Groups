@@ -27,7 +27,7 @@ class _AddMembersStepState extends State<AddMembersStep> {
   final TextEditingController _searchController = TextEditingController();
   List<UserSearch> _searchResults = [];
   bool _isSearching = false;
-  bool _isSubmitting = false;
+  final bool _isSubmitting = false;
 
   @override
   void dispose() {

@@ -53,7 +53,7 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
     if (existingServerUser != null) {
       _setupUserNotifier = UserNotifier(existingServerUser);
     } else {
-      final initialUser = User(
+      final initialUser = UserModel(
         firebaseUid: 'temp-id',
         displayName: '',
         age: 15,
@@ -92,7 +92,7 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
 
   void prevStep() => _navigateToStep(currentStepIndex - 1);
 
-  Future<User> createOrPatchUser(fb.User firebaseUser) async {
+  Future<UserModel> createOrPatchUser(fb.User firebaseUser) async {
     final idToken = await Auth.getIdToken();
     final headers = {
       'Content-Type': 'application/json',
@@ -117,7 +117,7 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
 
       if (response.ok && response.data != null) {
         dev.log("Patch successful: ${response.data}", name: 'UserSetup');
-        final updatedUser = User.fromJson(response.data!);
+        final updatedUser = UserModel.fromJson(response.data!);
         
         Auth.serverUser = updatedUser;
         
@@ -138,7 +138,7 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
       );
 
       if (createResponse.ok && createResponse.data != null) {
-        final createdUser = User.fromJson(createResponse.data!);
+        final createdUser = UserModel.fromJson(createResponse.data!);
         
         Auth.serverUser = createdUser;
         

@@ -3,8 +3,13 @@ import 'package:dcu_groups/services/auth/auth.dart';
 import 'package:dcu_groups/services/moodle_integration/moodle_result.dart';
 import 'package:dcu_groups/services/server/server.dart';
 
-class MoodleIntegration {
-  static Future<MoodleResult<T>> _wrap<T>(
+class MoodleService {
+  final Server server;
+  final AuthService auth;
+
+  MoodleService({required this.server, required this.auth});
+
+  Future<MoodleResult<T>> _wrap<T>(
     Future<T> Function() fn, {
     String? name,
   }) async {
@@ -21,11 +26,9 @@ class MoodleIntegration {
     }
   }
 
-  static Future<MoodleResult<Map<String, dynamic>>> verifyTicket(
-    String ticket,
-  ) async {
+  Future<MoodleResult<Map<String, dynamic>>> verifyTicket(String ticket) async {
     return _wrap<Map<String, dynamic>>(() async {
-      final response = await Server.instance.get(
+      final response = await server.get(
         '/local/redirector/api.php?ticket=$ticket',
         base: BaseUrl.moodle,
       );
@@ -40,14 +43,28 @@ class MoodleIntegration {
     }, name: 'MoodleIntegration:verifyTicket');
   }
 
-  static Future<MoodleResult<void>> syncUserWithMoodle(
+  Future<MoodleResult<void>> syncUserWithMoodle(
     Map<String, dynamic> moodleData,
   ) async {
     return _wrap<void>(() async {
-      final user = await Auth.fetchServerUser(Auth.user!);
-      if (user == null) return;
+      final serverUser = auth.user;
+      if (serverUser == null) {
+        dev.log('Aborting: auth.user is null', name: 'MoodleSync');
+        return;
+      }
+
+      final user = await auth.fetchServerUser(serverUser);
+      if (user == null) {
+        dev.log('Aborting: fetchServerUser returned null', name: 'MoodleSync');
+        return;
+      }
 
       final moodleIdDynamic = moodleData["user"]?["id"];
+      dev.log(
+        'Raw moodleId from data: $moodleIdDynamic (Type: ${moodleIdDynamic.runtimeType})',
+        name: 'MoodleSync',
+      );
+
       int? moodleId;
       if (moodleIdDynamic != null) {
         if (moodleIdDynamic is int) {
@@ -59,10 +76,28 @@ class MoodleIntegration {
         }
       }
 
+      if (moodleId == null) {
+        dev.log(
+          'Aborting: Could not parse a valid moodleId from $moodleIdDynamic',
+          name: 'MoodleSync',
+        );
+        return;
+      }
+
+      dev.log(
+        'Updating user.academic with moodleId: $moodleId',
+        name: 'MoodleSync',
+      );
       user.academic = user.academic.copyWith(moodleId: moodleId);
 
-      final idToken = await Auth.getIdToken();
-      final response = await Server.instance.patch(
+      final idToken = await auth.getIdToken();
+
+      dev.log(
+        'Sending PATCH to /api/users/me/ with body: ${user.toJson()}',
+        name: 'MoodleSync',
+      );
+
+      final response = await server.patch(
         "/api/users/me/",
         user.toJson(),
         headers: {
@@ -73,19 +108,24 @@ class MoodleIntegration {
       );
 
       if (!response.ok) {
+        dev.log(
+          'PATCH failed. Status: ${response.statusCode}, Message: ${response.message}',
+          name: 'MoodleSync',
+        );
         throw Exception(response.message ?? 'Failed to patch user');
       }
-      ;
-      Auth.serverUserNotifier.update(academic: user.academic);
+
+      dev.log('Sync successful. Updating local notifier.', name: 'MoodleSync');
+      auth.serverUserNotifier.update(academic: user.academic);
     }, name: 'MoodleIntegration:syncUserWithMoodle');
   }
 
-  static Future<MoodleResult<Map<String, dynamic>>> getUserCourse({
+  Future<MoodleResult<Map<String, dynamic>>> getUserCourse({
     required int courseId,
   }) async {
     return _wrap<Map<String, dynamic>>(() async {
-      final idToken = await Auth.getIdToken();
-      final response = await Server.instance.get(
+      final idToken = await auth.getIdToken();
+      final response = await server.get(
         "/api/users/me/courses/$courseId",
         headers: {
           'Content-Type': 'application/json',
@@ -98,15 +138,14 @@ class MoodleIntegration {
       if (!response.ok || data == null) {
         throw Exception(response.message ?? 'Failed to fetch course');
       }
-      ;
       return data;
     }, name: 'MoodleIntegration:getUserCourse');
   }
 
-  static Future<MoodleResult<List<dynamic>>> getUserCourses() async {
+  Future<MoodleResult<List<dynamic>>> getUserCourses() async {
     return _wrap<List<dynamic>>(() async {
-      final idToken = await Auth.getIdToken();
-      final response = await Server.instance.get(
+      final idToken = await auth.getIdToken();
+      final response = await server.get(
         "/api/users/me/courses",
         headers: {
           'Content-Type': 'application/json',
@@ -125,11 +164,12 @@ class MoodleIntegration {
     }, name: 'MoodleIntegration:getUserCourses');
   }
 
-  static Future<MoodleResult<Map<String, dynamic>>>
-  getUserCourseWithAssignments({required int courseId}) async {
+  Future<MoodleResult<Map<String, dynamic>>> getUserCourseWithAssignments({
+    required int courseId,
+  }) async {
     return _wrap<Map<String, dynamic>>(() async {
-      final idToken = await Auth.getIdToken();
-      final response = await Server.instance.get(
+      final idToken = await auth.getIdToken();
+      final response = await server.get(
         "/api/users/me/courses/$courseId/assignments",
         headers: {
           'Content-Type': 'application/json',
@@ -146,13 +186,13 @@ class MoodleIntegration {
     }, name: 'MoodleIntegration:getUserCourseWithAssignments');
   }
 
-  static Future<MoodleResult<Map<String, dynamic>>> getUserCourseAssignment({
+  Future<MoodleResult<Map<String, dynamic>>> getUserCourseAssignment({
     required int courseId,
     required int assignmentId,
   }) async {
     return _wrap<Map<String, dynamic>>(() async {
-      final idToken = await Auth.getIdToken();
-      final response = await Server.instance.get(
+      final idToken = await auth.getIdToken();
+      final response = await server.get(
         "/api/users/me/courses/$courseId/assignments/$assignmentId",
         headers: {
           'Content-Type': 'application/json',
@@ -169,10 +209,10 @@ class MoodleIntegration {
     }, name: 'MoodleIntegration:getUserCourseAssignment');
   }
 
-  static Future<MoodleResult<List<dynamic>>> getUserActivities() async {
+  Future<MoodleResult<List<dynamic>>> getUserActivities() async {
     return _wrap<List<dynamic>>(() async {
-      final idToken = await Auth.getIdToken();
-      final response = await Server.instance.get(
+      final idToken = await auth.getIdToken();
+      final response = await server.get(
         "/api/users/me/activities",
         headers: {
           'Content-Type': 'application/json',
@@ -191,10 +231,10 @@ class MoodleIntegration {
     }, name: 'MoodleIntegration:getUserActivities');
   }
 
-  static Future<MoodleResult<List<dynamic>>> getUserCourseActivities() async {
+  Future<MoodleResult<List<dynamic>>> getUserCourseActivities() async {
     return _wrap<List<dynamic>>(() async {
-      final idToken = await Auth.getIdToken();
-      final response = await Server.instance.get(
+      final idToken = await auth.getIdToken();
+      final response = await server.get(
         "/api/users/me/courses/activities",
         headers: {
           'Content-Type': 'application/json',
@@ -213,5 +253,59 @@ class MoodleIntegration {
       if (data is Map) return [data];
       return [];
     }, name: 'MoodleIntegration:getUserCourseActivities');
+  }
+}
+
+class MoodleIntegration {
+  MoodleIntegration._();
+
+  static final MoodleService _instance = MoodleService(
+    server: Server.instance,
+    auth: Auth.instance,
+  );
+
+  static Future<MoodleResult<Map<String, dynamic>>> verifyTicket(
+    String ticket,
+  ) async {
+    return _instance.verifyTicket(ticket);
+  }
+
+  static Future<MoodleResult<void>> syncUserWithMoodle(
+    Map<String, dynamic> moodleData,
+  ) async {
+    return _instance.syncUserWithMoodle(moodleData);
+  }
+
+  static Future<MoodleResult<Map<String, dynamic>>> getUserCourse({
+    required int courseId,
+  }) async {
+    return _instance.getUserCourse(courseId: courseId);
+  }
+
+  static Future<MoodleResult<List<dynamic>>> getUserCourses() async {
+    return _instance.getUserCourses();
+  }
+
+  static Future<MoodleResult<Map<String, dynamic>>>
+  getUserCourseWithAssignments({required int courseId}) async {
+    return _instance.getUserCourseWithAssignments(courseId: courseId);
+  }
+
+  static Future<MoodleResult<Map<String, dynamic>>> getUserCourseAssignment({
+    required int courseId,
+    required int assignmentId,
+  }) async {
+    return _instance.getUserCourseAssignment(
+      courseId: courseId,
+      assignmentId: assignmentId,
+    );
+  }
+
+  static Future<MoodleResult<List<dynamic>>> getUserActivities() async {
+    return _instance.getUserActivities();
+  }
+
+  static Future<MoodleResult<List<dynamic>>> getUserCourseActivities() async {
+    return _instance.getUserCourseActivities();
   }
 }

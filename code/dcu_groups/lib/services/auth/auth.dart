@@ -6,37 +6,44 @@ import 'package:flutter/foundation.dart';
 import 'package:dcu_groups/services/db/models/user.dart' as user_model;
 import 'dart:developer' as dev;
 
-class Auth {
-  Auth._();
+class AuthService {
+  final FirebaseAuth firebaseAuth;
+  final Server server;
+  final UserNotifier _serverUserNotifier;
+  final GoogleAuthProvider _provider;
+  bool _usePopup = true;
 
-  static final FirebaseAuth _authInstance = FirebaseAuth.instance;
-  static Stream<User?>? _authStateStream;
+  AuthService({
+    required this.firebaseAuth,
+    required this.server,
+    UserNotifier? serverUserNotifier,
+  }) : _serverUserNotifier = serverUserNotifier ?? UserNotifier(null),
+       _provider = GoogleAuthProvider()
+         ..addScope('email')
+         ..addScope('profile')
+         ..setCustomParameters({'prompt': 'select_account'});
 
-  static final GoogleAuthProvider _provider = GoogleAuthProvider()
-    ..addScope('email')
-    ..addScope('profile')
-    ..setCustomParameters({'prompt': 'select_account'});
+  User? get user => firebaseAuth.currentUser;
 
-  static bool usePopup = true;
-
-  static User? get user => _authInstance.currentUser;
-
-  static final UserNotifier serverUserNotifier = UserNotifier(null);
-  static user_model.User? get serverUser => serverUserNotifier.user;
-  static set serverUser(user_model.User? user) {
-    serverUserNotifier.setUser(user);
+  user_model.UserModel? get serverUser => _serverUserNotifier.user;
+  set serverUser(user_model.UserModel? user) {
+    _serverUserNotifier.setUser(user);
   }
 
-  static Stream<User?> get authStateChanges =>
-      _authStateStream ?? _authInstance.userChanges();
+  UserNotifier get serverUserNotifier => _serverUserNotifier;
 
-  static Future<void> initialize() async {
+  bool get usePopup => _usePopup;
+  set usePopup(bool value) => _usePopup = value;
+
+  Stream<User?> get authStateChanges => firebaseAuth.userChanges();
+
+  Future<void> initialize() async {
     try {
       dev.log('Starting auth initialization', name: 'Auth');
-      await _authInstance.setPersistence(Persistence.LOCAL);
+      await firebaseAuth.setPersistence(Persistence.LOCAL);
       dev.log('Persistence set to LOCAL', name: 'Auth');
       await Future.delayed(const Duration(milliseconds: 100));
-      final existingUser = _authInstance.currentUser;
+      final existingUser = firebaseAuth.currentUser;
       if (existingUser != null) {
         dev.log(
           'Recovered existing Firebase session',
@@ -46,7 +53,7 @@ class Auth {
       } else {
         dev.log('No existing Firebase session found', name: 'Auth');
       }
-      final result = await _authInstance.getRedirectResult();
+      final result = await firebaseAuth.getRedirectResult();
       if (result.user != null) {
         dev.log(
           'Redirect sign-in completed',
@@ -75,7 +82,7 @@ class Auth {
     }
   }
 
-  static Future<user_model.User?> fetchServerUser(User firebaseUser) async {
+  Future<user_model.UserModel?> fetchServerUser(User firebaseUser) async {
     try {
       final idToken = await getIdToken();
       final headers = {
@@ -83,14 +90,14 @@ class Auth {
         'Authorization': 'Bearer $idToken',
       };
 
-      final response = await Server.instance.get<Map<String, dynamic>>(
+      final response = await server.get<Map<String, dynamic>>(
         "/api/users/me",
         headers: headers,
         base: BaseUrl.server,
       );
 
       if (response.ok && response.data != null) {
-        return user_model.User.fromJson(response.data!);
+        return user_model.UserModel.fromJson(response.data!);
       }
     } catch (e) {
       debugPrint('Error fetching server user: $e');
@@ -99,8 +106,8 @@ class Auth {
     return null;
   }
 
-  static Future<User?> signIn({bool? forceMethod}) async {
-    final method = forceMethod ?? usePopup;
+  Future<User?> signIn({bool? forceMethod}) async {
+    final method = forceMethod ?? _usePopup;
 
     try {
       if (!kIsWeb) {
@@ -110,10 +117,10 @@ class Auth {
       User? firebaseUser;
 
       if (method) {
-        final result = await _authInstance.signInWithPopup(_provider);
+        final result = await firebaseAuth.signInWithPopup(_provider);
         firebaseUser = result.user;
       } else {
-        await _authInstance.signInWithRedirect(_provider);
+        await firebaseAuth.signInWithRedirect(_provider);
         return null;
       }
 
@@ -126,29 +133,94 @@ class Auth {
       debugPrint('Sign-in error: ${e.code} - ${e.message}');
 
       if (method && e.code == 'auth/popup-blocked') {
-        usePopup = false;
+        _usePopup = false;
         return await signIn(forceMethod: false);
       }
       return null;
     }
   }
 
-  static Future<User?> signInIfNeeded() async {
+  Future<User?> signInIfNeeded() async {
     if (user != null) return user;
     return await signIn();
   }
 
-  static Future<void> signOut() async {
+  Future<void> signOut() async {
     try {
-      await _authInstance.signOut();
+      await firebaseAuth.signOut();
       serverUser = null;
     } catch (e) {
       debugPrint('Sign-out error: $e');
     }
   }
 
-  static Future<String?> getIdToken() async {
+  Future<String?> getIdToken() async {
     await signInIfNeeded();
     return user!.getIdToken();
+  }
+}
+
+class Auth {
+  Auth._();
+
+  // Private instance following Server pattern
+  static final AuthService _instance = AuthService(
+    firebaseAuth: FirebaseAuth.instance,
+    server: Server.instance,
+  );
+
+  // Public getter following Server pattern
+  static AuthService get instance => _instance;
+
+  // Static getters that delegate to instance
+  static User? get user => _instance.user;
+
+  static UserNotifier get serverUserNotifier => _instance.serverUserNotifier;
+  static user_model.UserModel? get serverUser => _instance.serverUser;
+  static set serverUser(user_model.UserModel? user) {
+    _instance.serverUser = user;
+  }
+
+  // Keep these as static fields to maintain original interface
+  static Stream<User?>? _authStateStream;
+  static final GoogleAuthProvider _provider = GoogleAuthProvider()
+    ..addScope('email')
+    ..addScope('profile')
+    ..setCustomParameters({'prompt': 'select_account'});
+  static bool usePopup = true;
+
+  static Stream<User?> get authStateChanges =>
+      _authStateStream ?? _instance.authStateChanges;
+
+  static Future<void> initialize() async {
+    _instance.usePopup = usePopup;
+    await _instance.initialize();
+    usePopup = _instance.usePopup;
+  }
+
+  static Future<user_model.UserModel?> fetchServerUser(User firebaseUser) async {
+    return _instance.fetchServerUser(firebaseUser);
+  }
+
+  static Future<User?> signIn({bool? forceMethod}) async {
+    _instance.usePopup = usePopup;
+    final result = await _instance.signIn(forceMethod: forceMethod);
+    usePopup = _instance.usePopup;
+    return result;
+  }
+
+  static Future<User?> signInIfNeeded() async {
+    _instance.usePopup = usePopup;
+    final result = await _instance.signInIfNeeded();
+    usePopup = _instance.usePopup;
+    return result;
+  }
+
+  static Future<void> signOut() async {
+    await _instance.signOut();
+  }
+
+  static Future<String?> getIdToken() async {
+    return _instance.getIdToken();
   }
 }

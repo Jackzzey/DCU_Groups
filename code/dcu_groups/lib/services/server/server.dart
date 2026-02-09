@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:developer' as dev;
-import 'package:dcu_groups/services/server/reponse.dart';
+import 'package:dcu_groups/services/server/response.dart';
 import 'package:http/http.dart' as http;
 import 'package:meta/meta.dart';
 

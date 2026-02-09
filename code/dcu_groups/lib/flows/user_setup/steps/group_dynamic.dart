@@ -47,7 +47,7 @@ class _GroupDynamicStepState extends State<GroupDynamicStep> {
     _syncFromUser(user);
   }
 
-  void _syncFromUser(User user) {
+  void _syncFromUser(UserModel user) {
     final roles = user.groupDynamic;
     setState(() {
       _leadership = roles.leadership;
@@ -60,7 +60,7 @@ class _GroupDynamicStepState extends State<GroupDynamicStep> {
   void _commitUser() {
     if (widget.userNotifier.user == null) return;
 
-    widget.userNotifier.updateUser((User user) {
+    widget.userNotifier.updateUser((UserModel user) {
       user.groupDynamic = GroupRoleProfile(
         leadership: _leadership,
         collaboration: _collaboration,

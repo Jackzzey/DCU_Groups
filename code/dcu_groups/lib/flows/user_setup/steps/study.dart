@@ -50,7 +50,7 @@ class _StudyStepState extends State<StudyStep> {
     _syncFromUser(user);
   }
 
-  void _syncFromUser(User user) {
+  void _syncFromUser(UserModel user) {
     final study = user.study;
     setState(() {
       _selectedStyle = study.style;
@@ -66,7 +66,7 @@ class _StudyStepState extends State<StudyStep> {
   void _commitUser() {
     if (widget.userNotifier.user == null) return;
 
-    widget.userNotifier.updateUser((User user) {
+    widget.userNotifier.updateUser((UserModel user) {
       user.study = StudyProfile(
         style: _selectedStyle ?? StudyStyle.solo,
         focus: _focus,
