@@ -177,10 +177,17 @@ class MoodleService {
         },
         base: BaseUrl.server,
       );
-
       final data = response.data;
       if (!response.ok || data == null) {
         throw Exception(response.message ?? 'Failed to fetch assignments');
+      }
+      if (data is! Map<String, dynamic>) {
+        throw Exception(
+          'Expected course object but received ${data.runtimeType}',
+        );
+      }
+      if (!data.containsKey('assignments') || data['assignments'] == null) {
+        data['assignments'] = [];
       }
       return data;
     }, name: 'MoodleIntegration:getUserCourseWithAssignments');
@@ -200,12 +207,20 @@ class MoodleService {
         },
         base: BaseUrl.server,
       );
-
       final data = response.data;
       if (!response.ok || data == null) {
         throw Exception(response.message ?? 'Failed to fetch assignment');
       }
-      return data;
+      if (data is List) {
+        if (data.isNotEmpty) {
+          return data.first as Map<String, dynamic>;
+        }
+        throw Exception('Assignment not found in list');
+      }
+      if (data is Map<String, dynamic>) {
+        return data;
+      }
+      throw Exception('Unexpected data format received from server');
     }, name: 'MoodleIntegration:getUserCourseAssignment');
   }
 

@@ -1,155 +1,128 @@
-const Map<String, dynamic> ticketVerificationSuccess = {
+import 'dart:math';
+import 'package:dcu_groups/services/db/models/user.dart' as user_model;
+
+// --- Basic Utilities ---
+
+String randomStr(int len) => String.fromCharCodes(
+  Iterable.generate(len, (_) => 97 + Random().nextInt(26)),
+);
+
+int randomId() => Random().nextInt(9999) + 100;
+
+const String mockToken = "fake-token-123-xyz";
+
+Map<String, dynamic> createTicketSuccessResponse() => {
   "status": "success",
   "user": {
-    "id": "2",
-    "username": "john",
-    "email": "man.john@mail.dcu.ie",
-    "fullname": "John Man",
+    "id": "${randomId()}",
+    "username": randomStr(6),
+    "email": "${randomStr(5)}@mail.dcu.ie",
+    "fullname": "${randomStr(5)} ${randomStr(7)}",
   },
 };
 
-const Map<String, dynamic> ticketVerificationError = {
-  "error": "Invalid or expired auth ticket",
-};
-
-const Map<String, dynamic> loginRequiredResponse = {"login_required": true};
-
-const Map<String, dynamic> currentUserResponse = {
+Map<String, dynamic> createCurrentUserResponse() => {
   "status": "success",
   "user": {
-    "id": "3",
-    "username": "otheruser",
-    "email": "other@dcu.ie",
-    "fullname": "Other User",
+    "id": "${randomId()}",
+    "username": "user_${randomStr(4)}",
+    "email": "test_${randomStr(3)}@dcu.ie",
+    "fullname": "Random User",
   },
 };
 
-const Map<String, dynamic> numericIdResponse = {
+user_model.AcademicProfile createMockAcademicProfile() =>
+    user_model.AcademicProfile(
+      moodleId: null,
+      degree: "Faculty of ${randomStr(8)}",
+      year: Random().nextInt(4) + 1,
+      courses: [
+        user_model.Course(
+          code: randomStr(6).toUpperCase(),
+          name: "Subject ${randomStr(4)}",
+          semester: "S202${Random().nextInt(9)}",
+        ),
+      ],
+    );
+
+Map<String, dynamic> createMoodleUserData({required dynamic id}) => {
   "status": "success",
-  "user": {
-    "id": 123,
-    "username": "numericuser",
-    "email": "numeric@dcu.ie",
-    "fullname": "Numeric User",
-  },
+  "user": {"id": id, "username": randomStr(6)},
 };
 
-const Map<String, dynamic> emptyUserResponse = {
+Map<String, dynamic> createPatchSuccessResponse(int moodleId) => {
   "status": "success",
-  "user": null,
+  "academic_profile": {"moodle_id": moodleId},
 };
 
-const Map<String, dynamic> malformedResponse = {
-  "user": {"id": "2"},
+Map<String, dynamic> createMockCourseData(int id) => {
+  "id": id,
+  "fullname": "Course ${randomStr(4)}",
+  "shortname": "${randomStr(3).toUpperCase()}-${randomId()}",
 };
 
-const Map<String, dynamic> differentErrorFormat = {
-  "status": "error",
-  "message": "Ticket validation failed",
+List<Map<String, dynamic>> createMockCoursesList(int count) {
+  return List.generate(count, (_) => createMockCourseData(randomId()));
+}
+
+List<Map<String, dynamic>> createCoursesSuccessResponse() =>
+    createMockCoursesList(3);
+
+Map<String, dynamic> createMockAssignmentData({int? courseId}) => {
+  "id": randomId(),
+  "cmid": randomId(),
+  "course": courseId ?? randomId(),
+  "name": "Assignment ${randomStr(5)}",
+  "nosubmissions": 0,
+  "submissiondrafts": 0,
+  "sendnotifications": 0,
+  "sendlatenotifications": 0,
+  "sendstudentnotifications": 1,
+  "duedate":
+      DateTime.now().add(const Duration(days: 7)).millisecondsSinceEpoch ~/
+      1000,
+  "allowsubmissionsfromdate": DateTime.now().millisecondsSinceEpoch ~/ 1000,
+  "grade": 100,
+  "timemodified": DateTime.now().millisecondsSinceEpoch ~/ 1000,
+  "completionsubmit": 1,
+  "teamsubmission": 1,
+  "configs": [
+    {
+      "plugin": "file",
+      "subtype": "assignsubmission",
+      "name": "enabled",
+      "value": "1",
+    },
+    {
+      "plugin": "comments",
+      "subtype": "assignsubmission",
+      "name": "enabled",
+      "value": "1",
+    },
+  ],
+  "intro": "",
 };
 
-// Test data for syncUserWithMoodle
-const Map<String, dynamic> serverUserJson = {
-  "id": 1,
-  "firebase_uid": "firebase-uid-123",
-  "email": "ryan.mcgoldrick6@mail.dcu.ie",
-  "username": "revtrov",
-  "display_name": "Ryan McGoldrick",
-  "academic_profile": {
-    "moodle_id": null,
-    "course": null,
-    "year": null,
-    "student_id": null,
-  },
-  "created_at": "2024-01-01T00:00:00Z",
-  "updated_at": "2024-01-01T00:00:00Z",
+List<Map<String, dynamic>> createRealAssignmentListResponse({
+  int count = 1,
+  int? courseId,
+}) {
+  return List.generate(
+    count,
+    (_) => createMockAssignmentData(courseId: courseId),
+  );
+}
+
+Map<String, dynamic> createCourseWithAssignmentsResponse(int courseId) => {
+  "id": courseId,
+  "fullname": "Course ${randomStr(4)}",
+  "assignments": createRealAssignmentListResponse(count: 3, courseId: courseId),
 };
 
-const Map<String, dynamic> serverUserWithMoodleIdJson = {
-  "id": 1,
-  "firebase_uid": "firebase-uid-123",
-  "email": "ryan.mcgoldrick6@mail.dcu.ie",
-  "username": "revtrov",
-  "display_name": "Ryan McGoldrick",
-  "academic_profile": {
-    "moodle_id": 2,
-    "course": "Computer Science",
-    "year": 3,
-    "student_id": "12345678",
-  },
-  "created_at": "2024-01-01T00:00:00Z",
-  "updated_at": "2024-01-01T00:00:00Z",
-};
-
-const Map<String, dynamic> moodleDataWithIntId = {
-  "status": "success",
-  "user": {
-    "id": 2,
-    "username": "revtrov",
-    "email": "ryan.mcgoldrick6@mail.dcu.ie",
-    "fullname": "Ryan McGoldrick",
-  },
-};
-
-const Map<String, dynamic> moodleDataWithStringId = {
-  "status": "success",
-  "user": {
-    "id": "2",
-    "username": "revtrov",
-    "email": "ryan.mcgoldrick6@mail.dcu.ie",
-    "fullname": "Ryan McGoldrick",
-  },
-};
-
-const Map<String, dynamic> moodleDataWithDoubleId = {
-  "status": "success",
-  "user": {
-    "id": 2.0,
-    "username": "revtrov",
-    "email": "ryan.mcgoldrick6@mail.dcu.ie",
-    "fullname": "Ryan McGoldrick",
-  },
-};
-
-const Map<String, dynamic> moodleDataWithoutId = {
-  "status": "success",
-  "user": {
-    "username": "revtrov",
-    "email": "ryan.mcgoldrick6@mail.dcu.ie",
-    "fullname": "Ryan McGoldrick",
-  },
-};
-
-const Map<String, dynamic> moodleDataWithoutUser = {
-  "status": "success",
-  "other": "data",
-};
-
-const Map<String, dynamic> moodleDataWithInvalidId = {
-  "status": "success",
-  "user": {
-    "id": "not-a-number",
-    "username": "revtrov",
-    "email": "ryan.mcgoldrick6@mail.dcu.ie",
-    "fullname": "Ryan McGoldrick",
-  },
-};
-
-const Map<String, dynamic> patchSuccessResponse = {
-  "id": 1,
-  "firebase_uid": "firebase-uid-123",
-  "email": "ryan.mcgoldrick6@mail.dcu.ie",
-  "username": "revtrov",
-  "display_name": "Ryan McGoldrick",
-  "academic_profile": {
-    "moodle_id": 2,
-    "course": null,
-    "year": null,
-    "student_id": null,
-  },
-};
-
-const Map<String, dynamic> patchErrorResponse = {
-  "error": "Failed to update user",
-  "detail": "Invalid data provided",
-};
+List<Map<String, dynamic>> createMockActivitiesList(int count) {
+  return List.generate(count, (index) => {
+    ...createMockAssignmentData(),
+    "type": index % 2 == 0 ? "assign" : "quiz",
+    "course_name": "Course ${randomStr(3)}",
+  });
+}

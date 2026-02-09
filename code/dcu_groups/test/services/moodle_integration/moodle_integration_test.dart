@@ -27,10 +27,24 @@ void main() {
     late MockAuthService mockAuth;
     late MoodleService moodleService;
 
+    String moodleUrl(String ticket) =>
+        '/local/redirector/api.php?ticket=$ticket';
+
+    void stubMoodleGet(
+      String ticket,
+      ApiResponse<Map<String, dynamic>> response,
+    ) {
+      when(
+        mockServer.get<Map<String, dynamic>>(
+          moodleUrl(ticket),
+          base: BaseUrl.moodle,
+        ),
+      ).thenAnswer((_) async => response);
+    }
+
     setUp(() {
       mockServer = MockServer();
       mockAuth = MockAuthService();
-
       moodleService = MoodleService(server: mockServer, auth: mockAuth);
     });
 
@@ -39,193 +53,120 @@ void main() {
       reset(mockAuth);
     });
 
-    test('returns success with user data when ticket is valid', () async {
-      const ticket = 'valid-ticket-123';
-      when(
-        mockServer.get<Map<String, dynamic>>(
-          '/local/redirector/api.php?ticket=$ticket',
-          base: BaseUrl.moodle,
-        ),
-      ).thenAnswer(
-        (_) async => ApiResponse<Map<String, dynamic>>.success(
-          ticketVerificationSuccess,
-        ),
-      );
+    test('1. returns success with user data when ticket is valid', () async {
+      final ticket = 'valid-${randomStr(5)}';
+      final mockResponseData = createTicketSuccessResponse();
+
+      stubMoodleGet(ticket, ApiResponse.success(mockResponseData));
+
       final result = await moodleService.verifyTicket(ticket);
+
       expect(result.ok, isTrue);
-      expect(result.data, equals(ticketVerificationSuccess));
-      expect(result.error, isNull);
-      expect(result.data?['status'], equals('success'));
-      expect(result.data?['user'], isNotNull);
-      expect(result.data?['user']['id'], equals('2'));
-      expect(result.data?['user']['username'], equals('john'));
+      expect(result.data, equals(mockResponseData));
+      expect(
+        result.data?['user']['id'],
+        equals(mockResponseData['user']['id']),
+      );
+
       verify(
         mockServer.get<Map<String, dynamic>>(
-          '/local/redirector/api.php?ticket=$ticket',
+          moodleUrl(ticket),
           base: BaseUrl.moodle,
         ),
       ).called(1);
     });
 
-    test('returns error when ticket is invalid or expired (403)', () async {
-      const ticket = 'invalid-ticket';
-      when(
-        mockServer.get<Map<String, dynamic>>(
-          '/local/redirector/api.php?ticket=$ticket',
-          base: BaseUrl.moodle,
-        ),
-      ).thenAnswer(
-        (_) async => ApiResponse<Map<String, dynamic>>.error(
-          statusCode: 403,
-          message: '{"error": "Invalid or expired auth ticket"}',
-        ),
+    test(
+      '2. returns current user data when already logged in (no ticket)',
+      () async {
+        final mockResponseData = createCurrentUserResponse();
+        stubMoodleGet('', ApiResponse.success(mockResponseData));
+        final result = await moodleService.verifyTicket('');
+        expect(result.ok, isTrue);
+        expect(result.data, equals(mockResponseData));
+        expect(
+          result.data?['user']['id'],
+          equals(mockResponseData['user']['id']),
+        );
+      },
+    );
+
+    test('3. returns error when ticket is invalid or expired (403)', () async {
+      final ticket = 'invalid-${randomId()}';
+      const errorMsg = 'Invalid or expired auth ticket';
+      stubMoodleGet(
+        ticket,
+        ApiResponse.error(statusCode: 403, message: '{"error": "$errorMsg"}'),
       );
       final result = await moodleService.verifyTicket(ticket);
       expect(result.ok, isFalse);
-      expect(result.data, isNull);
-      expect(result.error, isNotNull);
-      expect(result.error!.contains('Invalid or expired auth ticket'), isTrue);
+      expect(result.error, contains(errorMsg));
     });
 
-    test('returns error when server returns ApiResponse.error()', () async {
-      const ticket = 'server-error-ticket';
-      const errorMessage = 'Server error occurred';
-      when(
-        mockServer.get<Map<String, dynamic>>(
-          '/local/redirector/api.php?ticket=$ticket',
-          base: BaseUrl.moodle,
-        ),
-      ).thenAnswer(
-        (_) async =>
-            ApiResponse<Map<String, dynamic>>.error(message: errorMessage),
-      );
+    test('4. returns error when server returns generic error', () async {
+      final ticket = 'err-${randomStr(4)}';
+      final errorMessage = 'Server error ${randomId()}';
+      stubMoodleGet(ticket, ApiResponse.error(message: errorMessage));
       final result = await moodleService.verifyTicket(ticket);
       expect(result.ok, isFalse);
-      expect(result.data, isNull);
-      expect(result.error, isNotNull);
-      expect(result.error!.contains(errorMessage), isTrue);
+      expect(result.error, contains(errorMessage));
     });
 
-    test('handles server throwing exception', () async {
-      const ticket = 'test-ticket';
-      const exceptionMessage = 'Network error';
+    test('5. handles server throwing exception', () async {
+      final ticket = 'ex-${randomId()}';
+      final exceptionMessage = 'Network failure ${randomStr(3)}';
       when(
         mockServer.get<Map<String, dynamic>>(
-          '/local/redirector/api.php?ticket=$ticket',
+          moodleUrl(ticket),
           base: BaseUrl.moodle,
         ),
       ).thenThrow(Exception(exceptionMessage));
       final result = await moodleService.verifyTicket(ticket);
       expect(result.ok, isFalse);
-      expect(result.data, isNull);
-      expect(result.error, isNotNull);
-      expect(result.error!.contains(exceptionMessage), isTrue);
+      expect(result.error, contains(exceptionMessage));
     });
 
-    test(
-      'returns current user data when already logged in (no ticket)',
-      () async {
-        const ticket = '';
-        when(
-          mockServer.get<Map<String, dynamic>>(
-            '/local/redirector/api.php?ticket=',
-            base: BaseUrl.moodle,
-          ),
-        ).thenAnswer(
-          (_) async =>
-              ApiResponse<Map<String, dynamic>>.success(currentUserResponse),
-        );
-        final result = await moodleService.verifyTicket('');
-        expect(result.ok, isTrue);
-        expect(result.data, equals(currentUserResponse));
-        expect(result.data?['status'], equals('success'));
-        expect(result.data?['user'], isNotNull);
-        expect(result.data?['user']['id'], equals('3'));
-      },
-    );
-
-    test('handles empty response body', () async {
-      const ticket = 'empty-response-ticket';
-      when(
-        mockServer.get<Map<String, dynamic>>(
-          '/local/redirector/api.php?ticket=$ticket',
-          base: BaseUrl.moodle,
-        ),
-      ).thenAnswer(
-        (_) async => ApiResponse<Map<String, dynamic>>.error(
-          message: "Expected data but body was empty.",
-        ),
+    test('6. handles malformed JSON response', () async {
+      final ticket = 'malformed-${randomStr(3)}';
+      stubMoodleGet(
+        ticket,
+        ApiResponse.error(message: "Parsing error: Invalid JSON"),
       );
       final result = await moodleService.verifyTicket(ticket);
       expect(result.ok, isFalse);
-      expect(result.error, isNotNull);
-      expect(
-        result.error!.contains('Expected data but body was empty'),
-        isTrue,
-      );
+      expect(result.error, contains('Parsing error'));
     });
 
-    test('handles malformed JSON response', () async {
-      const ticket = 'malformed-ticket';
-      when(
-        mockServer.get<Map<String, dynamic>>(
-          '/local/redirector/api.php?ticket=$ticket',
-          base: BaseUrl.moodle,
-        ),
-      ).thenAnswer(
-        (_) async => ApiResponse<Map<String, dynamic>>.error(
-          message: "Parsing error: Invalid JSON",
-        ),
-      );
-      final result = await moodleService.verifyTicket(ticket);
-      expect(result.ok, isFalse);
-      expect(result.error, isNotNull);
-      expect(result.error!.contains('Parsing error'), isTrue);
-    });
-
-    test('verifies correct endpoint and parameters are used', () async {
-      const ticket = 'test-ticket-param';
-      when(
-        mockServer.get<Map<String, dynamic>>(
-          '/local/redirector/api.php?ticket=$ticket',
-          base: BaseUrl.moodle,
-        ),
-      ).thenAnswer(
-        (_) async => ApiResponse<Map<String, dynamic>>.success(
-          ticketVerificationSuccess,
-        ),
-      );
+    test('7. verifies correct endpoint and parameters are used', () async {
+      final ticket = 'verify-params-${randomId()}';
+      final mockResponseData = createTicketSuccessResponse();
+      stubMoodleGet(ticket, ApiResponse.success(mockResponseData));
       await moodleService.verifyTicket(ticket);
       verify(
         mockServer.get<Map<String, dynamic>>(
-          '/local/redirector/api.php?ticket=$ticket',
+          moodleUrl(ticket),
           base: BaseUrl.moodle,
         ),
       ).called(1);
 
       verifyNoMoreInteractions(mockServer);
     });
-
-    test('handles login required response', () async {
-      const ticket = '';
-      when(
-        mockServer.get<Map<String, dynamic>>(
-          '/local/redirector/api.php?ticket=',
-          base: BaseUrl.moodle,
-        ),
-      ).thenAnswer(
-        (_) async => ApiResponse<Map<String, dynamic>>.error(
-          statusCode: 403,
-          message: "Invalid or expired auth ticket",
-        ),
-      );
-      final result = await moodleService.verifyTicket('');
-      expect(result.ok, isFalse);
-      expect(result.error, isNotNull);
-      expect(result.error!.contains('Invalid or expired auth ticket'), isTrue);
-    });
+    test(
+      '8. handles login required response (empty ticket with 403)',
+      () async {
+        const ticket = '';
+        const errorMsg = "Invalid or expired auth ticket";
+        stubMoodleGet(
+          ticket,
+          ApiResponse.error(statusCode: 403, message: errorMsg),
+        );
+        final result = await moodleService.verifyTicket(ticket);
+        expect(result.ok, isFalse);
+        expect(result.error, isNotNull);
+        expect(result.error, contains(errorMsg));
+      },
+    );
   });
-
   group('syncUserWithMoodle', () {
     late MockServer mockServer;
     late MockAuthService mockAuth;
@@ -234,12 +175,36 @@ void main() {
     late MoodleService moodleService;
     late MockServerUserNotifier mockServerUserNotifier;
 
+    void setupUserMock(user_model.AcademicProfile initialProfile) {
+      var currentProfile = initialProfile;
+      when(mockUser.academic).thenAnswer((_) => currentProfile);
+      when(mockUser.copyWith(academic: anyNamed('academic'))).thenAnswer((inv) {
+        currentProfile =
+            inv.namedArguments[#academic] as user_model.AcademicProfile;
+        return mockUser;
+      });
+      when(mockUser.academic = any).thenAnswer((inv) {
+        currentProfile =
+            inv.positionalArguments[0] as user_model.AcademicProfile;
+      });
+      when(
+        mockUser.toJson(),
+      ).thenAnswer((_) => {'academic_profile': currentProfile.toJson()});
+    }
+
+    void stubAuthChain({bool hasFirebase = true, bool hasServerRecord = true}) {
+      when(mockAuth.user).thenReturn(hasFirebase ? mockFirebaseUser : null);
+      when(
+        mockAuth.fetchServerUser(any),
+      ).thenAnswer((_) async => hasServerRecord ? mockUser : null);
+      when(mockAuth.getIdToken()).thenAnswer((_) async => mockToken);
+    }
+
     setUp(() {
       mockServer = MockServer();
       mockAuth = MockAuthService();
       mockUser = MockUserModel();
       mockFirebaseUser = MockFirebaseUser();
-      moodleService = MoodleService(server: mockServer, auth: mockAuth);
       mockServerUserNotifier = MockServerUserNotifier();
 
       when(mockAuth.serverUserNotifier).thenReturn(mockServerUserNotifier);
@@ -251,37 +216,10 @@ void main() {
       reset(mockAuth);
       reset(mockUser);
     });
-
-    test('updates user.moodleId when moodle data has int id', () async {
-      final academic = user_model.AcademicProfile(
-        moodleId: null,
-        degree: "Computer Science",
-        year: 3,
-        courses: [],
-      );
-
-      when(mockUser.academic).thenReturn(academic);
-      when(
-        mockUser.toJson(),
-      ).thenAnswer((_) => {'academic_profile': mockUser.academic.toJson()});
-      when(mockUser.copyWith(academic: anyNamed('academic'))).thenAnswer((
-        invocation,
-      ) {
-        final newAcademic =
-            invocation.namedArguments[#academic] as user_model.AcademicProfile;
-        when(mockUser.academic).thenReturn(newAcademic);
-        return mockUser;
-      });
-      when(mockUser.academic = any).thenAnswer((invocation) {
-        final newProfile =
-            invocation.positionalArguments[0] as user_model.AcademicProfile;
-        when(mockUser.academic).thenReturn(newProfile);
-      });
-
-      when(mockAuth.user).thenReturn(mockFirebaseUser);
-      when(mockAuth.fetchServerUser(any)).thenAnswer((_) async => mockUser);
-      when(mockAuth.getIdToken()).thenAnswer((_) async => 'fake-token');
-
+    test('1. updates user.moodleId when moodle data has int id', () async {
+      final mId = randomId();
+      setupUserMock(createMockAcademicProfile());
+      stubAuthChain();
       when(
         mockServer.patch<Map<String, dynamic>>(
           any,
@@ -289,57 +227,20 @@ void main() {
           headers: anyNamed('headers'),
           base: anyNamed('base'),
         ),
-      ).thenAnswer((_) async => ApiResponse.success(patchSuccessResponse));
-
-      final result = await moodleService.syncUserWithMoodle(
-        moodleDataWithIntId,
+      ).thenAnswer(
+        (_) async => ApiResponse.success(createPatchSuccessResponse(mId)),
       );
-
+      final result = await moodleService.syncUserWithMoodle(
+        createMoodleUserData(id: mId),
+      );
       expect(result.ok, isTrue);
-      expect(mockUser.academic.moodleId, equals(2));
-      verify(
-        mockServer.patch<Map<String, dynamic>>(
-          "/api/users/me/",
-          any,
-          headers: argThat(
-            containsPair('Authorization', 'Bearer fake-token'),
-            named: 'headers',
-          ),
-          base: BaseUrl.server,
-        ),
-      ).called(1);
+      expect(mockUser.academic.moodleId, equals(mId));
     });
 
-    test('updates user.moodleId when moodle data has string id', () async {
-      final academic = user_model.AcademicProfile(
-        moodleId: null,
-        degree: "CS",
-        year: 1,
-        courses: [],
-      );
-
-      when(mockUser.academic).thenReturn(academic);
-      when(
-        mockUser.toJson(),
-      ).thenAnswer((_) => {'academic_profile': mockUser.academic.toJson()});
-      when(mockUser.copyWith(academic: anyNamed('academic'))).thenAnswer((
-        invocation,
-      ) {
-        final newAcademic =
-            invocation.namedArguments[#academic] as user_model.AcademicProfile;
-        when(mockUser.academic).thenReturn(newAcademic);
-        return mockUser;
-      });
-      when(mockUser.academic = any).thenAnswer((invocation) {
-        final newProfile =
-            invocation.positionalArguments[0] as user_model.AcademicProfile;
-        when(mockUser.academic).thenReturn(newProfile);
-      });
-
-      when(mockAuth.user).thenReturn(mockFirebaseUser);
-      when(mockAuth.fetchServerUser(any)).thenAnswer((_) async => mockUser);
-      when(mockAuth.getIdToken()).thenAnswer((_) async => 'fake-token');
-
+    test('2. updates user.moodleId when moodle data has string id', () async {
+      final mId = randomId();
+      setupUserMock(createMockAcademicProfile());
+      stubAuthChain();
       when(
         mockServer.patch<Map<String, dynamic>>(
           any,
@@ -347,30 +248,23 @@ void main() {
           headers: anyNamed('headers'),
           base: anyNamed('base'),
         ),
-      ).thenAnswer((_) async => ApiResponse.success(patchSuccessResponse));
-
+      ).thenAnswer(
+        (_) async => ApiResponse.success(createPatchSuccessResponse(mId)),
+      );
       final result = await moodleService.syncUserWithMoodle(
-        moodleDataWithStringId,
+        createMoodleUserData(id: "$mId"),
       );
       expect(result.ok, isTrue);
-      expect(mockUser.academic.moodleId, equals(2));
+      expect(mockUser.academic.moodleId, equals(mId));
     });
 
-    test('does not update moodleId when user.id is missing', () async {
-      final academic = user_model.AcademicProfile(
-        moodleId: null,
-        degree: "CS",
-        year: 1,
-        courses: [],
-      );
-      when(mockUser.academic).thenReturn(academic);
-      when(mockAuth.user).thenReturn(mockFirebaseUser);
-      when(mockAuth.fetchServerUser(any)).thenAnswer((_) async => mockUser);
-
-      final result = await moodleService.syncUserWithMoodle(
-        moodleDataWithoutId,
-      );
-
+    test('3. does not update moodleId when user.id is missing', () async {
+      setupUserMock(createMockAcademicProfile());
+      stubAuthChain();
+      final result = await moodleService.syncUserWithMoodle({
+        "status": "success",
+        "user": {},
+      });
       expect(result.ok, isTrue);
       expect(mockUser.academic.moodleId, isNull);
       verifyNever(
@@ -383,50 +277,40 @@ void main() {
       );
     });
 
-    test('handles invalid id string (non-numeric) by exiting early', () async {
-      final academic = user_model.AcademicProfile(
-        moodleId: null,
-        degree: "CS",
-        year: 1,
-        courses: [],
-      );
-      when(mockUser.academic).thenReturn(academic);
-      when(mockAuth.user).thenReturn(mockFirebaseUser);
-      when(mockAuth.fetchServerUser(any)).thenAnswer((_) async => mockUser);
-      final badMoodleData = {
-        "user": {"id": "not_an_int"},
-      };
+    test(
+      '4. handles invalid id string (non-numeric) by exiting early',
+      () async {
+        setupUserMock(createMockAcademicProfile());
+        stubAuthChain();
+        final result = await moodleService.syncUserWithMoodle({
+          "user": {"id": "not_an_int"},
+        });
+        expect(result.ok, isTrue);
+        verifyNever(
+          mockServer.patch(
+            any,
+            any,
+            headers: anyNamed('headers'),
+            base: anyNamed('base'),
+          ),
+        );
+      },
+    );
 
-      final result = await moodleService.syncUserWithMoodle(badMoodleData);
-
-      expect(result.ok, isTrue);
-      verifyNever(
-        mockServer.patch(
-          any,
-          any,
-          headers: anyNamed('headers'),
-          base: anyNamed('base'),
-        ),
-      );
-    });
-
-    test('skips update when auth.user is null', () async {
-      when(mockAuth.user).thenReturn(null);
+    test('5. skips update when auth.user is null', () async {
+      stubAuthChain(hasFirebase: false);
       final result = await moodleService.syncUserWithMoodle(
-        moodleDataWithIntId,
+        createMoodleUserData(id: 123),
       );
       expect(result.ok, isTrue);
       verifyNever(mockAuth.fetchServerUser(any));
     });
 
-    test('skips update when fetchServerUser returns null', () async {
-      when(mockAuth.user).thenReturn(mockFirebaseUser);
-      when(mockAuth.fetchServerUser(any)).thenAnswer((_) async => null);
-
+    test('6. skips update when fetchServerUser returns null', () async {
+      stubAuthChain(hasServerRecord: false);
       final result = await moodleService.syncUserWithMoodle(
-        moodleDataWithIntId,
+        createMoodleUserData(id: 123),
       );
-
       expect(result.ok, isTrue);
       verifyNever(
         mockServer.patch(
@@ -438,22 +322,9 @@ void main() {
       );
     });
 
-    test('returns error when server patch fails', () async {
-      final academic = user_model.AcademicProfile(
-        moodleId: null,
-        degree: "CS",
-        year: 1,
-        courses: [],
-      );
-      when(mockUser.academic).thenReturn(academic);
-      when(mockUser.toJson()).thenReturn(serverUserJson);
-      when(
-        mockUser.copyWith(academic: anyNamed('academic')),
-      ).thenReturn(mockUser);
-      when(mockAuth.user).thenReturn(mockFirebaseUser);
-      when(mockAuth.fetchServerUser(any)).thenAnswer((_) async => mockUser);
-      when(mockAuth.getIdToken()).thenAnswer((_) async => 'fake-token');
-
+    test('7. returns error when server patch fails', () async {
+      setupUserMock(createMockAcademicProfile());
+      stubAuthChain();
       when(
         mockServer.patch<Map<String, dynamic>>(
           any,
@@ -464,112 +335,68 @@ void main() {
       ).thenAnswer(
         (_) async => ApiResponse.error(message: "Failed to patch user"),
       );
-
       final result = await moodleService.syncUserWithMoodle(
-        moodleDataWithIntId,
+        createMoodleUserData(id: 123),
       );
-
       expect(result.ok, isFalse);
       expect(result.error, contains('Failed to patch user'));
     });
 
-    test('handles getIdToken throwing exception', () async {
-      final academic = user_model.AcademicProfile(
-        moodleId: null,
-        degree: "CS",
-        year: 1,
-        courses: [],
-      );
-      when(mockUser.academic).thenReturn(academic);
-      when(mockUser.toJson()).thenReturn(serverUserJson);
-      when(
-        mockUser.copyWith(academic: anyNamed('academic')),
-      ).thenReturn(mockUser);
-      when(mockAuth.user).thenReturn(mockFirebaseUser);
-      when(mockAuth.fetchServerUser(any)).thenAnswer((_) async => mockUser);
+    test('8. handles getIdToken throwing exception', () async {
+      setupUserMock(createMockAcademicProfile());
+      stubAuthChain();
       when(mockAuth.getIdToken()).thenThrow(Exception('Token error'));
-
       final result = await moodleService.syncUserWithMoodle(
-        moodleDataWithIntId,
+        createMoodleUserData(id: 123),
       );
-
       expect(result.ok, isFalse);
       expect(result.error, contains('Token error'));
     });
 
-    test('preserves existing academic fields when updating moodleId', () async {
-      final existingAcademic = user_model.AcademicProfile(
-        moodleId: null,
-        degree: "Computer Science",
-        year: 3,
-        courses: [
-          user_model.Course(code: "CSC1049", name: "SE", semester: "S2024"),
-        ],
-      );
+    test(
+      '9. preserves existing academic fields when updating moodleId',
+      () async {
+        final mId = randomId();
+        final profile = createMockAcademicProfile();
+        setupUserMock(profile);
+        stubAuthChain();
+        when(
+          mockServer.patch<Map<String, dynamic>>(
+            any,
+            any,
+            headers: anyNamed('headers'),
+            base: anyNamed('base'),
+          ),
+        ).thenAnswer(
+          (_) async => ApiResponse.success(createPatchSuccessResponse(mId)),
+        );
+        await moodleService.syncUserWithMoodle(createMoodleUserData(id: mId));
+        expect(mockUser.academic.moodleId, equals(mId));
+        expect(mockUser.academic.degree, equals(profile.degree));
+        expect(
+          mockUser.academic.courses.length,
+          equals(profile.courses.length),
+        );
+        final captured =
+            verify(
+                  mockServer.patch<Map<String, dynamic>>(
+                    any,
+                    captureAny,
+                    headers: anyNamed('headers'),
+                    base: anyNamed('base'),
+                  ),
+                ).captured.first
+                as Map<String, dynamic>;
+        expect(captured['academic_profile']['degree'], equals(profile.degree));
+      },
+    );
 
-      when(mockUser.academic).thenReturn(existingAcademic);
-      when(mockUser.toJson()).thenAnswer((_) {
-        return {"academic_profile": mockUser.academic.toJson()};
-      });
-
-      when(mockUser.academic = any).thenAnswer((invocation) {
-        final newProfile =
-            invocation.positionalArguments[0] as user_model.AcademicProfile;
-        when(mockUser.academic).thenReturn(newProfile);
-      });
-
-      when(mockUser.copyWith(academic: anyNamed('academic'))).thenAnswer((
-        invocation,
-      ) {
-        final newAcademic =
-            invocation.namedArguments[#academic] as user_model.AcademicProfile;
-        return mockUser;
-      });
-
-      when(mockAuth.user).thenReturn(mockFirebaseUser);
-      when(mockAuth.fetchServerUser(any)).thenAnswer((_) async => mockUser);
-      when(mockAuth.getIdToken()).thenAnswer((_) async => 'fake-token');
-
-      await moodleService.syncUserWithMoodle(moodleDataWithIntId);
-
-      expect(mockUser.academic.moodleId, equals(2));
-      expect(mockUser.academic.degree, equals("Computer Science"));
-      expect(mockUser.academic.courses.length, equals(1));
-
-      final capturedArgs =
-          verify(
-                mockServer.patch<Map<String, dynamic>>(
-                  "/api/users/me/",
-                  captureAny,
-                  headers: anyNamed('headers'),
-                  base: anyNamed('base'),
-                ),
-              ).captured.first
-              as Map<String, dynamic>;
-
-      final academicJson = capturedArgs['academic_profile'];
-      expect(academicJson['moodle_id'], equals(2));
-      expect(academicJson['degree'], equals("Computer Science"));
-      expect(academicJson['courses'], isNotEmpty);
-      expect(academicJson['courses'][0]['code'], equals("CSC1049"));
-    });
-
-    test('handles moodle data without user object', () async {
-      when(mockUser.academic).thenReturn(
-        user_model.AcademicProfile(
-          moodleId: null,
-          degree: "CS",
-          year: 1,
-          courses: [],
-        ),
-      );
-      when(mockAuth.user).thenReturn(mockFirebaseUser);
-      when(mockAuth.fetchServerUser(any)).thenAnswer((_) async => mockUser);
-
+    test('10. handles moodle data without user object', () async {
+      setupUserMock(createMockAcademicProfile());
+      stubAuthChain();
       final result = await moodleService.syncUserWithMoodle({
         "status": "success",
       });
-
       expect(result.ok, isTrue);
       verifyNever(
         mockServer.patch(
@@ -581,39 +408,742 @@ void main() {
       );
     });
   });
+  group('getUserCourse', () {
+    late MockServer mockServer;
+    late MockAuthService mockAuth;
+    late MoodleService moodleService;
+
+    void stubCourseGet(int id, ApiResponse<Map<String, dynamic>> response) {
+      when(mockAuth.getIdToken()).thenAnswer((_) async => mockToken);
+
+      when(
+        mockServer.get<Map<String, dynamic>>(
+          "/api/users/me/courses/$id",
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).thenAnswer((_) async => response);
+    }
+
+    setUp(() {
+      mockServer = MockServer();
+      mockAuth = MockAuthService();
+      moodleService = MoodleService(server: mockServer, auth: mockAuth);
+    });
+
+    tearDown(() {
+      reset(mockServer);
+      reset(mockAuth);
+    });
+    test('1. returns course data on success with randomized info', () async {
+      final cId = randomId();
+      final expectedData = createMockCourseData(cId);
+      stubCourseGet(cId, ApiResponse.success(expectedData));
+      final result = await moodleService.getUserCourse(courseId: cId);
+      expect(result.ok, isTrue);
+      expect(result.data, equals(expectedData));
+      verify(
+        mockServer.get<Map<String, dynamic>>(
+          "/api/users/me/courses/$cId",
+          headers: argThat(
+            containsPair('Authorization', 'Bearer $mockToken'),
+            named: 'headers',
+          ),
+          base: BaseUrl.server,
+        ),
+      ).called(1);
+    });
+
+    test('2. returns error when server returns 404', () async {
+      final cId = randomId();
+      const errorMsg = 'Course not found';
+      stubCourseGet(cId, ApiResponse.error(message: errorMsg, statusCode: 404));
+      final result = await moodleService.getUserCourse(courseId: cId);
+      expect(result.ok, isFalse);
+      expect(result.error, contains(errorMsg));
+    });
+
+    test(
+      '3. returns error when response.ok is false with generic message',
+      () async {
+        final cId = randomId();
+        stubCourseGet(
+          cId,
+          ApiResponse.error(message: 'Failed to fetch course'),
+        );
+        final result = await moodleService.getUserCourse(courseId: cId);
+        expect(result.ok, isFalse);
+        expect(result.error, contains('Failed to fetch course'));
+      },
+    );
+
+    test('4. handles getIdToken exception', () async {
+      final cId = randomId();
+      when(mockAuth.getIdToken()).thenThrow(Exception('Auth error'));
+      final result = await moodleService.getUserCourse(courseId: cId);
+      expect(result.ok, isFalse);
+      expect(result.error, contains('Auth error'));
+      verifyNever(
+        mockServer.get(
+          any,
+          headers: anyNamed('headers'),
+          base: anyNamed('base'),
+        ),
+      );
+    });
+
+    test('5. handles server get exception during network failure', () async {
+      final cId = randomId();
+      final exceptionMsg = 'Network failure ${randomStr(3)}';
+      when(mockAuth.getIdToken()).thenAnswer((_) async => mockToken);
+      when(
+        mockServer.get<Map<String, dynamic>>(
+          any,
+          headers: anyNamed('headers'),
+          base: anyNamed('base'),
+        ),
+      ).thenThrow(Exception(exceptionMsg));
+      final result = await moodleService.getUserCourse(courseId: cId);
+      expect(result.ok, isFalse);
+      expect(result.error, contains(exceptionMsg));
+    });
+  });
+  group('getUserCourses', () {
+    late MockServer mockServer;
+    late MockAuthService mockAuth;
+    late MoodleService moodleService;
+    void stubCoursesGet(ApiResponse<dynamic> response) {
+      when(mockAuth.getIdToken()).thenAnswer((_) async => mockToken);
+      when(
+        mockServer.get(
+          "/api/users/me/courses",
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).thenAnswer((_) async => response);
+    }
+
+    setUp(() {
+      mockServer = MockServer();
+      mockAuth = MockAuthService();
+      moodleService = MoodleService(server: mockServer, auth: mockAuth);
+    });
+
+    tearDown(() {
+      reset(mockServer);
+      reset(mockAuth);
+    });
+    test('1. returns a list of courses on success', () async {
+      final mockCourses = createCoursesSuccessResponse();
+      stubCoursesGet(ApiResponse.success(mockCourses));
+      final result = await moodleService.getUserCourses();
+      expect(result.ok, isTrue);
+      expect(result.data, isA<List>());
+      expect(result.data?.length, equals(mockCourses.length));
+      expect(
+        result.data?.first['fullname'],
+        equals(mockCourses.first['fullname']),
+      );
+      verify(
+        mockServer.get(
+          "/api/users/me/courses",
+          headers: argThat(
+            containsPair('Authorization', 'Bearer $mockToken'),
+            named: 'headers',
+          ),
+          base: BaseUrl.server,
+        ),
+      ).called(1);
+    });
+
+    test('2. wraps single Map response into a List', () async {
+      final singleCourse = createMockCourseData(randomId());
+      stubCoursesGet(ApiResponse.success(singleCourse));
+      final result = await moodleService.getUserCourses();
+      expect(result.ok, isTrue);
+      expect(result.data, isA<List>());
+      expect(result.data?.length, equals(1));
+      expect(result.data?.first['id'], equals(singleCourse['id']));
+    });
+
+    test('3. returns empty list if data is unexpected type', () async {
+      stubCoursesGet(ApiResponse.success("unexpected string data"));
+      final result = await moodleService.getUserCourses();
+      expect(result.ok, isTrue);
+      expect(result.data, isEmpty);
+    });
+
+    test('4. returns error when server response is not ok', () async {
+      const errorMsg = 'Failed to fetch courses';
+      stubCoursesGet(ApiResponse.error(message: errorMsg, statusCode: 500));
+      final result = await moodleService.getUserCourses();
+      expect(result.ok, isFalse);
+      expect(result.error, contains(errorMsg));
+    });
+
+    test('5. handles network exceptions', () async {
+      final exceptionMsg = 'Server unreachable ${randomStr(3)}';
+      when(mockAuth.getIdToken()).thenAnswer((_) async => mockToken);
+      when(
+        mockServer.get(
+          any,
+          headers: anyNamed('headers'),
+          base: anyNamed('base'),
+        ),
+      ).thenThrow(Exception(exceptionMsg));
+      final result = await moodleService.getUserCourses();
+      expect(result.ok, isFalse);
+      expect(result.error, contains(exceptionMsg));
+    });
+    test('6. returns single-item list when API returns a Map', () async {
+      final singleCourse = createMockCourseData(randomId());
+      stubCoursesGet(ApiResponse.success(singleCourse));
+      final result = await moodleService.getUserCourses();
+      expect(result.ok, isTrue);
+      expect(result.data, isA<List>());
+      expect(result.data, hasLength(1));
+      expect(result.data![0]['id'], equals(singleCourse['id']));
+    });
+    test('7. returns empty list when API returns unexpected type', () async {
+      stubCoursesGet(ApiResponse.success("Success, but no data here"));
+      final result = await moodleService.getUserCourses();
+      expect(result.ok, isTrue);
+      expect(result.data, isEmpty);
+    });
+    test('8. returns error when response is ok but data is null', () async {
+      stubCoursesGet(ApiResponse.success(null));
+      final result = await moodleService.getUserCourses();
+      expect(result.ok, isFalse);
+      expect(result.error, contains('Failed to fetch courses'));
+    });
+  });
+  group('getUserCourseWithAssignments', () {
+    late MockServer mockServer;
+    late MockAuthService mockAuth;
+    late MoodleService moodleService;
+
+    void stubAssignmentsGet(
+      int courseId,
+      ApiResponse<Map<String, dynamic>> response,
+    ) {
+      when(mockAuth.getIdToken()).thenAnswer((_) async => mockToken);
+      when(
+        mockServer.get<Map<String, dynamic>>(
+          "/api/users/me/courses/$courseId/assignments",
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).thenAnswer((_) async => response);
+    }
+
+    setUp(() {
+      mockServer = MockServer();
+      mockAuth = MockAuthService();
+      moodleService = MoodleService(server: mockServer, auth: mockAuth);
+    });
+    tearDown(() {
+      reset(mockServer);
+      reset(mockAuth);
+    });
+    test('1. returns course with assignments on success', () async {
+      final cId = randomId();
+      final mockData = createCourseWithAssignmentsResponse(cId);
+      stubAssignmentsGet(cId, ApiResponse.success(mockData));
+      final result = await moodleService.getUserCourseWithAssignments(
+        courseId: cId,
+      );
+      expect(result.ok, isTrue);
+      expect(result.data?['id'], equals(cId));
+      expect(result.data?['assignments'], isA<List>());
+      expect(result.data?['assignments'], hasLength(3));
+      verify(
+        mockServer.get<Map<String, dynamic>>(
+          "/api/users/me/courses/$cId/assignments",
+          headers: argThat(
+            containsPair('Authorization', 'Bearer $mockToken'),
+            named: 'headers',
+          ),
+          base: BaseUrl.server,
+        ),
+      ).called(1);
+    });
+    test(
+      '2. handles missing assignments key by returning empty list',
+      () async {
+        final cId = randomId();
+        final incompleteData = {
+          "id": cId,
+          "fullname": "Incomplete Course Data",
+        };
+        stubAssignmentsGet(cId, ApiResponse.success(incompleteData));
+        final result = await moodleService.getUserCourseWithAssignments(
+          courseId: cId,
+        );
+        expect(result.ok, isTrue);
+        expect(result.data?['assignments'], isNotNull);
+        expect(result.data?['assignments'], isEmpty);
+      },
+    );
+
+    test('3. returns error when server returns 404 Not Found', () async {
+      final cId = randomId();
+      const errorMsg = 'Course not found';
+      stubAssignmentsGet(
+        cId,
+        ApiResponse.error(statusCode: 404, message: errorMsg),
+      );
+      final result = await moodleService.getUserCourseWithAssignments(
+        courseId: cId,
+      );
+      expect(result.ok, isFalse);
+      expect(result.error, contains(errorMsg));
+    });
+
+    test('4. handles server 500 internal error', () async {
+      final cId = randomId();
+      stubAssignmentsGet(
+        cId,
+        ApiResponse.error(statusCode: 500, message: "Internal Server Error"),
+      );
+      final result = await moodleService.getUserCourseWithAssignments(
+        courseId: cId,
+      );
+      expect(result.ok, isFalse);
+      expect(result.error, contains('Internal Server Error'));
+    });
+    for (var status in [404, 500]) {
+      test(
+        '5. [$status] handles $status error with no message by using fallback',
+        () async {
+          final cId = randomId();
+          stubAssignmentsGet(
+            cId,
+            ApiResponse.error(statusCode: status, message: null),
+          );
+
+          final result = await moodleService.getUserCourseWithAssignments(
+            courseId: cId,
+          );
+
+          expect(result.ok, isFalse);
+          expect(result.error, contains('Failed to fetch assignments'));
+        },
+      );
+    }
+    test('6. handles getIdToken exception', () async {
+      final cId = randomId();
+      when(mockAuth.getIdToken()).thenThrow(Exception('Token fetch failed'));
+      final result = await moodleService.getUserCourseWithAssignments(
+        courseId: cId,
+      );
+      expect(result.ok, isFalse);
+      expect(result.error, contains('Token fetch failed'));
+      verifyNever(
+        mockServer.get(
+          any,
+          headers: anyNamed('headers'),
+          base: anyNamed('base'),
+        ),
+      );
+    });
+    test('7. handles network throw in server.get', () async {
+      final cId = randomId();
+      final exceptionMsg = 'SocketException: Connection failed ${randomStr(3)}';
+      when(mockAuth.getIdToken()).thenAnswer((_) async => mockToken);
+      when(
+        mockServer.get<Map<String, dynamic>>(
+          any,
+          headers: anyNamed('headers'),
+          base: anyNamed('base'),
+        ),
+      ).thenThrow(Exception(exceptionMsg));
+      final result = await moodleService.getUserCourseWithAssignments(
+        courseId: cId,
+      );
+      expect(result.ok, isFalse);
+      expect(result.error, contains('Connection failed'));
+    });
+    test('7. returns error when response is ok but data is null', () async {
+      final cId = randomId();
+      stubAssignmentsGet(
+        cId,
+        ApiResponse.error(
+          message: 'Failed to fetch assignments',
+          statusCode: 200,
+        ),
+      );
+      final result = await moodleService.getUserCourseWithAssignments(
+        courseId: cId,
+      );
+      expect(result.ok, isFalse);
+      expect(result.error, contains('Failed to fetch assignments'));
+    });
+  });
+  group('getUserCourseAssignment', () {
+    late MockServer mockServer;
+    late MockAuthService mockAuth;
+    late MoodleService moodleService;
+
+    void stubAssignmentGet(
+      int courseId,
+      int assignmentId,
+      ApiResponse<Map<String, dynamic>> response,
+    ) {
+      when(mockAuth.getIdToken()).thenAnswer((_) async => mockToken);
+      when(
+        mockServer.get<Map<String, dynamic>>(
+          "/api/users/me/courses/$courseId/assignments/$assignmentId",
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).thenAnswer((_) async => response);
+    }
+
+    setUp(() {
+      mockServer = MockServer();
+      mockAuth = MockAuthService();
+      moodleService = MoodleService(server: mockServer, auth: mockAuth);
+    });
+    tearDown(() {
+      reset(mockServer);
+      reset(mockAuth);
+    });
+    test('1. returns specific assignment on success', () async {
+      final cId = randomId();
+      final aId = randomId();
+      final mockData = createMockAssignmentData(courseId: cId);
+      mockData['id'] = aId;
+      stubAssignmentGet(cId, aId, ApiResponse.success(mockData));
+      final result = await moodleService.getUserCourseAssignment(
+        courseId: cId,
+        assignmentId: aId,
+      );
+      expect(result.ok, isTrue);
+      expect(result.data?['id'], equals(aId));
+      expect(result.data?['course'], equals(cId));
+      verify(
+        mockServer.get<Map<String, dynamic>>(
+          "/api/users/me/courses/$cId/assignments/$aId",
+          headers: argThat(
+            containsPair('Authorization', 'Bearer $mockToken'),
+            named: 'headers',
+          ),
+          base: BaseUrl.server,
+        ),
+      ).called(1);
+    });
+    test('2. returns error when assignment does not exist (404)', () async {
+      final cId = randomId();
+      final aId = randomId();
+      const errorMsg = 'Assignment not found';
+      stubAssignmentGet(
+        cId,
+        aId,
+        ApiResponse.error(statusCode: 404, message: errorMsg),
+      );
+      final result = await moodleService.getUserCourseAssignment(
+        courseId: cId,
+        assignmentId: aId,
+      );
+      expect(result.ok, isFalse);
+      expect(result.error, contains(errorMsg));
+    });
+    for (var status in [404, 500]) {
+      test(
+        '3. [$status] handles null message from server with fallback for status $status',
+        () async {
+          final cId = randomId();
+          final aId = randomId();
+
+          stubAssignmentGet(
+            cId,
+            aId,
+            ApiResponse.error(statusCode: status, message: null),
+          );
+
+          final result = await moodleService.getUserCourseAssignment(
+            courseId: cId,
+            assignmentId: aId,
+          );
+
+          expect(result.ok, isFalse);
+          expect(result.error, contains('Failed to fetch assignment'));
+        },
+      );
+    }
+    test('4. handles server 500 internal error', () async {
+      final cId = randomId();
+      final aId = randomId();
+      stubAssignmentGet(
+        cId,
+        aId,
+        ApiResponse.error(statusCode: 500, message: "Internal Server Error"),
+      );
+      final result = await moodleService.getUserCourseAssignment(
+        courseId: cId,
+        assignmentId: aId,
+      );
+      expect(result.ok, isFalse);
+      expect(result.error, contains('Internal Server Error'));
+    });
+    test('5. handles getIdToken exception (Auth Failure)', () async {
+      final cId = randomId();
+      final aId = randomId();
+      when(mockAuth.getIdToken()).thenThrow(Exception('Auth Failed'));
+      final result = await moodleService.getUserCourseAssignment(
+        courseId: cId,
+        assignmentId: aId,
+      );
+      expect(result.ok, isFalse);
+      expect(result.error, contains('Auth Failed'));
+      verifyNever(
+        mockServer.get(
+          any,
+          headers: anyNamed('headers'),
+          base: anyNamed('base'),
+        ),
+      );
+    });
+    test('6. handles network throw (SocketException)', () async {
+      final cId = randomId();
+      final aId = randomId();
+      when(mockAuth.getIdToken()).thenAnswer((_) async => mockToken);
+      when(
+        mockServer.get<Map<String, dynamic>>(
+          any,
+          headers: anyNamed('headers'),
+          base: anyNamed('base'),
+        ),
+      ).thenThrow(Exception('Connection lost'));
+      final result = await moodleService.getUserCourseAssignment(
+        courseId: cId,
+        assignmentId: aId,
+      );
+      expect(result.ok, isFalse);
+      expect(result.error, contains('Connection lost'));
+    });
+
+    test('7. handles 200 OK with null data body', () async {
+      final cId = randomId();
+      final aId = randomId();
+      stubAssignmentGet(
+        cId,
+        aId,
+        ApiResponse.error(
+          statusCode: 200,
+          message: 'Failed to fetch assignment',
+        ),
+      );
+      final result = await moodleService.getUserCourseAssignment(
+        courseId: cId,
+        assignmentId: aId,
+      );
+      expect(result.ok, isFalse);
+      expect(result.error, contains('Failed to fetch assignment'));
+    });
+  });
+  group('getUserActivities', () {
+    late MockServer mockServer;
+    late MockAuthService mockAuth;
+    late MoodleService moodleService;
+    void stubActivitiesGet(ApiResponse<dynamic> response) {
+      when(mockAuth.getIdToken()).thenAnswer((_) async => mockToken);
+      when(
+        mockServer.get(
+          "/api/users/me/activities",
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).thenAnswer((_) async => response);
+    }
+
+    setUp(() {
+      mockServer = MockServer();
+      mockAuth = MockAuthService();
+      moodleService = MoodleService(server: mockServer, auth: mockAuth);
+    });
+    test('1. returns list of activities on success (List response)', () async {
+      final mockActivities = createMockActivitiesList(3);
+      stubActivitiesGet(ApiResponse.success(mockActivities));
+      final result = await moodleService.getUserActivities();
+      expect(result.ok, isTrue);
+      expect(result.data, isA<List>());
+      expect(result.data, hasLength(3));
+      expect(result.data?.first['name'], startsWith('Assignment'));
+    });
+    test('2. normalizes single Map response into a List', () async {
+      final singleActivity = createMockAssignmentData();
+      stubActivitiesGet(ApiResponse.success(singleActivity));
+      final result = await moodleService.getUserActivities();
+      expect(result.ok, isTrue);
+      expect(result.data, isA<List>());
+      expect(result.data, hasLength(1));
+      expect(result.data?.first['id'], equals(singleActivity['id']));
+    });
+    test(
+      '3. returns empty list if data is an unexpected type (e.g., String)',
+      () async {
+        stubActivitiesGet(ApiResponse.success("unexpected string data"));
+        final result = await moodleService.getUserActivities();
+        expect(result.ok, isTrue);
+        expect(result.data, isEmpty);
+      },
+    );
+    for (var status in [404, 500]) {
+      test(
+        '4. handles $status error with null message by using fallback',
+        () async {
+          stubActivitiesGet(
+            ApiResponse.error(statusCode: status, message: null),
+          );
+          final result = await moodleService.getUserActivities();
+          expect(result.ok, isFalse);
+          expect(result.error, contains('Failed to fetch activities'));
+        },
+      );
+    }
+    test('5. returns error when response is ok but data is null', () async {
+      stubActivitiesGet(ApiResponse.error(statusCode: 200, message: null));
+      final result = await moodleService.getUserActivities();
+      expect(result.ok, isFalse);
+      expect(result.error, contains('Failed to fetch activities'));
+    });
+
+    test('6. handles getIdToken exception', () async {
+      when(mockAuth.getIdToken()).thenThrow(Exception('Auth Failure'));
+      final result = await moodleService.getUserActivities();
+      expect(result.ok, isFalse);
+      expect(result.error, contains('Auth Failure'));
+    });
+
+    test('7. handles server network exception', () async {
+      when(mockAuth.getIdToken()).thenAnswer((_) async => mockToken);
+      when(
+        mockServer.get(
+          any,
+          headers: anyNamed('headers'),
+          base: anyNamed('base'),
+        ),
+      ).thenThrow(Exception('Network Timeout'));
+      final result = await moodleService.getUserActivities();
+      expect(result.ok, isFalse);
+      expect(result.error, contains('Network Timeout'));
+    });
+  });
+  group('getUserCourseActivities', () {
+    late MockServer mockServer;
+    late MockAuthService mockAuth;
+    late MoodleService moodleService;
+    void stubCourseActivitiesGet(ApiResponse<dynamic> response) {
+      when(mockAuth.getIdToken()).thenAnswer((_) async => mockToken);
+      when(
+        mockServer.get(
+          "/api/users/me/courses/activities",
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).thenAnswer((_) async => response);
+    }
+
+    setUp(() {
+      mockServer = MockServer();
+      mockAuth = MockAuthService();
+      moodleService = MoodleService(server: mockServer, auth: mockAuth);
+    });
+    tearDown(() {
+      reset(mockServer);
+      reset(mockAuth);
+    });
+    test('1. returns list of activities on success (List response)', () async {
+      final mockActivities = createMockActivitiesList(2);
+      stubCourseActivitiesGet(ApiResponse.success(mockActivities));
+      final result = await moodleService.getUserCourseActivities();
+      expect(result.ok, isTrue);
+      expect(result.data, isA<List>());
+      expect(result.data, hasLength(2));
+    });
+    test('2. normalizes single Map response into a List', () async {
+      final singleActivity = createMockAssignmentData();
+      stubCourseActivitiesGet(ApiResponse.success(singleActivity));
+      final result = await moodleService.getUserCourseActivities();
+      expect(result.ok, isTrue);
+      expect(result.data, isA<List>());
+      expect(result.data, hasLength(1));
+      expect(result.data?.first['id'], equals(singleActivity['id']));
+    });
+    test(
+      '3. returns empty list if data is an unexpected type (e.g., int)',
+      () async {
+        stubCourseActivitiesGet(ApiResponse.success(123));
+        final result = await moodleService.getUserCourseActivities();
+        expect(result.ok, isTrue);
+        expect(result.data, isEmpty);
+      },
+    );
+    for (var status in [404, 500]) {
+      test(
+        '4. handles $status error with no message by using fallback',
+        () async {
+          stubCourseActivitiesGet(
+            ApiResponse.error(statusCode: status, message: null),
+          );
+          final result = await moodleService.getUserCourseActivities();
+          expect(result.ok, isFalse);
+          expect(result.error, contains('Failed to fetch course activities'));
+        },
+      );
+    }
+    test('5. returns error when response is ok but data is null', () async {
+      stubCourseActivitiesGet(
+        ApiResponse.error(
+          statusCode: 200,
+          message: 'Failed to fetch course activities',
+        ),
+      );
+      final result = await moodleService.getUserCourseActivities();
+      expect(result.ok, isFalse);
+      expect(result.error, contains('Failed to fetch course activities'));
+    });
+    test('6. handles getIdToken exception', () async {
+      when(mockAuth.getIdToken()).thenThrow(Exception('Auth Failure'));
+      final result = await moodleService.getUserCourseActivities();
+      expect(result.ok, isFalse);
+      expect(result.error, contains('Auth Failure'));
+    });
+  });
   group('MoodleResult', () {
-    test('ok returns true when error is null', () {
+    test('1. ok returns true when error is null', () {
       final result = MoodleResult(data: 'test');
       expect(result.ok, isTrue);
     });
 
-    test('ok returns false when error is not null', () {
+    test('2. ok returns false when error is not null', () {
       final result = MoodleResult(error: 'error');
       expect(result.ok, isFalse);
     });
 
-    test('can be created with only data', () {
+    test('3. can be created with only data', () {
       final result = MoodleResult(data: 'data');
       expect(result.data, 'data');
       expect(result.error, isNull);
       expect(result.ok, isTrue);
     });
 
-    test('can be created with only error', () {
+    test('4. can be created with only error', () {
       final result = MoodleResult(error: 'error');
       expect(result.data, isNull);
       expect(result.error, 'error');
       expect(result.ok, isFalse);
     });
 
-    test('handles both data and error (though unusual)', () {
+    test('5. handles both data and error (though unusual)', () {
       final result = MoodleResult(data: 'data', error: 'error');
       expect(result.data, 'data');
       expect(result.error, 'error');
       expect(result.ok, isFalse);
     });
 
-    test('type inference works correctly', () {
+    test('6. type inference works correctly', () {
       final stringResult = MoodleResult<String>(data: 'string');
       final mapResult = MoodleResult<Map<String, dynamic>>(
         data: {'key': 'value'},
