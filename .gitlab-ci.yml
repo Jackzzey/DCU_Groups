@@ -67,9 +67,6 @@ django_tests:
   artifacts:
     name: coverage
     when: always
-    paths:
-      - $PROJECT_DIR/htmlcov
-      - $PROJECT_DIR/coverage.xml
     reports:
       coverage_report:
         coverage_format: cobertura
