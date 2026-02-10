@@ -8,7 +8,7 @@ variables:
 
 # Code quality
 code_quality:
-  stage: test
+  stage: flutter_test
   image: "ghcr.io/cirruslabs/flutter:stable"
   before_script:
     - cd $PROJECT_DIR
@@ -39,6 +39,21 @@ test:
       - $PROJECT_DIR/coverage
     reports:
       junit: $PROJECT_DIR/report.xml
+
+# Django tests
+django_tests:
+  stage: django_test
+  image: python:3.12
+  services:
+    - postgres:16
+  before_script:
+    - cd django
+    - python -m pip install --upgrade pip
+    - pip install -r requirements.txt
+    - echo "$DJANGO_ENV_BASE64" | base64 -d > .env
+  script:
+    - python manage.py migrate
+    - python manage.py test
 
 # Deploy (Firebase)
 deploy:
