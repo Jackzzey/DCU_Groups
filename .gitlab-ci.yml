@@ -47,8 +47,11 @@ django_tests:
   stage: django_test
   image: python:3.12
   services:
-    - name: postgres:16
-      alias: db_postgres
+    - postgres:16
+  variables:
+    POSTGRES_DB: dcu_groups
+    POSTGRES_USER: dcu_groups_user
+    POSTGRES_PASSWORD: test1234!#
   before_script:
     - cd code/django
     - python -m pip install --upgrade pip
