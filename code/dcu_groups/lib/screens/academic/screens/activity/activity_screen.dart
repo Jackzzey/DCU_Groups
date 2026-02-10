@@ -20,16 +20,19 @@ class ActivityScreen extends StatefulWidget {
 
 class _ActivityScreenState extends State<ActivityScreen> {
   late Future<MoodleResult<Map<String, dynamic>>> _assignmentFuture;
+  late Future<MoodleResult<List<Map<String, dynamic>>>> _groupsFuture;
 
   @override
   void initState() {
     super.initState();
     _fetchAssignment();
+    _fetchGroups();
     Auth.serverUserNotifier.addListener(_onUserChanged);
   }
 
   void _onUserChanged() {
     _fetchAssignment();
+    _fetchGroups();
   }
 
   @override
@@ -41,6 +44,15 @@ class _ActivityScreenState extends State<ActivityScreen> {
   void _fetchAssignment() {
     setState(() {
       _assignmentFuture = MoodleIntegration.getUserCourseAssignment(
+        courseId: widget.courseId,
+        assignmentId: widget.assignmentId,
+      );
+    });
+  }
+
+  void _fetchGroups() {
+    setState(() {
+      _groupsFuture = MoodleIntegration.getAssignmentGroups(
         courseId: widget.courseId,
         assignmentId: widget.assignmentId,
       );
@@ -199,6 +211,31 @@ class _ActivityScreenState extends State<ActivityScreen> {
     );
   }
 
+  Widget _buildGroups(List<dynamic> groups) {
+    if (groups.isEmpty) {
+      return const Center(child: Text('No groups found'));
+    }
+    return ListView.separated(
+      itemCount: groups.length,
+      separatorBuilder: (_, __) => const Divider(),
+      itemBuilder: (context, index) {
+        final group = groups[index] as Map<String, dynamic>;
+        final groupName = group['name'] ?? 'Unnamed group';
+        final groupId = group['id'] ?? '';
+
+        return ListTile(
+          title: Text(groupName),
+          subtitle: Text('Group ID: $groupId'),
+          leading: const Icon(Icons.group),
+          onTap: () {
+            // Optional: navigate to group details
+            dev.log('Tapped on group $groupName (ID: $groupId)');
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -240,6 +277,33 @@ class _ActivityScreenState extends State<ActivityScreen> {
                         assignment['introattachments'] ??
                             assignment['activityattachments'],
                       ),
+                    ),
+                    const Divider(),
+
+                    FutureBuilder<MoodleResult<List<Map<String, dynamic>>>>(
+                      future: _groupsFuture,
+                      builder: (context, groupSnapshot) {
+                        if (groupSnapshot.connectionState !=
+                            ConnectionState.done) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+                        if (snapshot.hasError) {
+                          dev.log(
+                            'Error fetching groups: ${groupSnapshot.error}',
+                            name: 'GroupScreen',
+                          );
+                          return Center(child: Text('Error loading groups'));
+                        }
+
+                        final groups = groupSnapshot.data?.data ?? [];
+                        if (groups.isEmpty) {
+                          return const Center(child: Text('No group found'));
+                        }
+
+                        return Expanded(child: _buildGroups(groups));
+                      },
                     ),
                   ],
                 );
