@@ -1,5 +1,7 @@
 stages:
-  - test
+  - quality_test
+  - flutter_test
+  - django_test
   - deploy
 
 variables:
@@ -8,7 +10,7 @@ variables:
 
 # Code quality
 code_quality:
-  stage: flutter_test
+  stage: quality_test
   image: "ghcr.io/cirruslabs/flutter:stable"
   before_script:
     - cd $PROJECT_DIR
@@ -22,7 +24,7 @@ code_quality:
 
 # Flutter tests
 test:
-  stage: test
+  stage: flutter_test
   image: "ghcr.io/cirruslabs/flutter:stable"
   before_script:
     - cd $PROJECT_DIR
