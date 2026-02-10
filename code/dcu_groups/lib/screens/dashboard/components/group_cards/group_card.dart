@@ -20,7 +20,7 @@ mixin GroupCard {
 
     if (currentUser == null) {
       dev.log(
-        "No server user found — defaulting to member",
+        "No server user found - defaulting to member",
         name: "getGroupRole",
       );
       return GroupRole.member;

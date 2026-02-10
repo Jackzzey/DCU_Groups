@@ -32,7 +32,7 @@ def group_members_view(request, group_id: int):
     return JsonResponse(get_group_members(group_id), safe=False)
 
 @internal_only
-def groups_view(request, course_id: int):
+def course_groups_view(request, course_id: int):
     return JsonResponse(get_course_groups(course_id), safe=False)
 
 @internal_only

@@ -53,9 +53,13 @@ class _CourseScreenState extends State<CourseScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final isLoading = courseResult == null;
     if (courseResult == null || !courseResult.ok) {
+      dev.log(
+        "Failed to load course: ${courseResult?.error}",
+        name: "_buildHeader",
+      );
       return Center(
         child: Text(
-          'Failed to load course: ${courseResult?.error}',
+          'Failed to load course',
           textAlign: TextAlign.center,
           style: TextStyle(color: colorScheme.error),
         ),

@@ -1,4 +1,5 @@
 import 'dart:developer' as dev;
+import 'package:dcu_groups/screens/dashboard/components/fade_list_view.dart';
 import 'package:dcu_groups/services/auth/auth.dart';
 import 'package:dcu_groups/services/moodle_integration/moodle_result.dart';
 import 'package:flutter/material.dart';
@@ -70,9 +71,13 @@ class _ActivityScreenState extends State<ActivityScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final isLoading = assignmentResult == null;
     if (assignmentResult != null && !assignmentResult.ok) {
+      dev.log(
+        "Failed to load assignment: ${assignmentResult.error}",
+        name: "_buildHeader",
+      );
       return Center(
         child: Text(
-          'Failed to load assignment: ${assignmentResult.error}',
+          'Failed to load assignment',
           textAlign: TextAlign.center,
           style: TextStyle(color: colorScheme.error),
         ),
@@ -120,7 +125,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     width: 80,
                     height: 80,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
+                    errorBuilder: (_, _, _) => Container(
                       width: 80,
                       height: 80,
                       color: colorScheme.primary.withAlpha(77),
@@ -280,66 +285,92 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     _buildDetails(assignment),
                     const Divider(),
                     Expanded(
+                      flex: 1,
                       child: _buildAttachments(
                         assignment['introattachments'] ??
                             assignment['activityattachments'],
                       ),
                     ),
                     const Divider(),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16.0,
+                        vertical: 8.0,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.group_work_rounded,
+                            size: 20,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Groups',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurface,
+                                  letterSpacing: 0.5,
+                                ),
+                          ),
+                          const Spacer(),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child:
+                          FutureBuilder<
+                            MoodleResult<List<Map<String, dynamic>>>
+                          >(
+                            future: _groupsFuture,
+                            builder: (context, groupSnapshot) {
+                              if (groupSnapshot.connectionState !=
+                                  ConnectionState.done) {
+                                return const Center(
+                                  child: CircularProgressIndicator(),
+                                );
+                              }
+                              if (snapshot.hasError) {
+                                dev.log(
+                                  'Error fetching groups: ${groupSnapshot.error}',
+                                  name: 'GroupScreen',
+                                );
+                                return Center(
+                                  child: Text('Error loading groups'),
+                                );
+                              }
 
-                    FutureBuilder<MoodleResult<List<Map<String, dynamic>>>>(
-                      future: _groupsFuture,
-                      builder: (context, groupSnapshot) {
-                        if (groupSnapshot.connectionState !=
-                            ConnectionState.done) {
-                          return const Center(
-                            child: CircularProgressIndicator(),
-                          );
-                        }
-                        if (snapshot.hasError) {
-                          dev.log(
-                            'Error fetching groups: ${groupSnapshot.error}',
-                            name: 'GroupScreen',
-                          );
-                          return Center(child: Text('Error loading groups'));
-                        }
+                              final groups = groupSnapshot.data?.data ?? [];
+                              if (groups.isEmpty) {
+                                return const Center(
+                                  child: Text('No group found'),
+                                );
+                              }
+                              dev.log("$groups", name:"ActivityScreen:groups");
 
-                        final groups = groupSnapshot.data?.data ?? [];
-                        if (groups.isEmpty) {
-                          return const Center(child: Text('No group found'));
-                        }
-                        return Expanded(child: _buildGroups(groups));
-
-                        // return HorizontalFadeListView(
-                        //   height: 150,
-                        //   padding: const EdgeInsets.symmetric(
-                        //     horizontal: 8,
-                        //     vertical: 4,
-                        //   ),
-                        //   children: [
-                        //     ...groups.map(
-                        //       (groupData) => GroupCardLandscape(
-                        //         group: Group.fromJson(groupData),
-                        //       ),
-                        //     ),
-                        //   ],
-                        // );
-
-                        // return ListView(
-                        //   children: groups
-                        //       .map(
-                        //         (groupData) => GroupCardListItem(
-                        //           group: Group.fromJson(groupData),
-                        //           // onTap: () {
-                        //           //   GoRouter.of(context).push(
-                        //           //     '/course/${widget.courseId}/assignment/${widget.assignmentId}/group/${groupData['id']}',
-                        //           //   );
-                        //           //},
-                        //         ),
-                        //       )
-                        //       .toList(),
-                        // );
-                      },
+                              return Align(
+                                alignment: Alignment.topCenter,
+                                child: LayoutBuilder(
+                                  builder: (context, contstraints) {
+                                    return VerticalFadeListView(
+                                      width: contstraints.maxWidth / 2,
+                                      children: groups
+                                          .map(
+                                            (groupData) => GroupCardListItem(
+                                              group: Group.fromMoodleJson(groupData),
+                                            ),
+                                          )
+                                          .toList(),
+                                    );
+                                  },
+                                ),
+                              );
+                            },
+                          ),
                     ),
                   ],
                 );

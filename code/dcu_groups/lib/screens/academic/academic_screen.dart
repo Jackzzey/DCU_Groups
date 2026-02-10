@@ -10,6 +10,7 @@ import 'package:dcu_groups/services/moodle_integration/moodle_result.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'dart:developer' as dev;
 
 class AcademicScreen extends StatefulWidget implements NavScreen {
   const AcademicScreen({super.key});
@@ -200,9 +201,13 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
     ColorScheme colorScheme,
   ) {
     if (!coursesResult.ok) {
+      dev.log(
+        "Failed to load courses: ${coursesResult.error}",
+        name: "_buildCoursesList",
+      );
       return Center(
         child: Text(
-          'Failed to load courses: ${coursesResult.error}',
+          'Failed to load courses',
           textAlign: TextAlign.center,
           style: TextStyle(color: colorScheme.error),
         ),
@@ -245,9 +250,13 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
     ColorScheme colorScheme,
   ) {
     if (!activitiesResult.ok) {
+      dev.log(
+        "Failed to load activities: ${activitiesResult.error}",
+        name: "_buildActivitiesList",
+      );
       return Center(
         child: Text(
-          'Failed to load activities: ${activitiesResult.error}',
+          'Failed to load activities',
           textAlign: TextAlign.center,
           style: TextStyle(color: colorScheme.error),
         ),

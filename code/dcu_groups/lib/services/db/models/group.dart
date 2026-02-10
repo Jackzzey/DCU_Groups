@@ -1,4 +1,5 @@
 import 'dart:developer' as dev;
+import 'dart:js_interop';
 
 enum GroupRole { owner, member, admin }
 
@@ -192,7 +193,34 @@ class Group {
           [],
       memberCount: json['member_count'] as int?,
     );
-    dev.log('Group fromJson: $json => $group', name: 'GroupModel');
+    dev.log(
+      'Group fromJson: $json => ${group.toJson().toString()}',
+      name: 'GroupModel',
+    );
+    return group;
+  }
+  factory Group.fromMoodleJson(Map<String, dynamic> json) {
+    if (json['members'] == null) throw Exception("members must not be null");
+    final group = Group(
+      name: json['name']?.toString() ?? '',
+      type: GroupType.academic,
+      categories: [],
+      memberLimit: json['member_limit'] as int? ?? 50,
+      moodleGroupingId: json['moodle_grouping_id'],
+      moodleId: json['id'] as int?,
+      leaderId: json['leader'] as int?,
+      createdAt: DateTime.now(),
+      members: // need to ensure specific req format need to fetch from server if possible
+          (json['members'] as List<dynamic>?)
+              ?.map((m) => Membership.fromJson(m))
+              .toList() ??
+          [],
+      memberCount: json['member_count'] as int?,
+    );
+    dev.log(
+      'Group fromMoodleJson: $json => ${group.toJson().toString()}',
+      name: 'GroupModel',
+    );
     return group;
   }
 
@@ -269,6 +297,22 @@ class Membership {
     dev.log('Membership fromJson: $json => $membership', name: 'GroupModel');
     return membership;
   }
+  // factory Membership.fromMoodleUserJson(Map<String, dynamic> json) {
+  //   final membership = Membership(
+  //     id: json['id'] as int?,
+  //     userId: json['user_id']?.toString() ?? '',
+  //     userDisplayName:
+  //         json['user_display_name']?.toString() ??
+  //         json['display_name']?.toString() ??
+  //         '',
+  //     role: json['role']?.toString() ?? GroupRole.member.displayString,
+  //     joinedAt: json['joined_at'] != null
+  //         ? DateTime.parse(json['joined_at'])
+  //         : null,
+  //   );
+  //   dev.log('Membership fromJson: $json => $membership', name: 'GroupModel');
+  //   return membership;
+  // }
 }
 
 class GroupChat {

@@ -23,11 +23,6 @@ urlpatterns = [
         assignments_view,
         name="internal-assignments",
     ),
-    path(
-      "groups/<int:group_id>/",
-      group_members_view,
-      name="internal-group-members",
-    ),
 
     path("assignments/<int:course_id>/", assignments_view, name="assignments-view"),
     
@@ -37,7 +32,7 @@ urlpatterns = [
         name="internal-groups"
          ),
 
-    path("courses/<int:course_id>/groups/", groups_view, name="internal-groups"),
+    path("courses/<int:course_id>/groups/", course_groups_view, name="internal-groups"),
     path("courses/<int:course_id>/groupings/", courses_groupings_view, name="internal-course-groupings"),
     path("grouping/<int:grouping_id>/", grouping_view, name="internal-grouping"),
     #groups

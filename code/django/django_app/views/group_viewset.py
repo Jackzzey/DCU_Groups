@@ -176,14 +176,15 @@ class MessageViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        queryset = Message.objects.filter(
+            chat__group__memberships__user=self.request.user
+        ).select_related("sender").order_by("created_at")
+        
         chat_id = self.request.query_params.get("chat")
-        return (
-            Message.objects.filter(
-                chat_id=chat_id, chat__group__memberships__user=self.request.user
-            )
-            .select_related("sender")
-            .order_by("created_at")
-        )
+        if chat_id:
+            queryset = queryset.filter(chat_id=chat_id)
+            
+        return queryset
 
     def perform_create(self, serializer):
-        serializer.save()
+        serializer.save(sender=self.request.user)

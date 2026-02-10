@@ -60,33 +60,43 @@ def get_user_course_groups(course_id: int, user_id: int):
         logger.error("Invalid JSON in groups response for users course %s: %s", course_id, e)
         return []
 
-def get_group_members(course_id: int) -> list[dict]:
+def get_group_members(group_id: int) -> list[dict]:
     url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
     params = {
         "wstoken": MOODLE_TOKEN,
         "wsfunction": "core_group_get_group_members",
-        "courseid": course_id,
+        "groupid": group_id,
         "moodlewsrestformat": "json",
     }
-    logger.debug("Fetching group members %s: %s", course_id, params)
+    logger.debug("Fetching group members %s: %s", group_id, params)
     try:
         resp = requests.get(url, params=params, timeout=10)
         resp.raise_for_status()
         data = resp.json()
-        logger.debug("Groups response for course %s: %s", course_id, data)
+        logger.debug("Groups response for course %s: %s", group_id, data)
         if isinstance(data, list):
             return data
         elif isinstance(data, dict):
             return [data]
     except requests.RequestException as e:
-        logger.error("Failed to fetch groups for course %s: %s", course_id, e)
+        logger.error("Failed to fetch groups for course %s: %s", group_id, e)
         return []
     except ValueError as e:
-        logger.error("Invalid JSON in groups response for course %s: %s", course_id, e)
+        logger.error("Invalid JSON in groups response for course %s: %s", group_id, e)
         return []
     
+def get_course_groups_with_members(course_id: int) -> list[dict]:
+    groups = get_course_groups(course_id)
+    for group in groups:
+        group_id = group.get("id")
+        if group_id:
+            members = get_group_members(group_id)
+            group["members"] = members
+        else:
+            group["members"] = []
+    return groups
+
 def add_group_members(group_id: int, user_ids: list[int]) -> bool:
-    #core_group_add_group_members
     url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
     params = {
         "wstoken": MOODLE_TOKEN,

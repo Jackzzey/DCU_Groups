@@ -1,9 +1,10 @@
 import 'package:dcu_groups/components/async_image.dart';
-import 'package:dcu_groups/flows/group_setup/group_setup_flow.dart';
 import 'package:dcu_groups/services/db/db.dart';
 import 'package:dcu_groups/services/db/models/group.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:dcu_groups/screens/group/tabs/barrel.dart';
+import 'package:flutter_chat_core/flutter_chat_core.dart';
 
 class GroupScreen extends StatefulWidget {
   final String groupId;
@@ -13,8 +14,20 @@ class GroupScreen extends StatefulWidget {
   State<GroupScreen> createState() => _GroupScreenState();
 }
 
+enum GroupTab {
+  chat(label: 'Chat', icon: Icons.message),
+  details(label: 'Details', icon: Icons.info_outline_rounded),
+  members(label: 'Members', icon: Icons.people_outline_rounded),
+  settings(label: 'Settings', icon: Icons.settings_outlined);
+
+  final String label;
+  final IconData icon;
+  const GroupTab({required this.label, required this.icon});
+}
+
 class _GroupScreenState extends State<GroupScreen> {
-  int _selectedIndex = 0;
+  GroupTab _currentTab = GroupTab.chat;
+  final _chatController = InMemoryChatController();
   Group? _group;
   bool _isLoading = true;
   String? _error;
@@ -324,7 +337,7 @@ class _GroupScreenState extends State<GroupScreen> {
                               _buildActionButton(
                                 context,
                                 icon: Icons.message_rounded,
-                                label: 'Message',
+                                label: 'Chat',
                                 onPressed: () {},
                               ),
                               const SizedBox(width: 8),
@@ -356,28 +369,33 @@ class _GroupScreenState extends State<GroupScreen> {
               ),
             ),
             child: Center(
-              child: SegmentedButton<int>(
-                segments: const [
+              child: SegmentedButton<GroupTab>(
+                segments: [
                   ButtonSegment(
-                    value: 0,
+                    value: GroupTab.chat,
+                    label: Text('Chat'),
+                    icon: Icon(Icons.message, size: 18),
+                  ),
+                  ButtonSegment(
+                    value: GroupTab.details,
                     label: Text('Details'),
                     icon: Icon(Icons.info_outline_rounded, size: 18),
                   ),
                   ButtonSegment(
-                    value: 1,
+                    value: GroupTab.members,
                     label: Text('Members'),
                     icon: Icon(Icons.people_outline_rounded, size: 18),
                   ),
                   ButtonSegment(
-                    value: 2,
+                    value: GroupTab.settings,
                     label: Text('Settings'),
                     icon: Icon(Icons.settings_outlined, size: 18),
                   ),
                 ],
-                selected: {_selectedIndex},
-                onSelectionChanged: (Set<int> newSelection) {
+                selected: {_currentTab},
+                onSelectionChanged: (Set<GroupTab> newSelection) {
                   setState(() {
-                    _selectedIndex = newSelection.first;
+                    _currentTab = newSelection.first;
                   });
                 },
                 style: ButtonStyle(
@@ -400,12 +418,12 @@ class _GroupScreenState extends State<GroupScreen> {
           Expanded(
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),
-              child: _buildContent(_selectedIndex, context, group),
+              child: _buildTabContent(group),
             ),
           ),
         ],
       ),
-      floatingActionButton: _selectedIndex == 1
+      floatingActionButton: _currentTab == GroupTab.members
           ? FloatingActionButton.extended(
               onPressed: () {},
               icon: const Icon(Icons.person_add),
@@ -440,6 +458,7 @@ class _GroupScreenState extends State<GroupScreen> {
     );
   }
 
+  void _handleInviteMember() {}
   Widget _buildActionButton(
     BuildContext context, {
     required IconData icon,
@@ -476,222 +495,18 @@ class _GroupScreenState extends State<GroupScreen> {
     );
   }
 
-  Widget _buildContent(int index, BuildContext context, Group group) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    switch (index) {
-      case 0:
-        return _buildDetailsTab(context, group);
-      case 1:
-        return _buildMembersTab(context, group);
-      case 2:
-        return _buildSettingsTab(context, group);
-      default:
-        return const SizedBox.shrink();
-    }
-  }
-
-  Widget _buildDetailsTab(BuildContext context, Group group) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildInfoCard(
-            context,
-            title: 'Group Information',
-            children: [
-              _buildInfoRow('Type', group.type.displayName),
-              const Divider(height: 24),
-              _buildInfoRow('Member Limit', '${group.memberLimit}'),
-              const Divider(height: 24),
-              _buildInfoRow('Current Members', '${group.memberCount}'),
-              const Divider(height: 24),
-              _buildInfoRow('Available Slots', '${group.availableSlots}'),
-              if (group.moodleGroupingId != null) ...[
-                const Divider(height: 24),
-                _buildInfoRow(
-                  'Moodle Grouping ID',
-                  '${group.moodleGroupingId}',
-                ),
-              ],
-              if (group.moodleId != null) ...[
-                const Divider(height: 24),
-                _buildInfoRow('Moodle ID', '${group.moodleId}'),
-              ],
-            ],
-          ),
-          if (group.categories.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            _buildInfoCard(
-              context,
-              title: 'Categories',
-              children: group.categories.map((category) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.label, size: 20, color: colorScheme.primary),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              category.name,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            if (category.description.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                category.description,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMembersTab(BuildContext context, Group group) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    if (group.members.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.people_outline,
-              size: 64,
-              color: colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No members yet',
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: colorScheme.onSurface,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: group.members.length,
-      itemBuilder: (context, index) {
-        final member = group.members[index];
-        return Card(
-          margin: const EdgeInsets.only(bottom: 8),
-          child: ListTile(
-            leading: CircleAvatar(
-              backgroundColor: colorScheme.primaryContainer,
-              child: Text(
-                member.userDisplayName.isNotEmpty
-                    ? member.userDisplayName[0].toUpperCase()
-                    : '?',
-                style: TextStyle(color: colorScheme.onPrimaryContainer),
-              ),
-            ),
-            title: Text(
-              member.userDisplayName.isNotEmpty
-                  ? member.userDisplayName
-                  : 'Unknown User',
-            ),
-            subtitle: Text(member.role),
-            trailing: member.isLeader
-                ? Icon(Icons.star, color: colorScheme.primary)
-                : null,
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildSettingsTab(BuildContext context, Group group) {
-    return Center(
-      child: GroupSetupFlow(
+  Widget _buildTabContent(Group group) {
+    return switch (_currentTab) {
+      GroupTab.chat => ChatTab(group: group, controller: _chatController),
+      GroupTab.details => DetailsTab(group: group),
+      GroupTab.members => MembersTab(
         group: group,
-        onComplete: () {
-          setState(() {});
-        },
+        onAddMember: _handleInviteMember,
       ),
-    );
-  }
-
-  Widget _buildInfoCard(
-    BuildContext context, {
-    required String title,
-    required List<Widget> children,
-  }) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Card(
-      elevation: 0,
-      color: colorScheme.surfaceContainerHighest.withAlpha(85),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: colorScheme.outlineVariant),
+      GroupTab.settings => SettingsTab(
+        group: group,
+        onGroupUpdated: _loadGroup,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 16),
-            ...children,
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInfoRow(String label, String value) {
-    final theme = Theme.of(context);
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        Text(
-          value,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ],
-    );
+    };
   }
 }

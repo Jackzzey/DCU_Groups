@@ -147,10 +147,6 @@ class MessageSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("You are not a member of this group.")
         return data
 
-    def create(self, validated_data):
-        request = self.context["request"]
-        return Message.objects.create(sender=request.user, **validated_data)
-
 
 class GroupChatSerializer(serializers.ModelSerializer):
     messages = serializers.SerializerMethodField()

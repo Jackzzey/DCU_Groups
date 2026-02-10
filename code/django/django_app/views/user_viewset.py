@@ -123,62 +123,56 @@ class UserViewSet(viewsets.ModelViewSet):
         )
         serializer = GroupSerializer(groups, many=True)
         return Response(serializer.data)
-    
 
-    @action(detail=False, methods=["get"], url_path=r"me/courses/(?P<course_id>[0-9]+)/assignments/(?P<assignment_id>[0-9]+)/groups")
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path=r"me/courses/(?P<course_id>[0-9]+)/assignments/(?P<assignment_id>[0-9]+)/groups",
+    )
     def assignment_groups(self, request, course_id=None, assignment_id=None, pk=None):
         user = request.user
-        academic_profile = getattr(user, "academic_profile", None)
-        moodle_id = getattr(academic_profile, "moodle_id", None)
-        firebase_uid = getattr(user, "firebase_uid", "unknown")  # safe fallback for logging
-
+        firebase_uid = getattr(user, "firebase_uid", "unknown")
         moodle_id = getattr(getattr(user, "academic_profile", None), "moodle_id", None)
         if not moodle_id:
-            logger.warning(f"User {user.firebase_uid} has no Moodle ID")
+            logger.warning(f"User {firebase_uid} has no Moodle ID")
             return Response(
                 {"detail": "Moodle ID not set for user."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         try:
-            groups = get_assignment_groups(
-                course_id=course_id,
-                assignment_id=assignment_id,
-                user_id=moodle_id,
-                is_teacher=request.user.is_staff
-                #is_teacher=True
-                ) or []
+            groups = (
+                get_assignment_groups(
+                    course_id=course_id,
+                    assignment_id=assignment_id,
+                    user_id=moodle_id,
+                    is_teacher=request.user.is_staff,
+                )
+                or []
+            )
             if not groups:
-                return Response({"detail": "groups not found."}, status=404)
-
+                return Response(
+                    {"detail": "Groups not found."}, status=status.HTTP_404_NOT_FOUND
+                )
         except ValueError as e:
             logger.warning(
                 f"Assignment not found for user {firebase_uid}, course {course_id}, assignment {assignment_id}"
             )
-            return Response({"detail": str(e)}, status=404)
-
-        
+            return Response({"detail": str(e)}, status=status.HTTP_404_NOT_FOUND)
         except RequestException as e:
-            logger.error(f"Moodle network error for user {user.firebase_uid}: {e}")
+            logger.error(f"Moodle network error for user {firebase_uid}: {e}")
             return Response(
-                {"detail": "Failed to fetch courses from Moodle."},
+                {"detail": "Failed to fetch groups from Moodle."},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
         except Exception as e:
             logger.exception(
-                f"Unexpected error fetching courses for user {user.firebase_uid}: {e}"
+                f"Unexpected error fetching groups for user {firebase_uid}: {e}"
             )
             return Response(
-                {"detail": str(e)},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                {"detail": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
-        if not groups:
-            return Response(
-                {"detail": "groups not found."}, status=status.HTTP_404_NOT_FOUND
-            )
+
         return Response({"groups": groups}, status=status.HTTP_200_OK)
-    
-
-
 
     @action(detail=False, methods=["get"], url_path=r"me/courses/(?P<course_id>[0-9]+)")
     def me_course(self, request, course_id=None):

@@ -12,6 +12,7 @@ from django_app.models import (
     WeekdayModel,
 )
 
+
 class CourseSerializer(serializers.ModelSerializer):
     class Meta:
         model = Course
@@ -20,6 +21,7 @@ class CourseSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         course, _ = Course.objects.get_or_create(**validated_data)
         return course
+
 
 class AcademicProfileSerializer(serializers.ModelSerializer):
     courses = CourseSerializer(many=True)
@@ -168,7 +170,6 @@ class UserSerializer(serializers.ModelSerializer):
     study_profile = StudyProfileSerializer()
     group_role_profile = GroupRoleProfileSerializer()
     display_name = serializers.CharField(required=True)
-    firebase_uid = serializers.CharField(read_only=True)
 
     class Meta:
         model = User
@@ -184,15 +185,18 @@ class UserSerializer(serializers.ModelSerializer):
             "group_role_profile",
         ]
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance is not None:
+            self.fields["firebase_uid"].read_only = True
+        else:
+            self.fields["firebase_uid"].required = True
+
     def create(self, validated_data):
         academic_data = validated_data.pop("academic_profile")
         study_profile_data = validated_data.pop("study_profile")
         group_role_profile_data = validated_data.pop("group_role_profile")
-        firebase_uid = self.initial_data.get("firebase_uid")
-        if not firebase_uid:
-            raise serializers.ValidationError(
-                {"firebase_uid": "This field is required."}
-            )
+        firebase_uid = validated_data.pop("firebase_uid")
 
         academic_profile = AcademicProfileSerializer().create(academic_data)
         group_role_profile = GroupRoleProfile.objects.create(**group_role_profile_data)
