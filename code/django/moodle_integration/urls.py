@@ -31,10 +31,15 @@ urlpatterns = [
 
     path("assignments/<int:course_id>/", assignments_view, name="assignments-view"),
     
+    path(
+      "courses/<int:course_id>/assignments/<int:assignment_id/groups/",
+        assignment_groups_view, 
+        name="internal-groups"
+         ),
+
     path("courses/<int:course_id>/groups/", groups_view, name="internal-groups"),
     path("courses/<int:course_id>/groupings/", courses_groupings_view, name="internal-course-groupings"),
     path("grouping/<int:grouping_id>/", grouping_view, name="internal-grouping"),
-
     #groups
     path("groups/create/", create_group_view, name="create-group"),
     path("groups/<int:group_id>/add_members/", add_members_view, name="add-members"),

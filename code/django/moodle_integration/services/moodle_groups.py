@@ -33,7 +33,32 @@ def get_course_groups(course_id: int) -> list[dict]:
     except ValueError as e:
         logger.error("Invalid JSON in groups response for course %s: %s", course_id, e)
         return []
-    
+
+def get_user_course_groups(course_id: int, user_id: int):
+    url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
+    params = {
+        "wstoken": MOODLE_TOKEN,
+        "wsfunction": "core_group_get_course_user_groups",
+        "courseid": course_id,
+        "userid": user_id,
+        "moodlewsrestformat": "json",
+    }
+    try:
+        resp = requests.get(url, params=params, timeout=10)
+        resp.raise_for_status()
+        data = resp.json()
+        logger.debug("Groups response for users course %s: %s", course_id, data)
+        if isinstance(data, list):
+            return data
+        elif isinstance(data, dict):
+            return [data]
+        return []
+    except requests.RequestException as e:
+        logger.error("Failed to fetch groups for users course %s: %s", course_id, e)
+        return []
+    except ValueError as e:
+        logger.error("Invalid JSON in groups response for users course %s: %s", course_id, e)
+        return []
 
 def get_group_members(course_id: int) -> list[dict]:
     url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"

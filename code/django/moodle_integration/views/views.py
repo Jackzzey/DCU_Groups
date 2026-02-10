@@ -36,6 +36,10 @@ def groups_view(request, course_id: int):
     return JsonResponse(get_course_groups(course_id), safe=False)
 
 @internal_only
+def assignment_groups_view(request, course_id: int, assignment_id: int):
+    return JsonResponse(get_assignment_groups(course_id, assignment_id), safe=False)
+
+@internal_only
 def courses_groupings_view(request, course_id: int):
     return JsonResponse(get_course_groupings(course_id), safe=False)
 
