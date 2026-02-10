@@ -52,8 +52,8 @@ django_tests:
     - cd code/django
     - python -m pip install --upgrade pip
     - pip install -r requirements.txt
-    - echo "$DJANGO_ENV_BASE64" | wc -c
     - echo "$DJANGO_ENV_BASE64" | base64 -d > .env
+    - echo "$DJANGO_FIREBASE_KEY_BASE64" | base64 -d > firebase-key.json
   script:
     - python manage.py migrate
     - python manage.py test
