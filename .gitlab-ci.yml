@@ -47,7 +47,7 @@ django_tests:
   stage: django_test
   image: python:3.12
   services:
-    - postgres:16
+    - db_postgres:16
   before_script:
     - cd code/django
     - python -m pip install --upgrade pip
