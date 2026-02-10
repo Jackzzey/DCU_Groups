@@ -6,21 +6,24 @@ class NavRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final destinations = Nav.screens
-        .map(
-          (screen) => NavigationRailDestination(
-            icon: Icon(screen.navIcon),
-            label: Text(screen.navLabel),
-          ),
-        )
-        .toList();
+    final destinations = Nav.screens.map((screen) {
+      return NavigationRailDestination(
+        icon: Icon(screen.navIcon),
+        label: Text(screen.navLabel),
+      );
+    }).toList();
 
-    return NavigationRail(
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-      destinations: destinations,
-      selectedIndex: Nav.getSelectedIndex(context),
-      onDestinationSelected: (index) =>
-          Nav.handleDestinationSelect(context, index, false),
+    return Hero(
+      tag: "nav-rail-hero",
+      child: Material(
+        child: NavigationRail(
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+          destinations: destinations,
+          selectedIndex: Nav.getSelectedIndex(context),
+          onDestinationSelected: (index) =>
+              Nav.handleDestinationSelect(context, index, false),
+        ),
+      ),
     );
   }
 }

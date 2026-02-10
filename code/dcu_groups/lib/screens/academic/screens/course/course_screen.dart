@@ -52,30 +52,108 @@ class _CourseScreenState extends State<CourseScreen> {
   Widget _buildHeader(MoodleResult<Map<String, dynamic>>? courseResult) {
     final colorScheme = Theme.of(context).colorScheme;
     final isLoading = courseResult == null;
-    if (courseResult == null || !courseResult.ok) {
-      dev.log(
-        "Failed to load course: ${courseResult?.error}",
-        name: "_buildHeader",
-      );
-      return Center(
+    final isError = courseResult != null && !courseResult.ok;
+    final course = courseResult?.data;
+
+    Widget content;
+    if (isError) {
+      content = Expanded(
         child: Text(
-          'Failed to load course',
-          textAlign: TextAlign.center,
+          'Failed to load course details',
           style: TextStyle(color: colorScheme.error),
         ),
       );
+    } else {
+      final title = course?['fullname'] ?? widget.courseTitle ?? 'Loading...';
+      final imageUrl = course?['courseimage'] ?? widget.courseImage ?? '';
+
+      content = Expanded(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.network(
+                imageUrl,
+                width: 80,
+                height: 80,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  width: 80,
+                  height: 80,
+                  color: colorScheme.primary.withAlpha(77),
+                  child: Icon(Icons.school, color: colorScheme.primary),
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onSurface,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (!isLoading && course != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Shortname: ${course['shortname'] ?? ''}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: colorScheme.onSurface.withAlpha(179),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Enrolled: ${course['enrolledusercount'] ?? 0} students',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: colorScheme.onSurface.withAlpha(179),
+                      ),
+                    ),
+                  ] else if (isLoading) ...[
+                    const SizedBox(height: 8),
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (!isLoading && course != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Icon(
+                  course['completed'] == true
+                      ? Icons.check_circle
+                      : Icons.circle_outlined,
+                  color: course['completed'] == true
+                      ? Colors.green
+                      : Colors.grey,
+                ),
+              ),
+          ],
+        ),
+      );
     }
-    final course = courseResult.data;
-    if (course == null) {
-      return const Center(child: Text('Course not found.'));
-    }
+
     return Hero(
       tag: "course-${widget.courseId}",
       child: Material(
         color: Colors.transparent,
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(vertical: 16),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.bottomLeft,
@@ -99,67 +177,8 @@ class _CourseScreenState extends State<CourseScreen> {
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ),
-                const SizedBox(width: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.network(
-                    course['courseimage'] ?? widget.courseImage ?? '',
-                    width: 80,
-                    height: 80,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      width: 80,
-                      height: 80,
-                      color: colorScheme.primary.withAlpha(77),
-                      child: Icon(Icons.school, color: colorScheme.primary),
-                    ),
-                  ),
-                ),
+                content,
                 const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        course['fullname'] ??
-                            widget.courseTitle ??
-                            'Loading...',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
-                        ),
-                      ),
-                      if (!isLoading) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          'Shortname: ${course['shortname'] ?? ''}',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: colorScheme.onSurface.withAlpha(179),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Enrolled: ${course['enrolledusercount'] ?? 0} students',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: colorScheme.onSurface.withAlpha(179),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (!isLoading)
-                  Icon(
-                    course['completed'] == true
-                        ? Icons.check_circle
-                        : Icons.circle_outlined,
-                    color: course['completed'] == true
-                        ? Colors.green
-                        : Colors.grey,
-                  ),
               ],
             ),
           ),

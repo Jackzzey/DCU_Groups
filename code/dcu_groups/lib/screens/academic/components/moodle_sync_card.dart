@@ -155,7 +155,6 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
     } else {
       buttonColor = colors.primary;
     }
-
     IconData iconData;
     if (_syncRequired) {
       iconData = Icons.warning_amber_rounded;
@@ -164,7 +163,6 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
     } else {
       iconData = Icons.sync;
     }
-
     String text;
     if (_isLoading) {
       text = 'Syncing...';
@@ -176,51 +174,45 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
       text = 'Sync';
     }
 
-    return FittedBox(
-      fit: BoxFit.contain,
-      child: SizedBox(
-        width: 120,
-        height: 120,
-        child: Card(
-          color: buttonColor,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: InkWell(
-            onTap: _isLoading ? null : _moodleRedirect,
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (_isLoading)
-                    SizedBox(
-                      width: 32,
-                      height: 32,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 3,
-                        valueColor: AlwaysStoppedAnimation(colors.onPrimary),
-                      ),
-                    )
-                  else
-                    Icon(iconData, size: 48, color: colors.onPrimary),
-                  const SizedBox(height: 8),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      text,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: colors.onPrimary,
-                      ),
-                      textAlign: TextAlign.center,
+    return AspectRatio(
+      aspectRatio: 1,
+      child: Material(
+        color: buttonColor,
+        borderRadius: BorderRadius.circular(12),
+        elevation: 0,
+        child: InkWell(
+          onTap: _isLoading ? null : _moodleRedirect,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.all(12.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // Icon/Loader Section
+                if (_isLoading)
+                  SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 3,
+                      valueColor: AlwaysStoppedAnimation(colors.onPrimary),
                     ),
+                  )
+                else
+                  Icon(iconData, size: 32, color: colors.onPrimary),
+                const SizedBox(height: 8),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    text,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colors.onPrimary,
+                    ),
+                    textAlign: TextAlign.center,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

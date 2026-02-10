@@ -1,5 +1,6 @@
 import 'package:dcu_groups/screens/academic/components/activity_list_item.dart';
 import 'package:dcu_groups/screens/academic/components/course_list_item.dart';
+import 'package:dcu_groups/screens/academic/components/teacher_button.dart';
 import 'package:dcu_groups/screens/dashboard/components/fade_list_view.dart';
 import 'package:dcu_groups/screens/academic/components/moodle_sync_card.dart';
 import 'package:dcu_groups/components/responsive_scaffold.dart';
@@ -113,7 +114,18 @@ class HeaderSection extends StatelessWidget {
         Expanded(
           child: Container(
             alignment: Alignment.centerRight,
-            child: AspectRatio(aspectRatio: 1, child: MoodleSyncCard()),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Flexible(
+                  child: AspectRatio(aspectRatio: 1, child: TeacherButton()),
+                ),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: AspectRatio(aspectRatio: 1, child: MoodleSyncCard()),
+                ),
+              ],
+            ),
           ),
         ),
       ],

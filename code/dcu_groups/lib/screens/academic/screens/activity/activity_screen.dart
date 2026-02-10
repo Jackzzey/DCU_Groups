@@ -7,10 +7,6 @@ import 'package:dcu_groups/services/moodle_integration/moodle_integration.dart';
 import 'package:dcu_groups/services/db/models/group.dart';
 import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card_list_item.dart';
 import 'package:go_router/go_router.dart';
-import 'package:dcu_groups/screens/dashboard/components/fade_list_view.dart';
-import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card_landscape.dart';
-import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card_list_item.dart';
-import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card_portrait.dart';
 
 class ActivityScreen extends StatefulWidget {
   final int courseId;
@@ -69,34 +65,77 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
   Widget _buildHeader(MoodleResult<Map<String, dynamic>>? assignmentResult) {
     final colorScheme = Theme.of(context).colorScheme;
-    final isLoading = assignmentResult == null;
-    if (assignmentResult != null && !assignmentResult.ok) {
-      dev.log(
-        "Failed to load assignment: ${assignmentResult.error}",
-        name: "_buildHeader",
+    final assignment = assignmentResult?.data;
+
+    Widget content;
+
+    if (assignmentResult == null) {
+      content = const Expanded(
+        child: Center(
+          child: SizedBox(
+            width: 80,
+            height: 80,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
       );
-      return Center(
+    } else if (!assignmentResult.ok ||
+        assignment == null ||
+        assignment.isEmpty) {
+      content = Expanded(
         child: Text(
-          'Failed to load assignment',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: colorScheme.error),
+          assignmentResult.error ?? 'Assignment not found',
+          style: TextStyle(
+            color: colorScheme.error,
+            fontWeight: FontWeight.w500,
+          ),
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+    } else {
+      content = Expanded(
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.network(
+                assignment['courseimage'] ?? '',
+                width: 80,
+                height: 80,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  width: 80,
+                  height: 80,
+                  color: colorScheme.primary.withAlpha(77),
+                  child: Icon(Icons.school, color: colorScheme.primary),
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                assignment['name'] ?? 'Untitled Assignment',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurface,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
       );
     }
-    if (assignmentResult == null) {
-      return Center(child: CircularProgressIndicator());
-    }
-    final assignment = assignmentResult.data;
-    if (assignment == null || assignment.isEmpty) {
-      return const Center(child: Text('Assignment not found found.'));
-    }
+
     return Hero(
       tag: "assignment-${widget.assignmentId}",
       child: Material(
         color: Colors.transparent,
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.bottomLeft,
@@ -117,33 +156,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   color: colorScheme.primary,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
-                const SizedBox(width: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.network(
-                    assignment['courseimage'] ?? '',
-                    width: 80,
-                    height: 80,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                      width: 80,
-                      height: 80,
-                      color: colorScheme.primary.withAlpha(77),
-                      child: Icon(Icons.school, color: colorScheme.primary),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Text(
-                    assignment['name'] ?? 'Loading...',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                    ),
-                  ),
-                ),
+                const SizedBox(width: 4),
+                content,
               ],
             ),
           ),
@@ -240,7 +254,6 @@ class _ActivityScreenState extends State<ActivityScreen> {
           subtitle: Text('Group ID: $groupId'),
           leading: const Icon(Icons.group),
           onTap: () {
-            // Optional: navigate to group details
             dev.log('Tapped on group $groupName (ID: $groupId)');
           },
         );
@@ -317,60 +330,107 @@ class _ActivityScreenState extends State<ActivityScreen> {
                                 ),
                           ),
                           const Spacer(),
+                          Hero(
+                            tag:
+                                "/course/${widget.courseId}/assignment/${widget.assignmentId}/user-groups",
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                onTap: () {
+                                  GoRouter.of(context).push(
+                                    "/course/${widget.courseId}/assignment/${widget.assignmentId}/user-groups",
+                                  );
+                                },
+                                borderRadius: BorderRadius.circular(8),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'View All',
+                                        style: TextStyle(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.primary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.arrow_forward,
+                                        size: 18,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.primary,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
                     Expanded(
                       flex: 2,
-                      child:
-                          FutureBuilder<
-                            MoodleResult<List<Map<String, dynamic>>>
-                          >(
-                            future: _groupsFuture,
-                            builder: (context, groupSnapshot) {
-                              if (groupSnapshot.connectionState !=
-                                  ConnectionState.done) {
-                                return const Center(
-                                  child: CircularProgressIndicator(),
-                                );
-                              }
-                              if (snapshot.hasError) {
-                                dev.log(
-                                  'Error fetching groups: ${groupSnapshot.error}',
-                                  name: 'GroupScreen',
-                                );
-                                return Center(
-                                  child: Text('Error loading groups'),
-                                );
-                              }
+                      child: FutureBuilder<MoodleResult<List<Map<String, dynamic>>>>(
+                        future: _groupsFuture,
+                        builder: (context, groupSnapshot) {
+                          if (groupSnapshot.connectionState !=
+                              ConnectionState.done) {
+                            return const Center(
+                              child: CircularProgressIndicator(),
+                            );
+                          }
+                          if (snapshot.hasError) {
+                            dev.log(
+                              'Error fetching groups: ${groupSnapshot.error}',
+                              name: 'GroupScreen',
+                            );
+                            return Center(child: Text('Error loading groups'));
+                          }
 
-                              final groups = groupSnapshot.data?.data ?? [];
-                              if (groups.isEmpty) {
-                                return const Center(
-                                  child: Text('No group found'),
-                                );
-                              }
-                              dev.log("$groups", name:"ActivityScreen:groups");
+                          final groups = groupSnapshot.data?.data ?? [];
+                          if (groups.isEmpty) {
+                            return const Center(child: Text('No group found'));
+                          }
+                          dev.log("$groups", name: "ActivityScreen:groups");
 
-                              return Align(
-                                alignment: Alignment.topCenter,
-                                child: LayoutBuilder(
-                                  builder: (context, contstraints) {
-                                    return VerticalFadeListView(
-                                      width: contstraints.maxWidth / 2,
-                                      children: groups
-                                          .map(
-                                            (groupData) => GroupCardListItem(
-                                              group: Group.fromMoodleJson(groupData),
+                          return Align(
+                            alignment: Alignment.topCenter,
+                            child: LayoutBuilder(
+                              builder: (context, contstraints) {
+                                return VerticalFadeListView(
+                                  width: contstraints.maxWidth / 2,
+                                  children: groups
+                                      .map(
+                                        (groupData) => Hero(
+                                          tag:
+                                              "/course/${widget.courseId}/assignment/${widget.assignmentId}/user-groups",
+                                          child: GroupCardListItem(
+                                            group: Group.fromMoodleJson(
+                                              groupData,
                                             ),
-                                          )
-                                          .toList(),
-                                    );
-                                  },
-                                ),
-                              );
-                            },
-                          ),
+                                            onTapOverride: (context, group) {
+                                              GoRouter.of(context).push(
+                                                "/course/${widget.courseId}/assignment/${widget.assignmentId}/user-groups",
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                      )
+                                      .toList(),
+                                );
+                              },
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   ],
                 );
