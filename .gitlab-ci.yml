@@ -1,5 +1,7 @@
 stages:
-  - test
+  - quality_test
+  - flutter_test
+  - django_test
   - deploy
 
 variables:
@@ -8,7 +10,7 @@ variables:
 
 # Code quality
 code_quality:
-  stage: test
+  stage: quality_test
   image: "ghcr.io/cirruslabs/flutter:stable"
   before_script:
     - cd $PROJECT_DIR
@@ -22,7 +24,7 @@ code_quality:
 
 # Flutter tests
 test:
-  stage: test
+  stage: flutter_test
   image: "ghcr.io/cirruslabs/flutter:stable"
   before_script:
     - cd $PROJECT_DIR
@@ -39,6 +41,26 @@ test:
       - $PROJECT_DIR/coverage
     reports:
       junit: $PROJECT_DIR/report.xml
+
+# Django tests
+django_tests:
+  stage: django_test
+  image: python:3.12
+  services:
+    - postgres:16
+  variables:
+    POSTGRES_DB: dcu_groups
+    POSTGRES_USER: dcu_groups_user
+    POSTGRES_PASSWORD: test1234!#
+  before_script:
+    - cd code/django
+    - python -m pip install --upgrade pip
+    - pip install -r requirements.txt
+    - echo "$DJANGO_ENV_BASE64" | base64 -d > .env
+    - echo "$DJANGO_FIREBASE_KEY_BASE64" | base64 -d > firebase-key.json
+  script:
+    - python manage.py migrate
+    - python manage.py test
 
 # Deploy (Firebase)
 deploy:

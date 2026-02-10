@@ -3,3 +3,5 @@ venv/
 *.pyc
 __pycache__/
 .env
+env.b64
+firebase-key.b64
