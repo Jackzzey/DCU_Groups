@@ -7,10 +7,17 @@ import 'dart:developer' as dev;
 mixin GroupCard {
   Group get group;
 
+  void Function(BuildContext, Group)? get onTapOverride => null;
+
   void onCardClick(BuildContext context) {
-    if (group.id != null) {
-      GoRouter.of(context).push('/group/${group.id}');
+    if (onTapOverride != null) {
+      dev.log("onTapOverride() called", name: "onCardClick");
+      onTapOverride!(context, group);
+      return;
     }
+    if (group.id == null) return;
+
+    GoRouter.of(context).push('/group/${group.id}');
   }
 
   Future<GroupRole> getGroupRole() async {
@@ -26,7 +33,10 @@ mixin GroupCard {
       return GroupRole.member;
     }
 
-    dev.log("Current user UID: ${currentUser.firebaseUid}", name: "getGroupRole");
+    dev.log(
+      "Current user UID: ${currentUser.firebaseUid}",
+      name: "getGroupRole",
+    );
 
     final memberEntry = group.members
         .where((m) => m.userId == currentUser.firebaseUid)

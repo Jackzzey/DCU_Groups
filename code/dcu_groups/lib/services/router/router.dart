@@ -2,6 +2,8 @@ import 'package:dcu_groups/flows/group_setup/group_setup_flow.dart';
 import 'package:dcu_groups/flows/user_setup/user_setup_flow.dart';
 import 'package:dcu_groups/screens/academic/academic_screen.dart';
 import 'package:dcu_groups/screens/academic/screens/activity/activity_screen.dart';
+import 'package:dcu_groups/screens/academic/screens/activity/screens/academic_teacher_group_page.dart';
+import 'package:dcu_groups/screens/academic/screens/activity/screens/academic_user_group_page.dart';
 import 'package:dcu_groups/screens/academic/screens/course/course_screen.dart';
 import 'package:dcu_groups/screens/dashboard/dashboard_screen.dart';
 import 'package:dcu_groups/screens/group/group_screen.dart';
@@ -36,6 +38,14 @@ final router = GoRouter(
     GoRoute(
       path: '/academia',
       builder: (context, state) => const AcademicScreen(),
+      routes: [
+        GoRoute(
+          path: '/teacher-setup',
+          builder: (context, state) {
+            return TeacherGroupSetupPage();
+          },
+        ),
+      ],
     ),
     GoRoute(
       path: '/user/setup',
@@ -84,6 +94,22 @@ final router = GoRouter(
               assignmentId: assignmentId,
             );
           },
+          routes: [
+            GoRoute(
+              path: 'user-groups',
+              name: 'user-groups',
+              builder: (context, state) {
+                final courseId = int.parse(state.pathParameters['courseId']!);
+                final assignmentId = int.parse(
+                  state.pathParameters['assignmentId']!,
+                );
+                return UserGroupsPage(
+                  courseId: courseId,
+                  assignmentId: assignmentId,
+                );
+              },
+            ),
+          ],
         ),
       ],
     ),

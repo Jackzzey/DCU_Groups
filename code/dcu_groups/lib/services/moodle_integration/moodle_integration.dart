@@ -142,8 +142,8 @@ class MoodleService {
     }, name: 'MoodleIntegration:getUserCourse');
   }
 
-  Future<MoodleResult<List<dynamic>>> getUserCourses() async {
-    return _wrap<List<dynamic>>(() async {
+  Future<MoodleResult<List<Map<String, dynamic>>>> getUserCourses() async {
+    return _wrap<List<Map<String, dynamic>>>(() async {
       final idToken = await auth.getIdToken();
       final response = await server.get(
         "/api/users/me/courses",
@@ -158,9 +158,15 @@ class MoodleService {
       if (!response.ok || data == null) {
         throw Exception(response.message ?? 'Failed to fetch courses');
       }
-      if (data is List) return data;
-      if (data is Map) return [data];
-      return [];
+      if (data is List) {
+        return data.map((item) => item as Map<String, dynamic>).toList();
+      }
+      if (data is Map<String, dynamic>) {
+        return [data];
+      }
+      throw Exception(
+        'Expected list or object but received ${data.runtimeType}',
+      );
     }, name: 'MoodleIntegration:getUserCourses');
   }
 
@@ -186,9 +192,10 @@ class MoodleService {
           'Expected course object but received ${data.runtimeType}',
         );
       }
-      if (!data.containsKey('assignments') || data['assignments'] == null) {
-        data['assignments'] = [];
-      }
+      final rawAssignments = data['assignments'] as List? ?? [];
+      data['assignments'] = rawAssignments
+          .map((e) => e as Map<String, dynamic>)
+          .toList();
       return data;
     }, name: 'MoodleIntegration:getUserCourseWithAssignments');
   }
@@ -334,7 +341,8 @@ class MoodleIntegration {
     return _instance.getUserCourse(courseId: courseId);
   }
 
-  static Future<MoodleResult<List<dynamic>>> getUserCourses() async {
+  static Future<MoodleResult<List<Map<String, dynamic>>>>
+  getUserCourses() async {
     return _instance.getUserCourses();
   }
 

@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 
 class Nav {
   const Nav();
-  static final List<ScreenInfo> screens =  [
+  static final List<ScreenInfo> screens = [
     DashboardScreen.info,
     AcademicScreen.info,
     SettingsScreen.info,
@@ -14,11 +14,11 @@ class Nav {
     return GoRouter.of(context).routeInformationProvider.value.uri.path;
   }
 
-  static int getSelectedIndex(BuildContext context) {
+  static int? getSelectedIndex(BuildContext context) {
     int result = Nav.screens.indexWhere(
       (screen) => screen.routeName == Nav.getCurrentPath(context),
     );
-    int index = result >= 0 ? result : 0;
+    int? index = result >= 0 ? result : null;
     return index;
   }
 

@@ -566,11 +566,14 @@ void main() {
       expect(result.data?.first['id'], equals(singleCourse['id']));
     });
 
-    test('3. returns empty list if data is unexpected type', () async {
+    test('3. returns error if data is unexpected type (String)', () async {
       stubCoursesGet(ApiResponse.success("unexpected string data"));
       final result = await moodleService.getUserCourses();
-      expect(result.ok, isTrue);
-      expect(result.data, isEmpty);
+      expect(result.ok, isFalse);
+      expect(
+        result.error,
+        contains('Expected list or object but received String'),
+      );
     });
 
     test('4. returns error when server response is not ok', () async {
@@ -604,12 +607,15 @@ void main() {
       expect(result.data, hasLength(1));
       expect(result.data![0]['id'], equals(singleCourse['id']));
     });
-    test('7. returns empty list when API returns unexpected type', () async {
-      stubCoursesGet(ApiResponse.success("Success, but no data here"));
-      final result = await moodleService.getUserCourses();
-      expect(result.ok, isTrue);
-      expect(result.data, isEmpty);
-    });
+    test(
+      '7. returns error when API returns null or empty unexpected type',
+      () async {
+        stubCoursesGet(ApiResponse.success(null));
+        final result = await moodleService.getUserCourses();
+        expect(result.ok, isFalse);
+        expect(result.error, contains('Failed to fetch courses'));
+      },
+    );
     test('8. returns error when response is ok but data is null', () async {
       stubCoursesGet(ApiResponse.success(null));
       final result = await moodleService.getUserCourses();

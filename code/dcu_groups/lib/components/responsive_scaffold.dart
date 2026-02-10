@@ -32,7 +32,7 @@ class ResponsiveScaffold extends StatelessWidget {
                 Expanded(child: body),
               ],
             )
-          : body,
+          : Material(child: body),
       floatingActionButton: showFab
           ? FloatingActionButton(
               onPressed: () {},

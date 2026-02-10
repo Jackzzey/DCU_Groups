@@ -8,7 +8,9 @@ import 'package:flutter/material.dart';
 class GroupCardListItem extends StatefulWidget with GroupCard {
   @override
   final Group group;
-  const GroupCardListItem({super.key, required this.group});
+  @override
+  final void Function(BuildContext, Group)? onTapOverride;
+  const GroupCardListItem({super.key, required this.group, this.onTapOverride});
 
   @override
   State<GroupCardListItem> createState() => _GroupCardListItemState();
@@ -89,9 +91,12 @@ class _GroupCardListItemState extends State<GroupCardListItem> {
                                           cardConstraints.maxHeight * 0.08,
                                         ),
                                         child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(8),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
                                           child: AsyncImage(
-                                            url: "https://picsum.photos/200/300?group=${widget.group.id}",
+                                            url:
+                                                "https://picsum.photos/200/300?group=${widget.group.id}",
                                           ),
                                         ),
                                       ),
@@ -99,14 +104,17 @@ class _GroupCardListItemState extends State<GroupCardListItem> {
                                     Expanded(
                                       child: Padding(
                                         padding: EdgeInsets.symmetric(
-                                          vertical: cardConstraints.maxHeight * 0.1,
-                                          horizontal: cardConstraints.maxHeight * 0.15,
+                                          vertical:
+                                              cardConstraints.maxHeight * 0.1,
+                                          horizontal:
+                                              cardConstraints.maxHeight * 0.15,
                                         ),
                                         child: FittedBox(
                                           fit: BoxFit.scaleDown,
                                           alignment: Alignment.centerLeft,
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Text(
@@ -139,25 +147,39 @@ class _GroupCardListItemState extends State<GroupCardListItem> {
                                           future: _roleFuture,
                                           initialData: GroupRole.member,
                                           builder: (context, snapshot) {
-                                            final role = snapshot.data ?? GroupRole.member;
+                                            final role =
+                                                snapshot.data ??
+                                                GroupRole.member;
                                             return Column(
-                                              mainAxisAlignment: MainAxisAlignment.center,
-                                              crossAxisAlignment: CrossAxisAlignment.end,
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.end,
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 Flexible(
                                                   child: FittedBox(
                                                     fit: BoxFit.scaleDown,
-                                                    child: GroupRoleBadge(role: role),
+                                                    child: GroupRoleBadge(
+                                                      role: role,
+                                                    ),
                                                   ),
                                                 ),
                                                 SizedBox(
-                                                  height: cardConstraints.maxHeight * 0.05,
+                                                  height:
+                                                      cardConstraints
+                                                          .maxHeight *
+                                                      0.05,
                                                 ),
                                                 Flexible(
                                                   child: CardActions(
-                                                    currentSize: widget.group.members.length,
-                                                    maxSize: widget.group.memberLimit,
+                                                    currentSize: widget
+                                                        .group
+                                                        .members
+                                                        .length,
+                                                    maxSize: widget
+                                                        .group
+                                                        .memberLimit,
                                                   ),
                                                 ),
                                               ],
@@ -197,7 +219,8 @@ class _GroupCardListItemState extends State<GroupCardListItem> {
                                           child: Icon(
                                             Icons.arrow_forward_ios_rounded,
                                             size: 14,
-                                            color: colorScheme.onSurface.withAlpha(220),
+                                            color: colorScheme.onSurface
+                                                .withAlpha(220),
                                           ),
                                         ),
                                       ),
