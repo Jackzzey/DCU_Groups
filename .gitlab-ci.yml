@@ -47,7 +47,8 @@ django_tests:
   stage: django_test
   image: python:3.12
   services:
-    - db_postgres:16
+    - name: postgres:16
+      alias: db_postgres
   before_script:
     - cd code/django
     - python -m pip install --upgrade pip
