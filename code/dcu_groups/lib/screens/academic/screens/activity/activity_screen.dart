@@ -3,6 +3,9 @@ import 'package:dcu_groups/services/auth/auth.dart';
 import 'package:dcu_groups/services/moodle_integration/moodle_result.dart';
 import 'package:flutter/material.dart';
 import 'package:dcu_groups/services/moodle_integration/moodle_integration.dart';
+import 'package:dcu_groups/services/db/models/group.dart';
+import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card_list_item.dart';
+import 'package:go_router/go_router.dart';
 
 class ActivityScreen extends StatefulWidget {
   final int courseId;
@@ -302,7 +305,21 @@ class _ActivityScreenState extends State<ActivityScreen> {
                           return const Center(child: Text('No group found'));
                         }
 
-                        return Expanded(child: _buildGroups(groups));
+                        //return Expanded(child: _buildGroups(groups));
+                        return ListView(
+                          children: groups
+                              .map(
+                                (groupData) => GroupCardListItem(
+                                  group: Group.fromJson(groupData),
+                                  // onTap: () {
+                                  //   GoRouter.of(context).push(
+                                  //     '/course/${widget.courseId}/assignment/${widget.assignmentId}/group/${groupData['id']}',
+                                  //   );
+                                  //},
+                                ),
+                              )
+                              .toList(),
+                        );
                       },
                     ),
                   ],

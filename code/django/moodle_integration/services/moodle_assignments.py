@@ -2,6 +2,8 @@ import requests
 import logging
 from django.conf import settings
 from .moodle_user_and_courses import get_users_courses
+from .moodle_groups import get_course_groups, get_user_course_groups, get_user_course_groups
+from .moodle_groupings import get_grouping
 
 logger = logging.getLogger(__name__)
 
@@ -69,3 +71,52 @@ def get_users_courses_with_assignments(user_id: int) -> list[dict]:
         course["assignments"] = course_assignments or []
         result.append(course)
     return result
+
+def get_assignment(course_id, assignment_id):
+    assignments = get_assignments(course_id=course_id)
+    assignment_id = int(assignment_id)
+
+    logger.debug(f"Assignments for course {course_id}: {assignments}")
+    for assignment in assignments:
+        if assignment["id"] == assignment_id:
+            return assignment
+    raise ValueError("Assignment not found")
+
+def get_assignment_groups(course_id, assignment_id, user_id, is_teacher=True):
+    
+    assignment = get_assignment(course_id=course_id, assignment_id=assignment_id)
+    groupmode = assignment.get("groupmode", 0)
+    groupingid = assignment.get("groupingid", 0)
+
+    logger.debug(f"Assignment: {assignment}")
+    logger.debug(f"groupmode: {groupmode}, groupingid: {groupingid}")
+    
+
+
+
+    # if groupmode == 0:
+    #     return [{"id": 0, "name": "Individual"}]
+    
+    if groupingid:
+        groups = get_grouping(groupingid)
+    else:
+        groups = get_course_groups(course_id)
+
+    if isinstance(groups, dict) and "groups" in groups:
+        groups_list = groups["groups"]
+    else:
+        groups_list = groups or []
+
+    logger.debug(f"Returning groups for assignment {assignment_id}: {groups}")
+    
+    if not is_teacher:
+        return groups_list
+    
+    user_groups = get_user_course_groups(course_id, user_id)
+    if not user_groups or any("exception" in g for g in user_groups):
+        logger.warning("Failed to fetch user groups for Moodle user %s: %s", user_id, user_groups)
+        return []
+    user_groups_list = user_groups.get("groups", []) if isinstance(user_groups, dict) else []
+    user_group_ids = {g["id"] for g in user_groups_list if "id" in g}
+
+    return [g for g in groups if g.get("id") in user_group_ids]
