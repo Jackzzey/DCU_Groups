@@ -6,6 +6,10 @@ import 'package:dcu_groups/services/moodle_integration/moodle_integration.dart';
 import 'package:dcu_groups/services/db/models/group.dart';
 import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card_list_item.dart';
 import 'package:go_router/go_router.dart';
+import 'package:dcu_groups/screens/dashboard/components/fade_list_view.dart';
+import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card_landscape.dart';
+import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card_list_item.dart';
+import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card_portrait.dart';
 
 class ActivityScreen extends StatefulWidget {
   final int courseId;
@@ -304,22 +308,37 @@ class _ActivityScreenState extends State<ActivityScreen> {
                         if (groups.isEmpty) {
                           return const Center(child: Text('No group found'));
                         }
+                        return Expanded(child: _buildGroups(groups));
 
-                        //return Expanded(child: _buildGroups(groups));
-                        return ListView(
-                          children: groups
-                              .map(
-                                (groupData) => GroupCardListItem(
-                                  group: Group.fromJson(groupData),
-                                  // onTap: () {
-                                  //   GoRouter.of(context).push(
-                                  //     '/course/${widget.courseId}/assignment/${widget.assignmentId}/group/${groupData['id']}',
-                                  //   );
-                                  //},
-                                ),
-                              )
-                              .toList(),
-                        );
+                        // return HorizontalFadeListView(
+                        //   height: 150,
+                        //   padding: const EdgeInsets.symmetric(
+                        //     horizontal: 8,
+                        //     vertical: 4,
+                        //   ),
+                        //   children: [
+                        //     ...groups.map(
+                        //       (groupData) => GroupCardLandscape(
+                        //         group: Group.fromJson(groupData),
+                        //       ),
+                        //     ),
+                        //   ],
+                        // );
+
+                        // return ListView(
+                        //   children: groups
+                        //       .map(
+                        //         (groupData) => GroupCardListItem(
+                        //           group: Group.fromJson(groupData),
+                        //           // onTap: () {
+                        //           //   GoRouter.of(context).push(
+                        //           //     '/course/${widget.courseId}/assignment/${widget.assignmentId}/group/${groupData['id']}',
+                        //           //   );
+                        //           //},
+                        //         ),
+                        //       )
+                        //       .toList(),
+                        // );
                       },
                     ),
                   ],
