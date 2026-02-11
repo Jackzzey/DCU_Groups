@@ -265,7 +265,7 @@ class MoodleService {
       throw Exception(
         'Unexpected data format received from server (${response.statusCode})',
       );
-    }, name: 'MoodleIntegration:getAssignmentGroups');
+    }, name: 'MoodleIntegration:createOrFetchServerGroups');
   }
 
   Future<MoodleResult<List<Map<String, dynamic>>>> getAssignmentGroups({
