@@ -60,7 +60,17 @@ django_tests:
     - echo "$DJANGO_FIREBASE_KEY_BASE64" | base64 -d > firebase-key.json
   script:
     - python manage.py migrate
-    - python manage.py test
+    - python -m coverage run manage.py test
+    - python -m coverage report
+    - python -m coverage html
+  coverage: '/TOTAL\s+\d+\s+\d+\s+(\d+\%)/'
+  artifacts:
+    name: coverage
+    when: always
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: $PROJECT_DIR/coverage.xml
 
 # Deploy (Firebase)
 deploy:

@@ -1,8 +1,8 @@
 import 'package:dcu_groups/components/async_image.dart';
 import 'package:dcu_groups/services/db/models/group.dart';
-import 'package:dcu_groups/screens/dashboard/components/group_cards/card_actions.dart';
-import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card.dart';
-import 'package:dcu_groups/screens/dashboard/components/group_cards/group_role_badge.dart';
+import 'package:dcu_groups/components/group_cards/card_actions.dart';
+import 'package:dcu_groups/components/group_cards/group_card.dart';
+import 'package:dcu_groups/components/group_cards/group_role_badge.dart';
 import 'package:flutter/material.dart';
 
 class GroupCardLandscape extends StatefulWidget with GroupCard {
@@ -45,7 +45,7 @@ class _GroupCardLandscapeState extends State<GroupCardLandscape> {
                     initialData: GroupRole.member,
                     builder: (context, snapshot) {
                       return GroupCardImageHeader(
-                        groupId: widget.group.id.toString(),
+                        groupId: widget.group.id!,
                         role: snapshot.data ?? GroupRole.member,
                       );
                     },
@@ -111,7 +111,7 @@ class _GroupCardContainer extends StatelessWidget {
 }
 
 class GroupCardImageHeader extends StatelessWidget {
-  final String groupId;
+  final int groupId;
   final GroupRole? role;
 
   const GroupCardImageHeader({
@@ -132,7 +132,11 @@ class GroupCardImageHeader extends StatelessWidget {
         ),
         if (role != null)
           Positioned(top: 8, left: 8, child: GroupRoleBadge(role: role!)),
-        const Positioned(top: 8, right: 8, child: CardActions()),
+        Positioned(
+          top: 8,
+          right: 8,
+          child: CardActions(groupId: groupId, inGroup: role != null),
+        ),
       ],
     );
   }

@@ -23,7 +23,6 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
   final _formKey = GlobalKey<FormState>();
 
   late final TextEditingController _nameController;
-  late final TextEditingController _moodleIdController;
   late final TextEditingController _memberLimitController;
 
   @override
@@ -32,11 +31,6 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
     final group = widget.notifier.group;
 
     _nameController = TextEditingController(text: group?.name ?? '');
-    _moodleIdController = TextEditingController(
-      text: group?.moodleGroupingId != null
-          ? group!.moodleGroupingId.toString()
-          : '',
-    );
     _memberLimitController = TextEditingController(
       text: (group?.memberLimit ?? 50).toString(),
     );
@@ -45,21 +39,15 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
   @override
   void dispose() {
     _nameController.dispose();
-    _moodleIdController.dispose();
     _memberLimitController.dispose();
     super.dispose();
   }
 
   void _syncToNotifier() {
     final name = _nameController.text.trim();
-    final moodleId = int.tryParse(_moodleIdController.text.trim());
     final memberLimit = int.tryParse(_memberLimitController.text.trim()) ?? 50;
 
-    widget.notifier.update(
-      name: name,
-      memberLimit: memberLimit,
-      moodleGroupingId: moodleId,
-    );
+    widget.notifier.update(name: name, memberLimit: memberLimit);
 
     setState(() {});
   }
@@ -167,7 +155,7 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
 
                           DropdownButtonFormField<GroupType>(
                             initialValue:
-                                currentGroup?.type ?? GroupType.academic,
+                                currentGroup?.type ?? GroupType.regular,
                             decoration: InputDecoration(
                               labelText: 'Group Type',
                               border: OutlineInputBorder(
@@ -178,12 +166,15 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
                                 color: colors.primary,
                               ),
                             ),
-                            items: GroupType.values.map((type) {
-                              return DropdownMenuItem(
-                                value: type,
-                                child: Text(type.displayName),
-                              );
-                            }).toList(),
+                            items: GroupType.values
+                                .where((t) => t != GroupType.academic)
+                                .map((type) {
+                                  return DropdownMenuItem(
+                                    value: type,
+                                    child: Text(type.displayName),
+                                  );
+                                })
+                                .toList(),
                             onChanged: (value) {
                               if (value != null) {
                                 widget.notifier.update(type: value);
@@ -283,25 +274,6 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
                           ),
                           const SizedBox(height: 24),
 
-                          TextFormField(
-                            controller: _moodleIdController,
-                            keyboardType: TextInputType.number,
-                            onChanged: (_) => _syncToNotifier(),
-                            decoration: InputDecoration(
-                              labelText: 'Moodle Grouping ID (Optional)',
-                              hintText: 'Enter numerical ID from Moodle',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              prefixIcon: Icon(
-                                Icons.school_outlined,
-                                color: colors.primary,
-                              ),
-                            ),
-                            style: TextStyle(color: colors.onSurface),
-                          ),
-                          const SizedBox(height: 32),
-
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
@@ -342,7 +314,7 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: (_nameController.text.isNotEmpty)
-                      ? _handleContinue
+                      ? widget.onNext
                       : null,
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),

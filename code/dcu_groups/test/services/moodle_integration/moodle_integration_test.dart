@@ -516,7 +516,7 @@ void main() {
       when(mockAuth.getIdToken()).thenAnswer((_) async => mockToken);
       when(
         mockServer.get(
-          "/api/users/me/courses",
+          "/api/users/me/courses/",
           headers: anyNamed('headers'),
           base: BaseUrl.server,
         ),
@@ -546,7 +546,7 @@ void main() {
       );
       verify(
         mockServer.get(
-          "/api/users/me/courses",
+          "/api/users/me/courses/",
           headers: argThat(
             containsPair('Authorization', 'Bearer $mockToken'),
             named: 'headers',

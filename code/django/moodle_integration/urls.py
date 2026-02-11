@@ -27,9 +27,9 @@ urlpatterns = [
     path("assignments/<int:course_id>/", assignments_view, name="assignments-view"),
     
     path(
-      "courses/<int:course_id>/assignments/<int:assignment_id/groups/",
+      "courses/<int:course_id>/assignments/<int:assignment_id>/groups/",
         assignment_groups_view, 
-        name="internal-groups"
+        name="assigments-internal-groups"
          ),
 
     path("courses/<int:course_id>/groups/", course_groups_view, name="internal-groups"),

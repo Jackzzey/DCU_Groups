@@ -231,6 +231,43 @@ class MoodleService {
     }, name: 'MoodleIntegration:getUserCourseAssignment');
   }
 
+  Future<MoodleResult<List<Map<String, dynamic>>>> createOrFetchServerGroups({
+    required int courseId,
+    required int assignmentId,
+  }) {
+    return _wrap<List<Map<String, dynamic>>>(() async {
+      final idToken = await auth.getIdToken();
+      final response = await server.get(
+        "/api/users/me/courses/$courseId/assignments/$assignmentId/groups/fetch_or_create",
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $idToken',
+        },
+        base: BaseUrl.server,
+      );
+      final data = response.data;
+      dev.log('Groups response: ${response.data}');
+      if (!response.ok || data == null) {
+        throw Exception(response.message ?? "Failed to fetch groups");
+      }
+      if (response.statusCode == 200) {
+        if (data is Map<String, dynamic> && data.containsKey('groups')) {
+          return (data['groups'] as List).cast<Map<String, dynamic>>();
+        } else if (data is List) {
+          return data.cast<Map<String, dynamic>>();
+        }
+        throw Exception('Unexpected data format from server');
+      } else if (response.statusCode == 404) {
+        throw Exception('Assignment not found');
+      } else if (response.statusCode == 502) {
+        throw Exception('Failed to fetch groups from Moodle');
+      }
+      throw Exception(
+        'Unexpected data format received from server (${response.statusCode})',
+      );
+    }, name: 'MoodleIntegration:createOrFetchServerGroups');
+  }
+
   Future<MoodleResult<List<Map<String, dynamic>>>> getAssignmentGroups({
     required int courseId,
     required int assignmentId,
@@ -356,6 +393,17 @@ class MoodleIntegration {
     required int assignmentId,
   }) async {
     return _instance.getUserCourseAssignment(
+      courseId: courseId,
+      assignmentId: assignmentId,
+    );
+  }
+
+  static Future<MoodleResult<List<Map<String, dynamic>>>>
+  createOrFetchServerGroups({
+    required int courseId,
+    required int assignmentId,
+  }) {
+    return _instance.createOrFetchServerGroups(
       courseId: courseId,
       assignmentId: assignmentId,
     );

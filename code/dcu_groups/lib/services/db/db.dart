@@ -212,7 +212,7 @@ class GroupDatabaseService {
 
   Future<bool> leaveGroup(int groupId) async {
     final response = await server.post<dynamic>(
-      '/api/groups/$groupId/leave/',
+      '/api/groups/$groupId/leave_group/',
       {},
       headers: await _getHeaders(),
       base: BaseUrl.server,

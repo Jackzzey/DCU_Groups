@@ -198,30 +198,6 @@ class Group {
     );
     return group;
   }
-  factory Group.fromMoodleJson(Map<String, dynamic> json) {
-    if (json['members'] == null) throw Exception("members must not be null");
-    final group = Group(
-      name: json['name']?.toString() ?? '',
-      type: GroupType.academic,
-      categories: [],
-      memberLimit: json['member_limit'] as int? ?? 50,
-      moodleGroupingId: json['moodle_grouping_id'],
-      moodleId: json['id'] as int?,
-      leaderId: json['leader'] as int?,
-      createdAt: DateTime.now(),
-      members: // need to ensure specific req format need to fetch from server if possible
-          (json['members'] as List<dynamic>?)
-              ?.map((m) => Membership.fromJson(m))
-              .toList() ??
-          [],
-      memberCount: json['member_count'] as int?,
-    );
-    dev.log(
-      'Group fromMoodleJson: $json => ${group.toJson().toString()}',
-      name: 'GroupModel',
-    );
-    return group;
-  }
 
   Group copyWith({
     int? id,

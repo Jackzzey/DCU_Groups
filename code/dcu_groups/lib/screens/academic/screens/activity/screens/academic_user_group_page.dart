@@ -5,8 +5,7 @@ import 'package:dcu_groups/services/moodle_integration/moodle_result.dart';
 import 'package:flutter/material.dart';
 import 'package:dcu_groups/services/moodle_integration/moodle_integration.dart';
 import 'package:dcu_groups/services/db/models/group.dart';
-import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card_list_item.dart';
-import 'package:go_router/go_router.dart';
+import 'package:dcu_groups/components/group_cards/group_card_list_item.dart';
 
 class UserGroupsPage extends StatefulWidget {
   final int courseId;
@@ -272,12 +271,8 @@ class _UserGroupsPageState extends State<UserGroupsPage>
               : constraints.maxWidth,
           children: groups
               .map(
-                (groupData) => GroupCardListItem(
-                  group: Group.fromMoodleJson(groupData),
-                  onTapOverride: (context, group) {
-                    GoRouter.of(context).push('/group/${group.id}}');
-                  },
-                ),
+                (groupData) =>
+                    GroupCardListItem(group: Group.fromJson(groupData)),
               )
               .toList(),
         );
