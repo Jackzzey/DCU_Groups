@@ -1,8 +1,8 @@
 import 'package:dcu_groups/components/async_image.dart';
 import 'package:dcu_groups/services/db/models/group.dart';
-import 'package:dcu_groups/screens/dashboard/components/group_cards/card_actions.dart';
-import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card.dart';
-import 'package:dcu_groups/screens/dashboard/components/group_cards/group_role_badge.dart';
+import 'package:dcu_groups/components/group_cards/card_actions.dart';
+import 'package:dcu_groups/components/group_cards/group_card.dart';
+import 'package:dcu_groups/components/group_cards/group_role_badge.dart';
 import 'package:flutter/material.dart';
 
 class GroupCardListItem extends StatefulWidget with GroupCard {
@@ -180,6 +180,9 @@ class _GroupCardListItemState extends State<GroupCardListItem> {
                                                     maxSize: widget
                                                         .group
                                                         .memberLimit,
+                                                    groupId: widget.group.id!,
+                                                    inGroup:
+                                                        snapshot.data != null,
                                                   ),
                                                 ),
                                               ],

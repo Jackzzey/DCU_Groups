@@ -48,10 +48,12 @@ class GroupViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        queryset = Group.objects.filter(memberships__user=self.request.user).distinct()
         user_groups = self.request.query_params.get("user_groups")
         if user_groups == "true":
-            return Group.objects.filter(memberships__user=self.request.user).distinct()
-        return Group.objects.all()
+            return queryset
+            
+        return queryset
 
     def perform_create(self, serializer):
         serializer.save()
@@ -131,6 +133,44 @@ class GroupViewSet(viewsets.ModelViewSet):
             )
 
     @action(
+        detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated]
+    )
+    def leave_group(self, request, pk=None):
+        group = self.get_object()
+        try:
+            membership = Membership.objects.get(user=request.user, group=group)
+        except Membership.DoesNotExist:
+            return Response(
+                {"error": "Not a member"}, status=status.HTTP_400_BAD_REQUEST
+            )
+
+        is_leader = membership.role == Membership.ROLE_LEADER
+        membership.delete()
+
+        remaining_memberships = group.memberships.order_by("joined_at")
+
+        if not remaining_memberships.exists():
+            group.delete()
+            return Response({"status": "Left group and group dissolved"})
+
+        if is_leader:
+            new_leader_membership = remaining_memberships.first()
+            new_leader_membership.role = Membership.ROLE_LEADER
+            new_leader_membership.save()
+
+            group.leader = new_leader_membership.user
+            group.save()
+
+            return Response(
+                {
+                    "status": "Left group",
+                    "new_leader": new_leader_membership.user.firebase_uid,
+                }
+            )
+
+        return Response({"status": "Left group"})
+
+    @action(
         detail=True,
         methods=["post"],
         permission_classes=[permissions.IsAuthenticated, IsGroupLeader],
@@ -176,14 +216,16 @@ class MessageViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        queryset = Message.objects.filter(
-            chat__group__memberships__user=self.request.user
-        ).select_related("sender").order_by("created_at")
-        
+        queryset = (
+            Message.objects.filter(chat__group__memberships__user=self.request.user)
+            .select_related("sender")
+            .order_by("created_at")
+        )
+
         chat_id = self.request.query_params.get("chat")
         if chat_id:
             queryset = queryset.filter(chat_id=chat_id)
-            
+
         return queryset
 
     def perform_create(self, serializer):

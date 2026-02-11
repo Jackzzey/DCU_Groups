@@ -174,6 +174,96 @@ class UserViewSet(viewsets.ModelViewSet):
 
         return Response({"groups": groups}, status=status.HTTP_200_OK)
 
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path=r"me/courses/(?P<course_id>[0-9]+)/assignments/(?P<assignment_id>[0-9]+)/groups/fetch_or_create",
+    )
+    def fetch_or_create_from_moodle_groups(
+        self, request, course_id=None, assignment_id=None, pk=None
+    ):
+        user = request.user
+        firebase_uid = getattr(user, "firebase_uid", "unknown")
+        moodle_id = getattr(getattr(user, "academic_profile", None), "moodle_id", None)
+        if not moodle_id:
+            logger.warning(f"User {firebase_uid} has no Moodle ID")
+            return Response(
+                {"detail": "Moodle ID not set for user."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            moodle_groups = (
+                get_assignment_groups(
+                    course_id=course_id,
+                    assignment_id=assignment_id,
+                    user_id=moodle_id,
+                    is_teacher=request.user.is_staff,
+                )
+                or []
+            )
+
+            if not moodle_groups:
+                return Response(
+                    {"detail": "Groups not found."}, status=status.HTTP_404_NOT_FOUND
+                )
+            synced_groups = self._translate_moodle_to_db(
+                user, moodle_groups, assignment_id
+            )
+            serializer = GroupSerializer(synced_groups, many=True)
+            return Response({"groups": serializer.data}, status=status.HTTP_200_OK)
+        except ValueError as e:
+            logger.warning(f"Assignment not found: {course_id}/{assignment_id}")
+            return Response({"detail": str(e)}, status=status.HTTP_404_NOT_FOUND)
+        except RequestException as e:
+            logger.error(f"Moodle network error for user {firebase_uid}: {e}")
+            return Response(
+                {"detail": "Failed to fetch groups from Moodle."},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        except Exception as e:
+            logger.exception(f"Unexpected error: {e}")
+            return Response(
+                {"detail": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+    def _translate_moodle_to_db(self, user, moodle_groups, assignment_id):
+        synced_groups = []
+        for g_data in moodle_groups:
+            group, created = Group.objects.update_or_create(
+                moodle_id=g_data["id"],
+                defaults={
+                    "name": g_data.get("name", f"Moodle Group {g_data['id']}"),
+                    "type": Group.TYPE_ACADEMIC,
+                },
+            )
+            members_list = g_data.get("members", [])
+
+            for member_entry in members_list:
+                user_ids = member_entry.get("userids", [])
+
+                for m_id in user_ids:
+                    try:
+                        member_user = User.objects.get(academic_profile__moodle_id=m_id)
+                        Membership.objects.get_or_create(
+                            user=member_user,
+                            group=group,
+                            defaults={"role": Membership.ROLE_MEMBER},
+                        )
+                    except User.DoesNotExist:
+                        logger.warning(
+                            f"Moodle user {m_id} not found in local DB. Skipping membership."
+                        )
+                        continue
+            if not group.leader and group.memberships.exists():
+                first_member = group.memberships.order_by("joined_at").first()
+                group.leader = first_member.user
+                first_member.role = Membership.ROLE_LEADER
+                first_member.save()
+                group.save()
+
+            synced_groups.append(group)
+        return synced_groups
+
     @action(detail=False, methods=["get"], url_path=r"me/courses/(?P<course_id>[0-9]+)")
     def me_course(self, request, course_id=None):
         user = request.user

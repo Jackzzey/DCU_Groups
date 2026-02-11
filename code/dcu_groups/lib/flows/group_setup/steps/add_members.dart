@@ -1,3 +1,4 @@
+import 'package:dcu_groups/components/user_list_item.dart';
 import 'package:flutter/material.dart';
 import 'package:dcu_groups/services/db/models/group.dart';
 import 'package:dcu_groups/services/db/models/user.dart';
@@ -94,42 +95,6 @@ class _AddMembersStepState extends State<AddMembersStep> {
     }
   }
 
-  void _removeExistingMember(Membership member) {
-    if (member.isLeader) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Cannot remove the group leader'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Remove Member'),
-        content: Text(
-          'Are you sure you want to remove ${member.userDisplayName} from this group?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              widget.notifier.removeMember(member.userId);
-              Navigator.pop(context);
-            },
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
-    );
-  }
-
   String _getInitials(String? displayName) {
     if (displayName == null || displayName.isEmpty) return '?';
     final names = displayName.trim().split(' ');
@@ -186,31 +151,9 @@ class _AddMembersStepState extends State<AddMembersStep> {
                   itemCount: existingMembers.length,
                   itemBuilder: (context, index) {
                     final member = existingMembers[index];
-                    return ListTile(
-                      dense: true,
-                      leading: CircleAvatar(
-                        backgroundColor: colors.primaryContainer,
-                        radius: 16,
-                        child: Text(
-                          _getInitials(member.userDisplayName),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: colors.onPrimaryContainer,
-                          ),
-                        ),
-                      ),
-                      title: Text(member.userDisplayName),
-                      subtitle: Text(member.role),
-                      trailing: member.isLeader
-                          ? Icon(Icons.star, color: colors.primary, size: 20)
-                          : IconButton(
-                              icon: Icon(
-                                Icons.remove_circle_outline,
-                                color: colors.error,
-                              ),
-                              onPressed: () => _removeExistingMember(member),
-                              iconSize: 20,
-                            ),
+                    return UserListItem(
+                      member: member,
+                      notifier: widget.notifier,
                     );
                   },
                 ),

@@ -1,8 +1,8 @@
 import 'package:dcu_groups/components/async_image.dart';
 import 'package:dcu_groups/services/db/models/group.dart';
-import 'package:dcu_groups/screens/dashboard/components/group_cards/card_actions.dart';
-import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card.dart';
-import 'package:dcu_groups/screens/dashboard/components/group_cards/group_role_badge.dart';
+import 'package:dcu_groups/components/group_cards/card_actions.dart';
+import 'package:dcu_groups/components/group_cards/group_card.dart';
+import 'package:dcu_groups/components/group_cards/group_role_badge.dart';
 import 'package:flutter/material.dart';
 
 class GroupCardPortrait extends StatefulWidget with GroupCard {
@@ -131,7 +131,7 @@ class GroupCardPortraitContent extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (role != null) Flexible(child: GroupRoleBadge(role: role!)),
-              const CardActions(),
+              CardActions(groupId: group.id!, inGroup: role != null),
             ],
           ),
         ),
@@ -160,7 +160,10 @@ class GroupCardPortraitContent extends StatelessWidget {
                   group.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 Text(
                   "${group.members.length} Members",

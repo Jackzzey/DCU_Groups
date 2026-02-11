@@ -5,7 +5,7 @@ import 'package:dcu_groups/services/moodle_integration/moodle_result.dart';
 import 'package:flutter/material.dart';
 import 'package:dcu_groups/services/moodle_integration/moodle_integration.dart';
 import 'package:dcu_groups/services/db/models/group.dart';
-import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card_list_item.dart';
+import 'package:dcu_groups/components/group_cards/group_card_list_item.dart';
 
 class UserGroupsPage extends StatefulWidget {
   final int courseId;
@@ -272,7 +272,7 @@ class _UserGroupsPageState extends State<UserGroupsPage>
           children: groups
               .map(
                 (groupData) =>
-                    GroupCardListItem(group: Group.fromMoodleJson(groupData)),
+                    GroupCardListItem(group: Group.fromJson(groupData)),
               )
               .toList(),
         );

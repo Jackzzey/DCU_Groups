@@ -5,7 +5,7 @@ import 'package:dcu_groups/services/moodle_integration/moodle_result.dart';
 import 'package:flutter/material.dart';
 import 'package:dcu_groups/services/moodle_integration/moodle_integration.dart';
 import 'package:dcu_groups/services/db/models/group.dart';
-import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card_list_item.dart';
+import 'package:dcu_groups/components/group_cards/group_card_list_item.dart';
 import 'package:go_router/go_router.dart';
 
 class ActivityScreen extends StatefulWidget {
@@ -25,6 +25,7 @@ class ActivityScreen extends StatefulWidget {
 class _ActivityScreenState extends State<ActivityScreen> {
   late Future<MoodleResult<Map<String, dynamic>>> _assignmentFuture;
   late Future<MoodleResult<List<Map<String, dynamic>>>> _groupsFuture;
+  late Future<MoodleResult<List<Map<String, dynamic>>>> _moodleGroupsFuture;
 
   @override
   void initState() {
@@ -56,7 +57,11 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
   void _fetchGroups() {
     setState(() {
-      _groupsFuture = MoodleIntegration.getAssignmentGroups(
+      _moodleGroupsFuture = MoodleIntegration.getAssignmentGroups(
+        courseId: widget.courseId,
+        assignmentId: widget.assignmentId,
+      );
+      _groupsFuture = MoodleIntegration.createOrFetchServerGroups(
         courseId: widget.courseId,
         assignmentId: widget.assignmentId,
       );
@@ -413,12 +418,12 @@ class _ActivityScreenState extends State<ActivityScreen> {
                                           tag:
                                               "/course/${widget.courseId}/assignment/${widget.assignmentId}/user-groups",
                                           child: GroupCardListItem(
-                                            group: Group.fromMoodleJson(
+                                            group: Group.fromJson(
                                               groupData,
                                             ),
                                             onTapOverride: (context, group) {
                                               GoRouter.of(context).push(
-                                                "/course/${widget.courseId}/assignment/${widget.assignmentId}/user-groups",
+                                                "/group/${group.id}",
                                               );
                                             },
                                           ),

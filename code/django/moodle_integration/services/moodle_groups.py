@@ -65,7 +65,7 @@ def get_group_members(group_id: int) -> list[dict]:
     params = {
         "wstoken": MOODLE_TOKEN,
         "wsfunction": "core_group_get_group_members",
-        "groupid": group_id,
+        "groupids[0]": group_id,
         "moodlewsrestformat": "json",
     }
     logger.debug("Fetching group members %s: %s", group_id, params)

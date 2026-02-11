@@ -36,7 +36,7 @@ class Course(models.Model):
 
 
 class AcademicProfile(models.Model):
-    moodle_id = models.IntegerField(null=True)
+    moodle_id = models.IntegerField(unique=True,null=True, blank=True)
     degree = models.CharField(max_length=100, blank=True)
     year = models.PositiveSmallIntegerField()
     courses = models.ManyToManyField(Course, blank=True)
