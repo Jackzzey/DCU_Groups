@@ -1,6 +1,7 @@
 import 'package:dcu_groups/services/db/models/group.dart';
 import 'package:dcu_groups/flows/group_setup/group_notifier.dart';
 import 'package:flutter/material.dart';
+import 'package:dcu_groups/flows/group_setup/steps/course_selection.dart';
 
 class GroupDetailsStep extends StatefulWidget {
   final GroupNotifier notifier;
@@ -62,6 +63,27 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
 
     if (selected != null) {
       widget.notifier.update(categories: selected);
+    }
+  }
+
+  bool get _isAcademicGroup {
+    return widget.notifier.group?.type == GroupType.academic;
+  }
+
+  void _handleContinue() {
+    if (!_formKey.currentState!.validate()) return;
+
+    _syncToNotifier();
+    final isAcademic = widget.notifier.group?.type == GroupType.academic;
+
+    if (isAcademic) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => SelectCourseAssignmentPage(notifier: widget.notifier),
+        ),
+      );
+    } else {
+      widget.onNext();
     }
   }
 

@@ -373,7 +373,10 @@ class _UserGroupsPageState extends State<UserGroupsPage>
               controller: _tabController,
               tabs: const [
                 Tab(icon: Icon(Icons.grid_view), text: 'Available Groups'),
-                Tab(icon: Icon(Icons.people), text: 'Groups Friends Have Joined'),
+                Tab(
+                  icon: Icon(Icons.people),
+                  text: 'Groups Friends Have Joined',
+                ),
               ],
             ),
           ),

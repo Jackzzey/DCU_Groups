@@ -42,9 +42,11 @@ class GroupNotifier extends ChangeNotifier {
     int? moodleGroupingId,
     int? moodleId,
     int? leaderId,
+    Course? course,
+    Assignment? assignment,
   }) {
     if (_group == null) return;
-    
+
     _group = group_models.Group(
       id: _group!.id,
       name: name ?? _group!.name,
@@ -58,7 +60,7 @@ class GroupNotifier extends ChangeNotifier {
       memberCount: _group!.memberCount,
       createdAt: _group!.createdAt,
     );
-    
+
     notifyListeners();
   }
 
