@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:dcu_groups/services/moodle_integration/moodle_integration.dart';
 import 'package:dcu_groups/services/db/models/group.dart';
 import 'package:dcu_groups/screens/dashboard/components/group_cards/group_card_list_item.dart';
+import 'package:go_router/go_router.dart';
 
 class UserGroupsPage extends StatefulWidget {
   final int courseId;
@@ -271,8 +272,12 @@ class _UserGroupsPageState extends State<UserGroupsPage>
               : constraints.maxWidth,
           children: groups
               .map(
-                (groupData) =>
-                    GroupCardListItem(group: Group.fromMoodleJson(groupData)),
+                (groupData) => GroupCardListItem(
+                  group: Group.fromMoodleJson(groupData),
+                  onTapOverride: (context, group) {
+                    GoRouter.of(context).push('/group/${group.id}}');
+                  },
+                ),
               )
               .toList(),
         );
@@ -373,7 +378,10 @@ class _UserGroupsPageState extends State<UserGroupsPage>
               controller: _tabController,
               tabs: const [
                 Tab(icon: Icon(Icons.grid_view), text: 'Available Groups'),
-                Tab(icon: Icon(Icons.people), text: 'Groups Friends Have Joined'),
+                Tab(
+                  icon: Icon(Icons.people),
+                  text: 'Groups Friends Have Joined',
+                ),
               ],
             ),
           ),

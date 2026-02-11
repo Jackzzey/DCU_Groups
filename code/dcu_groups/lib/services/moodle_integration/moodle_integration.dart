@@ -146,7 +146,7 @@ class MoodleService {
     return _wrap<List<Map<String, dynamic>>>(() async {
       final idToken = await auth.getIdToken();
       final response = await server.get(
-        "/api/users/me/courses",
+        "/api/users/me/courses/",
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $idToken',
