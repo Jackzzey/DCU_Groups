@@ -32,6 +32,45 @@ class Course {
   }
 }
 
+class Assignment {
+  final int id;
+  final String name;
+  final DateTime? dueDate;
+  final int courseId;
+
+  const Assignment({
+    required this.id,
+    required this.name,
+    required this.courseId,
+    this.dueDate,
+  });
+
+  Map<String, dynamic> toJson() {
+    final data = {
+      'id': id,
+      'name': name,
+      'courseId': courseId,
+      'dueDate': dueDate?.toIso8601String(),
+    };
+    dev.log('Assignment toJson: $data', name: 'UserSetup');
+    return data;
+  }
+
+  factory Assignment.fromJson(Map<String, dynamic> json) {
+    final assignment = Assignment(
+      id: json['id'] ?? 0,
+      name: json['name'] ?? '',
+      courseId: json['courseId'] ?? 0,
+      dueDate: json['dueDate'] != null
+          ? DateTime.tryParse(json['dueDate'])
+          : null,
+    );
+
+    dev.log('Assignment fromJson: $json => $assignment', name: 'UserSetup');
+    return assignment;
+  }
+}
+
 class AcademicProfile {
   final int? moodleId;
   final String degree;

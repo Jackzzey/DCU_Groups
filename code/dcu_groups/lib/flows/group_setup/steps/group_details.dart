@@ -1,9 +1,10 @@
 import 'package:dcu_groups/services/db/models/group.dart';
 import 'package:dcu_groups/flows/group_setup/group_notifier.dart';
 import 'package:flutter/material.dart';
+import 'package:dcu_groups/flows/group_setup/steps/course_selection.dart';
 
 class GroupDetailsStep extends StatefulWidget {
-  final GroupNotifier notifier; 
+  final GroupNotifier notifier;
   final List<Category> availableCategories;
   final VoidCallback onNext;
 
@@ -20,7 +21,7 @@ class GroupDetailsStep extends StatefulWidget {
 
 class _GroupDetailsStepState extends State<GroupDetailsStep> {
   final _formKey = GlobalKey<FormState>();
-  
+
   late final TextEditingController _nameController;
   late final TextEditingController _moodleIdController;
   late final TextEditingController _memberLimitController;
@@ -29,10 +30,12 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
   void initState() {
     super.initState();
     final group = widget.notifier.group;
-    
+
     _nameController = TextEditingController(text: group?.name ?? '');
     _moodleIdController = TextEditingController(
-      text: group?.moodleGroupingId != null ? group!.moodleGroupingId.toString() : '',
+      text: group?.moodleGroupingId != null
+          ? group!.moodleGroupingId.toString()
+          : '',
     );
     _memberLimitController = TextEditingController(
       text: (group?.memberLimit ?? 50).toString(),
@@ -57,7 +60,7 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
       memberLimit: memberLimit,
       moodleGroupingId: moodleId,
     );
-    
+
     setState(() {});
   }
 
@@ -72,6 +75,27 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
 
     if (selected != null) {
       widget.notifier.update(categories: selected);
+    }
+  }
+
+  bool get _isAcademicGroup {
+    return widget.notifier.group?.type == GroupType.academic;
+  }
+
+  void _handleContinue() {
+    if (!_formKey.currentState!.validate()) return;
+
+    _syncToNotifier();
+    final isAcademic = widget.notifier.group?.type == GroupType.academic;
+
+    if (isAcademic) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => SelectCourseAssignmentPage(notifier: widget.notifier),
+        ),
+      );
+    } else {
+      widget.onNext();
     }
   }
 
@@ -142,7 +166,8 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
                           const SizedBox(height: 24),
 
                           DropdownButtonFormField<GroupType>(
-                            initialValue: currentGroup?.type ?? GroupType.regular,
+                            initialValue:
+                                currentGroup?.type ?? GroupType.academic,
                             decoration: InputDecoration(
                               labelText: 'Group Type',
                               border: OutlineInputBorder(
@@ -197,7 +222,9 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
                                   : Wrap(
                                       spacing: 8,
                                       runSpacing: 8,
-                                      children: currentGroup!.categories.map((cat) {
+                                      children: currentGroup!.categories.map((
+                                        cat,
+                                      ) {
                                         return Chip(
                                           label: Text(
                                             cat.name,
@@ -213,9 +240,12 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
                                             color: colors.onPrimary,
                                           ),
                                           onDeleted: () {
-                                            final newList = List<Category>.from(currentGroup.categories)
-                                              ..remove(cat);
-                                            widget.notifier.update(categories: newList);
+                                            final newList = List<Category>.from(
+                                              currentGroup.categories,
+                                            )..remove(cat);
+                                            widget.notifier.update(
+                                              categories: newList,
+                                            );
                                           },
                                         );
                                       }).toList(),
@@ -241,7 +271,8 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
                               helperText: 'Default: 50',
                             ),
                             validator: (v) {
-                              if (v == null || v.trim().isEmpty) return 'Required';
+                              if (v == null || v.trim().isEmpty)
+                                return 'Required';
                               final num = int.tryParse(v);
                               if (num == null) return 'Invalid number';
                               if (num < 2) return 'Min 2';
@@ -282,12 +313,19 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
                             ),
                             child: Row(
                               children: [
-                                Icon(Icons.info_outlined, color: colors.primary, size: 20),
+                                Icon(
+                                  Icons.info_outlined,
+                                  color: colors.primary,
+                                  size: 20,
+                                ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
                                     'Categories help others discover your group.',
-                                    style: TextStyle(fontSize: 13, color: colors.onSurface),
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: colors.onSurface,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -303,7 +341,9 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: (_nameController.text.isNotEmpty) ? widget.onNext : null,
+                  onPressed: (_nameController.text.isNotEmpty)
+                      ? _handleContinue
+                      : null,
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     backgroundColor: colors.primary,
@@ -365,9 +405,11 @@ class _CategoryPickerDialogState extends State<_CategoryPickerDialog> {
         _filteredCategories = widget.availableCategories;
       } else {
         _filteredCategories = widget.availableCategories
-            .where((cat) =>
-                cat.name.toLowerCase().contains(_searchQuery) ||
-                cat.description.toLowerCase().contains(_searchQuery))
+            .where(
+              (cat) =>
+                  cat.name.toLowerCase().contains(_searchQuery) ||
+                  cat.description.toLowerCase().contains(_searchQuery),
+            )
             .toList();
       }
     });
