@@ -3,6 +3,11 @@ set -e
 
 MOODLE_CONFIG="/var/www/html/config.php"
 
+if [ ! -f "$MOODLE_CONFIG" ]; then
+    cp /var/www/html/config-dist.php "$MOODLE_CONFIG"
+    chown www-data:www-data "$MOODLE_CONFIG"
+fi
+
 set_cfg_var () {
     VAR_NAME=$1
     VAR_VALUE=$2
