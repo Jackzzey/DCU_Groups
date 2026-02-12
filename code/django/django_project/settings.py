@@ -36,17 +36,7 @@ MOODLE_INTERNAL_ONLY = True
 
 print(f"DEBUG = {DEBUG}")
 
-ALLOWED_HOSTS = [
-    "37.27.91.96",
-    "37.27.91.96:8082",
-    "localhost",
-    "localhost:8082",
-    "server",
-    "server:8082",
-    "moodle-app",
-    "moodle-app:8080",
-    "django-server",
-]
+ALLOWED_HOSTS = ['dcu-groups.eu', 'www.dcu-groups.eu', '37.27.91.96', 'server']
 
 print(f"ALLOWED_HOSTS = {ALLOWED_HOSTS}")
 
@@ -130,8 +120,10 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
 }
 
-CORS_ALLOW_ALL_ORIGINS = False
-CORS_ALLOWED_ORIGINS = [env("FLUTTER_HOST")]
+CORS_ALLOWED_ORIGINS = [
+    "https://dcu-groups.eu",
+    "https://www.dcu-groups.eu",
+]
 CORS_ALLOW_CREDENTIALS = True
 
 CSRF_TRUSTED_ORIGINS = [
@@ -149,10 +141,11 @@ if not DEBUG:
     SECURE_BROWSER_XSS_FILTER = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = "DENY"
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
-    SECURE_SSL_REDIRECT = False  # Set to True if using HTTPS
-    SESSION_COOKIE_SECURE = False  # Set to True if using HTTPS
-    CSRF_COOKIE_SECURE = False  # Set to True if using HTTPS
+    SECURE_SSL_REDIRECT = True  # Set to True if using HTTPS
+    SESSION_COOKIE_SECURE = True  # Set to True if using HTTPS
+    CSRF_COOKIE_SECURE = True  # Set to True if using HTTPS
 
 
 class DebugMiddleware:

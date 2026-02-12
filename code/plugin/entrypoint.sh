@@ -1,20 +1,64 @@
 #!/bin/bash
 set -e
 
-# Path to Moodle config
 MOODLE_CONFIG="/var/www/html/config.php"
 
-# If the MOODLE_URL env var is set, update or create the config line
-if [ ! -z "$MOODLE_URL" ]; then
-    echo "Setting Moodle source URL to: $MOODLE_URL"
-    
-    # If config.php exists, use sed to replace the line. 
-    # If not, you might need to generate a basic config.php first.
-    if [ -f "$MOODLE_CONFIG" ]; then
-        sed -i "s|\$CFG->wwwroot.*=.*|\$CFG->wwwroot = '$MOODLE_URL';|g" "$MOODLE_CONFIG"
+
+if [ ! -f "$MOODLE_CONFIG" ]; then
+    echo "Config not found. Generating fresh config.php..."
+    if [ -f "/var/www/html/config-dist.php" ]; then
+        cp /var/www/html/config-dist.php "$MOODLE_CONFIG"
+    else
+        echo "Error: config-dist.php not found at /var/www/html/"
+        exit 1
     fi
 fi
 
-# Start services
+set_config() {
+    local var_name=$1
+    local var_value=$2
+    local is_string=$3
+
+    if [ ! -z "$var_value" ]; then
+        sed -i "/\$CFG->$var_name/d" "$MOODLE_CONFIG"
+
+        if [ "$is_string" = true ]; then
+            sed -i "/require_once(__DIR__ . '\/lib\/setup.php')/i \$CFG->$var_name = '$var_value';" "$MOODLE_CONFIG"
+        else
+            sed -i "/require_once(__DIR__ . '\/lib\/setup.php')/i \$CFG->$var_name = $var_value;" "$MOODLE_CONFIG"
+        fi
+    fi
+}
+
+
+echo "Configuring Moodle using Environment Variables..."
+
+set_config "dbtype" "$MOODLE_DB_TYPE" true
+set_config "dbhost" "$MOODLE_DB_HOST" true
+set_config "dbname" "$MOODLE_DB_NAME" true
+set_config "dbuser" "$MOODLE_DB_USER" true
+set_config "dbpass" "$MOODLE_DB_PASSWORD" true
+set_config "prefix" "mdl_" true
+
+set_config "wwwroot" "$MOODLE_URL" true
+set_config "dataroot" "/var/www/moodledata" true
+set_config "directorypermissions" "0777" false
+
+set_config "sslproxy" "1" false
+set_config "reverseproxy" "true" false
+
+set_config "django_api" "$MOODLE_DJANGO_API" true
+
+echo "if (isset(\$_SERVER['HTTP_X_FORWARDED_PROTO']) && \$_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') { \$_SERVER['HTTPS'] = 'on'; }" | \
+  sed -i "/require_once(__DIR__ . '\/lib\/setup.php')/i \\" "$MOODLE_CONFIG"
+
+
+chown www-data:www-data "$MOODLE_CONFIG"
+chmod 664 "$MOODLE_CONFIG"
+
+
+
+echo "Configuration complete. Starting services..."
+
 service cron start
 exec apache2-foreground
