@@ -30,6 +30,9 @@ set_cfg_var () {
 
 if [ -f "$MOODLE_CONFIG" ]; then
 
+    set_cfg_var "dataroot" "/var/www/moodledata" true
+    set_cfg_var "directorypermissions" "0777" false
+
     [ ! -z "$MOODLE_URL" ] && set_cfg_var "wwwroot" "$MOODLE_URL" true
     [ ! -z "$MOODLE_SSL_PROXY" ] && set_cfg_var "sslproxy" "$MOODLE_SSL_PROXY" false
 
