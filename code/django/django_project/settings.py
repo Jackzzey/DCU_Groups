@@ -38,10 +38,13 @@ print(f"DEBUG = {DEBUG}")
 
 ALLOWED_HOSTS = [
     "37.27.91.96",
+    "37.27.91.96:8082",
     "localhost",
-    "127.0.0.1",
+    "localhost:8082",
     "server",
+    "server:8082",
     "moodle-app",
+    "moodle-app:8080",
     "django-server",
 ]
 
