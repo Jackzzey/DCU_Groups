@@ -13,9 +13,9 @@ enum BaseUrl {
   String get url {
     switch (this) {
       case BaseUrl.server:
-        return "http://37.27.91.96:8082";
+        return "https://dcu-groups.eu";
       case BaseUrl.moodle:
-        return "http://37.27.91.96:8080";
+        return "https://dcu-groups.eu/moodle";
     }
   }
 }
