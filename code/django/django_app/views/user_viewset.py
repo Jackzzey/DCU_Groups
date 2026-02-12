@@ -396,6 +396,41 @@ class UserViewSet(viewsets.ModelViewSet):
             )
 
         return Response(assignment, status=status.HTTP_200_OK)
+    @action(detail=False, methods=["get"], url_path="me/courses/(?P<course_id>[^/.]+)/is_teacher")
+    def is_teacher(self, request, course_id=None):
+        user = request.user
+        
+        moodle_id = getattr(getattr(user, "academic_profile", None), "moodle_id", None)
+
+
+
+        if not moodle_id:
+            return Response(
+                {"is_teacher": False, "reason": "No Moodle ID"},
+                status=status.HTTP_200_OK,
+            )
+        
+        
+        
+        try:
+            
+            result = get_is_teacher(user_id=moodle_id, course_id=int(course_id)) or []
+            logger.info(f"Capabilities result for user {moodle_id} in course {course_id}: {result}")
+            
+        except Exception as e:
+            return Response(
+                {"detail": "Failed to check capabilities"},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        is_teacher = result
+        
+
+        return Response(
+            {"is_teacher": is_teacher},
+            status=status.HTTP_200_OK,
+        )
+
+
 
     @action(detail=False, methods=["get"], url_path="me/courses")
     def me_courses(self, request):

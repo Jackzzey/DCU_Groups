@@ -88,3 +88,30 @@ def get_users_courses(user_id: int) -> list[dict]:
         return []
     
 
+def get_is_teacher(user_id: int, course_id: int) -> bool:
+    url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
+    capabilities = ["moodle/course:update", "moodle/course:managegroups"]
+    params = {
+        "wstoken": MOODLE_TOKEN,
+        "wsfunction": "core_enrol_get_enrolled_users_with_capability",
+        "capabilities": capabilities[0],
+        "course_id": course_id,
+        "moodlewsrestformat": "json",
+    }
+    try:
+        resp = requests.post(url, params=params, timeout=10)
+        resp.raise_for_status()
+        data = resp.json()
+        logger.debug("Capabilitys response for user %s: %s", user_id, data)
+        
+        for user in data:
+            if user["id"] == user_id:
+                return True
+            
+        return False
+    except requests.RequestException as e:
+        logger.error("Failed to capabilities courses for user %s: %s", user_id, e)
+        return []
+    except ValueError as e:
+        logger.error("Invalid JSON in capabilities courses response for user %s: %s", user_id, e)
+        return []

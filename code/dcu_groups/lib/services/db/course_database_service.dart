@@ -36,13 +36,14 @@ class CourseDatabaseService {
 
   Future<List<Course>> getCoursesWithMoodleSync() async {
     // 1. Get courses from local DB
-    final localCourses = await _getLocalCourses();
+    //final localCourses = await _getLocalCourses();
 
     // 2. Get courses from Moodle
     final moodleResult = await MoodleIntegration.getUserCourses();
     if (!moodleResult.ok) {
       throw Exception('Failed to fetch Moodle courses: $moodleResult');
     }
+
     // 3. Find courses in Moodle not in DB
     final moodleCoursesRaw = moodleResult.data ?? [];
     final moodleCourses = moodleCoursesRaw.map((json) {
@@ -53,16 +54,18 @@ class CourseDatabaseService {
       );
     }).toList();
 
-    final newCourses = moodleCourses
-        .where((m) => !localCourses.any((c) => c.code == m.code))
-        .toList();
+    return [...moodleCourses];
 
-    for (var course in newCourses) {
-      await _insertCourse(course);
-    }
+    // final newCourses = moodleCourses
+    //     .where((m) => !localCourses.any((c) => c.code == m.code))
+    //     .toList();
 
-    //Return combined list
-    return [...localCourses, ...newCourses];
+    // for (var course in newCourses) {
+    //   await _insertCourse(course);
+    // }
+
+    // //Return combined list
+    // return [...localCourses, ...newCourses];
   }
 
   Future<List<Course>> _getLocalCourses() async {

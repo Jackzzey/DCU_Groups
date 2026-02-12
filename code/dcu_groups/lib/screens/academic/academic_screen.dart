@@ -11,6 +11,7 @@ import 'package:dcu_groups/services/moodle_integration/moodle_result.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:dcu_groups/screens/academic/components/teacher_only.dart';
 import 'dart:developer' as dev;
 
 class AcademicScreen extends StatefulWidget implements NavScreen {
@@ -117,6 +118,12 @@ class HeaderSection extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                // maybe move to inside course instead
+                // TeacherOnly(
+                //   child: Flexible(
+                //     child: AspectRatio(aspectRatio: 1, child: TeacherButton()),
+                //   ),
+                // ),
                 Flexible(
                   child: AspectRatio(aspectRatio: 1, child: TeacherButton()),
                 ),

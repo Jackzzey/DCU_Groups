@@ -350,6 +350,28 @@ class MoodleService {
       return [];
     }, name: 'MoodleIntegration:getUserCourseActivities');
   }
+
+  Future<MoodleResult<Map<String, dynamic>>> isTeacherForCourse() async {
+    return _wrap<Map<String, dynamic>>(() async {
+      final idToken = await auth.getIdToken();
+      final response = await server.get(
+        "/api/users/me/courses/is_teacher",
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $idToken',
+        },
+        base: BaseUrl.server,
+      );
+      final data = response.data;
+      if (!response.ok || data == null) {
+        throw Exception(response.message ?? 'Failed to check teacher status');
+      }
+      if (data is Map<String, dynamic>) {
+        return data;
+      }
+      throw Exception('Unexpected response format');
+    }, name: 'MoodleIntegration:isTeacherForCourse');
+  }
 }
 
 class MoodleIntegration {
@@ -417,6 +439,10 @@ class MoodleIntegration {
       courseId: courseId,
       assignmentId: assignmentId,
     );
+  }
+
+  static Future<MoodleResult<Map<String, dynamic>>> isTeacherForCourse() async {
+    return _instance.isTeacherForCourse();
   }
 
   static Future<MoodleResult<List<dynamic>>> getUserActivities() async {

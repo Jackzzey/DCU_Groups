@@ -44,6 +44,8 @@ class GroupNotifier extends ChangeNotifier {
     int? leaderId,
     Course? course,
     Assignment? assignment,
+    int? moodleCourseId,
+    int? moodleAssignmentId,
   }) {
     if (_group == null) return;
 
