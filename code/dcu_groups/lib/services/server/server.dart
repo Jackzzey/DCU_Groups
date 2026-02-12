@@ -15,8 +15,8 @@ enum BaseUrl {
       case BaseUrl.server:
         return "http://localhost:8082";
       case BaseUrl.moodle:
-        //return "http://revtrov-pc.tailcdc80.ts.net:8080";
-        return "http://lenny.tailcd756f.ts.net:8080";
+        return "http://revtrov-pc.tailcdc80.ts.net:8080";
+      //return "http://lenny.tailcd756f.ts.net:8080";
     }
   }
 }
@@ -32,6 +32,7 @@ class Server {
   static final Server _instance = Server._internal(getPlatformClient());
 
   static Server get instance => _instance;
+  final timeout = const Duration(seconds: 2);
 
   Uri _resolveUrl(String endpoint, BaseUrl? base) {
     final baseUrl = (base ?? BaseUrl.moodle).url;
@@ -47,7 +48,9 @@ class Server {
     final url = _resolveUrl(endpoint, base);
     dev.log('GET $url', name: 'Server');
     try {
-      final response = await _client.get(url, headers: headers);
+      final response = await _client
+          .get(url, headers: headers)
+          .timeout(timeout);
       return _handleResponse<T>(response, fromJson);
     } catch (e) {
       return ApiResponse.error(message: e.toString());
@@ -64,11 +67,13 @@ class Server {
     final url = _resolveUrl(endpoint, base);
     dev.log('POST $url', name: 'Server');
     try {
-      final response = await _client.post(
-        url,
-        headers: headers ?? {'Content-Type': 'application/json'},
-        body: jsonEncode(data),
-      );
+      final response = await _client
+          .post(
+            url,
+            headers: headers ?? {'Content-Type': 'application/json'},
+            body: jsonEncode(data),
+          )
+          .timeout(timeout);
       return _handleResponse<T>(response, fromJson);
     } catch (e) {
       return ApiResponse.error(message: e.toString());
@@ -84,11 +89,13 @@ class Server {
   }) async {
     final url = _resolveUrl(endpoint, base);
     try {
-      final response = await _client.put(
-        url,
-        headers: headers ?? {'Content-Type': 'application/json'},
-        body: jsonEncode(data),
-      );
+      final response = await _client
+          .put(
+            url,
+            headers: headers ?? {'Content-Type': 'application/json'},
+            body: jsonEncode(data),
+          )
+          .timeout(timeout);
       return _handleResponse<T>(response, fromJson);
     } catch (e) {
       return ApiResponse.error(message: e.toString());
@@ -104,11 +111,13 @@ class Server {
   }) async {
     final url = _resolveUrl(endpoint, base);
     try {
-      final response = await _client.patch(
-        url,
-        headers: headers ?? {'Content-Type': 'application/json'},
-        body: jsonEncode(data),
-      );
+      final response = await _client
+          .patch(
+            url,
+            headers: headers ?? {'Content-Type': 'application/json'},
+            body: jsonEncode(data),
+          )
+          .timeout(timeout);
       return _handleResponse<T>(response, fromJson);
     } catch (e) {
       return ApiResponse.error(message: e.toString());
@@ -123,7 +132,9 @@ class Server {
   }) async {
     final url = _resolveUrl(endpoint, base);
     try {
-      final response = await _client.delete(url, headers: headers);
+      final response = await _client
+          .delete(url, headers: headers)
+          .timeout(timeout);
       return _handleResponse<T>(response, fromJson);
     } catch (e) {
       return ApiResponse.error(message: e.toString());

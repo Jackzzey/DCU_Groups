@@ -372,6 +372,71 @@ class MoodleService {
       throw Exception('Unexpected response format');
     }, name: 'MoodleIntegration:isTeacherForCourse');
   }
+
+  Future<MoodleResult<Map<String, dynamic>>> getGroupingSettings({
+    required int assignmentId,
+  }) async {
+    return _wrap<Map<String, dynamic>>(() async {
+      final idToken = await auth.getIdToken();
+      final response = await server.get(
+        "/api/groupings/assignment/$assignmentId",
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $idToken',
+        },
+        base: BaseUrl.server,
+      );
+
+      final data = response.data;
+      if (!response.ok || data == null) {
+        throw Exception(
+          response.message ?? 'Failed to fetch grouping settings',
+        );
+      }
+
+      if (data is Map<String, dynamic>) return data;
+      return {};
+    }, name: 'MoodleIntegration:getGroupingSettings');
+  }
+
+  Future<MoodleResult<Map<String, dynamic>>> saveGroupingSettings({
+    required int assignmentId,
+    required int courseId,
+    int? groupingId,
+    required Map<String, dynamic> settings,
+  }) async {
+    return _wrap<Map<String, dynamic>>(() async {
+      final idToken = await auth.getIdToken();
+
+      final payload = {
+        'assignment_id': assignmentId,
+        'course_id': courseId,
+        'settings': settings,
+      };
+
+      if (groupingId != null) {
+        payload['grouping_id'] = groupingId;
+      }
+
+      final response = await server.post(
+        "/api/groupings/settings/",
+        payload,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $idToken',
+        },
+        base: BaseUrl.server,
+      );
+
+      final data = response.data;
+      if (!response.ok || data == null) {
+        throw Exception(response.message ?? 'Failed to save grouping settings');
+      }
+
+      if (data is Map<String, dynamic>) return data;
+      return {};
+    }, name: 'MoodleIntegration:saveGroupingSettings');
+  }
 }
 
 class MoodleIntegration {
@@ -451,5 +516,25 @@ class MoodleIntegration {
 
   static Future<MoodleResult<List<dynamic>>> getUserCourseActivities() async {
     return _instance.getUserCourseActivities();
+  }
+
+  static Future<MoodleResult<Map<String, dynamic>>> getGroupingSettings({
+    required int assignmentId,
+  }) async {
+    return _instance.getGroupingSettings(assignmentId: assignmentId);
+  }
+
+  static Future<MoodleResult<Map<String, dynamic>>> saveGroupingSettings({
+    required int assignmentId,
+    required int courseId,
+    int? groupingId,
+    required Map<String, dynamic> settings,
+  }) async {
+    return _instance.saveGroupingSettings(
+      assignmentId: assignmentId,
+      courseId: courseId,
+      groupingId: groupingId,
+      settings: settings,
+    );
   }
 }

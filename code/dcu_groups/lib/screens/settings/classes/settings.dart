@@ -44,7 +44,7 @@ class Settings {
   }
 
   void applyTheme(BuildContext context) {
-    DCUGroups.setTheme(
+    AppBootstrap.setTheme(
       context,
       ThemeData(
         colorScheme: ColorScheme.fromSeed(
@@ -56,7 +56,7 @@ class Settings {
   }
 
   void applyDisableAnimations(BuildContext context) {
-    DCUGroups.setAnimationsDisabled(context, true);
+    AppBootstrap.setAnimationsDisabled(context, true);
   }
 
   static Future<Settings> reset() async {

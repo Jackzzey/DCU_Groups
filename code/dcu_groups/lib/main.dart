@@ -1,8 +1,10 @@
+import 'package:dcu_groups/screens/loading.dart';
 import 'package:dcu_groups/services/auth/auth.dart';
 import 'package:dcu_groups/constants/colors.dart';
 import 'package:dcu_groups/constants/global_transitions.dart';
 import 'package:dcu_groups/services/router/router.dart';
 import 'package:dcu_groups/screens/settings/services/settings_storage.dart';
+import 'package:dcu_groups/services/server/connection.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'services/auth/firebase_options.dart';
@@ -15,9 +17,9 @@ void main() async {
   Auth.authStateChanges.listen((user) {
     debugPrint('Auth state changed: ${user?.email ?? "null"}');
   });
-  await Auth.initialize();
+  await ConnectionService.instance.initialize();
 
-  runApp(const DCUGroups());
+  runApp(AppBootstrap());
 }
 
 ThemeData themeFromSeed(Color color) {
@@ -30,43 +32,43 @@ ThemeData themeFromSeed(Color color) {
   );
 }
 
-class DCUGroups extends StatefulWidget {
-  const DCUGroups({super.key});
+class DCUGroups extends StatelessWidget {
+  final ThemeData theme;
+  const DCUGroups({super.key, required this.theme});
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp.router(
+      title: 'DCU Groups',
+      theme: theme,
+      routerConfig: router,
+      debugShowCheckedModeBanner: false,
+    );
+  }
+}
+
+class AppBootstrap extends StatefulWidget {
+  const AppBootstrap({super.key});
 
   @override
-  State<DCUGroups> createState() => _DCUGroupsState();
-
-  static void setTheme(BuildContext context, ThemeData theme) {
-    final state = context.findAncestorStateOfType<_DCUGroupsState>();
-    state?.setTheme(theme);
-  }
-
+  State<AppBootstrap> createState() => _AppBootstrapState();
   static void setAnimationsDisabled(
     BuildContext context,
     bool animationsDisabled,
   ) {
-    final state = context.findAncestorStateOfType<_DCUGroupsState>();
+    final state = context.findAncestorStateOfType<_AppBootstrapState>();
     state?.setAnimationsDisabled(animationsDisabled);
+  }
+
+  static void setTheme(BuildContext context, ThemeData theme) {
+    final state = context.findAncestorStateOfType<_AppBootstrapState>();
+    state?.setTheme(theme);
   }
 }
 
-class _DCUGroupsState extends State<DCUGroups> {
+class _AppBootstrapState extends State<AppBootstrap> {
+  ThemeData _theme = themeFromSeed(Colors.blue);
   late Future<void> _initialization;
-  ThemeData _theme = themeFromSeed(const Color.fromARGB(255, 0, 49, 89));
   bool _animationsDisabled = false;
-
-  void setTheme(ThemeData theme) {
-    setState(() {
-      _theme = theme;
-    });
-  }
-
-  void setAnimationsDisabled(bool animationsDisabled) {
-    setState(() {
-      _animationsDisabled = animationsDisabled;
-    });
-  }
-
   @override
   void initState() {
     super.initState();
@@ -76,12 +78,25 @@ class _DCUGroupsState extends State<DCUGroups> {
   Future<void> _initializeApp() async {
     await _loadTheme();
     await _loadAnimationsDisabled();
+    await Auth.initialize();
+  }
+
+  void setTheme(ThemeData newTheme) {
+    setState(() {
+      _theme = newTheme;
+    });
   }
 
   Future<void> _loadTheme() async {
     final int colorIndex = await SettingsStorage.loadColorIndex();
     assert(colorIndex < themeColors.length);
     setTheme(themeFromSeed(themeColors[colorIndex]));
+  }
+
+  void setAnimationsDisabled(bool animationsDisabled) {
+    setState(() {
+      _animationsDisabled = animationsDisabled;
+    });
   }
 
   Future<void> _loadAnimationsDisabled() async {
@@ -92,11 +107,14 @@ class _DCUGroupsState extends State<DCUGroups> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      title: 'DCU Groups',
-      theme: _theme,
-      routerConfig: router,
-      debugShowCheckedModeBanner: false,
+    return FutureBuilder(
+      future: _initialization,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return LoadingScreen(theme: _theme);
+        }
+        return DCUGroups(theme: _theme);
+      },
     );
   }
 }

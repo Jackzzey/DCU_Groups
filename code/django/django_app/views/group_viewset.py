@@ -2,12 +2,25 @@ from rest_framework import viewsets, permissions, status
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
-from django_app.models import Group, Membership, GroupChat, Message, Category
+from django.shortcuts import get_object_or_404
+from django.db import transaction
+from django_app.models import (
+    Group,
+    Membership,
+    GroupChat,
+    Message,
+    Category,
+    Grouping,
+    GroupingSettings,
+)
 from django_app.serializers import (
     GroupSerializer,
     GroupChatSerializer,
     MessageSerializer,
     CategorySerializer,
+    GroupingSerializer,
+    GroupingSettingsSerializer,
+    GroupingCreateUpdateSerializer,
 )
 
 
@@ -36,6 +49,25 @@ class IsGroupLeader(permissions.BasePermission):
         ).exists()
 
 
+class IsTeacher(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return (
+            request.user.is_authenticated
+            and hasattr(request.user, "is_teacher")
+            and request.user.is_teacher
+        )
+
+    def has_object_permission(self, request, view, obj):
+        if isinstance(obj, Grouping):
+            grouping = obj
+        elif isinstance(obj, GroupingSettings):
+            grouping = obj.grouping
+        else:
+            return False
+
+        return request.user.is_authenticated
+
+
 class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Category.objects.all()
     serializer_class = CategorySerializer
@@ -52,7 +84,7 @@ class GroupViewSet(viewsets.ModelViewSet):
         user_groups = self.request.query_params.get("user_groups")
         if user_groups == "true":
             return queryset
-            
+
         return queryset
 
     def perform_create(self, serializer):
@@ -230,3 +262,213 @@ class MessageViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(sender=self.request.user)
+
+
+class GroupingViewSet(viewsets.ModelViewSet):
+    serializer_class = GroupingSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = Grouping.objects.select_related("settings").prefetch_related(
+            "groups"
+        )
+
+        assignment_id = self.request.query_params.get("assignment_id")
+        if assignment_id:
+            queryset = queryset.filter(assignment_id=assignment_id)
+
+        return queryset
+
+    @action(
+        detail=False, methods=["get"], url_path="assignment/(?P<assignment_id>[^/.]+)"
+    )
+    @action(
+        detail=False, methods=["get"], url_path="assignment/(?P<assignment_id>[^/.]+)"
+    )
+    def by_assignment(self, request, assignment_id=None):
+        try:
+            grouping = Grouping.objects.select_related("settings").get(
+                assignment_id=assignment_id
+            )
+
+            return Response(
+                {
+                    "grouping_id": grouping.id,
+                    "assignment_id": grouping.assignment_id,
+                    "settings": (
+                        GroupingSettingsSerializer(grouping.settings).data
+                        if hasattr(grouping, "settings")
+                        else None
+                    ),
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        except Grouping.DoesNotExist:
+            return Response(
+                {
+                    "grouping_id": None,
+                    "assignment_id": int(assignment_id),
+                    "settings": None,
+                    "message": "No grouping found for this assignment",
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        except Exception as e:
+            return Response(
+                {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+    @action(detail=False, methods=["post"], url_path="settings")
+    @action(detail=False, methods=["post"], url_path="settings")
+    def save_settings(self, request):
+        serializer = GroupingCreateUpdateSerializer(data=request.data)
+
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        validated_data = serializer.validated_data
+        assignment_id = validated_data["assignment_id"]
+        grouping_id = validated_data.get("grouping_id")
+        settings_data = validated_data["settings"]
+
+        try:
+            with transaction.atomic():
+
+                if grouping_id:
+                    grouping = get_object_or_404(Grouping, id=grouping_id)
+                    grouping.assignment_id = assignment_id
+                    grouping.save()
+                else:
+                    grouping, created = Grouping.objects.get_or_create(
+                        assignment_id=assignment_id,
+                        defaults={"assignment_id": assignment_id},
+                    )
+
+                if hasattr(grouping, "settings"):
+                    settings = grouping.settings
+                    settings_serializer = GroupingSettingsSerializer(
+                        settings, data=settings_data, partial=True
+                    )
+                else:
+                    settings_serializer = GroupingSettingsSerializer(data=settings_data)
+
+                if settings_serializer.is_valid():
+                    settings = settings_serializer.save()
+
+                    if not hasattr(grouping, "settings"):
+                        settings.grouping = grouping
+                        settings.save()
+
+                    return Response(
+                        {
+                            "grouping_id": grouping.id,
+                            "assignment_id": grouping.assignment_id,
+                            "settings": GroupingSettingsSerializer(settings).data,
+                            "message": "Settings saved successfully",
+                        },
+                        status=status.HTTP_200_OK,
+                    )
+                else:
+                    return Response(
+                        settings_serializer.errors,
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+        except Grouping.DoesNotExist:
+            return Response(
+                {"error": "Grouping not found"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        except Exception as e:
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+    @action(detail=True, methods=["post"], url_path="add-group")
+    def add_group(self, request, pk=None):
+        grouping = self.get_object()
+        group_id = request.data.get("group_id")
+
+        if not group_id:
+            return Response(
+                {"error": "group_id is required"}, status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            from django_app.models import Group
+
+            group = Group.objects.get(id=group_id)
+
+            if grouping.groups.filter(id=group_id).exists():
+                return Response(
+                    {"error": "Group already in grouping"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            grouping.groups.add(group)
+
+            return Response(
+                {"status": "group added", "group_id": group.id},
+                status=status.HTTP_200_OK,
+            )
+
+        except Group.DoesNotExist:
+            return Response(
+                {"error": "Group not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+    @action(detail=True, methods=["post"], url_path="remove-group")
+    def remove_group(self, request, pk=None):
+        grouping = self.get_object()
+        group_id = request.data.get("group_id")
+
+        if not group_id:
+            return Response(
+                {"error": "group_id is required"}, status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            from django_app.models import Group
+
+            group = Group.objects.get(id=group_id)
+
+            if not grouping.groups.filter(id=group_id).exists():
+                return Response(
+                    {"error": "Group not in grouping"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            grouping.groups.remove(group)
+
+            return Response(
+                {"status": "group removed", "group_id": group.id},
+                status=status.HTTP_200_OK,
+            )
+
+        except Group.DoesNotExist:
+            return Response(
+                {"error": "Group not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+    @action(detail=True, methods=["get"], url_path="groups")
+    def list_groups(self, request, pk=None):
+        grouping = self.get_object()
+
+        from django_app.serializers import GroupSerializer
+
+        groups = grouping.groups.all()
+        serializer = GroupSerializer(groups, many=True)
+
+        return Response(
+            {
+                "grouping_id": grouping.id,
+                "assignment_id": grouping.assignment_id,
+                "groups": serializer.data,
+                "group_count": groups.count(),
+            },
+            status=status.HTTP_200_OK,
+        )

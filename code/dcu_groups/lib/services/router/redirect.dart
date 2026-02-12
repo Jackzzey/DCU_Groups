@@ -1,12 +1,14 @@
 import 'dart:developer' as dev;
+import 'package:dcu_groups/services/server/connection.dart';
+import 'package:dcu_groups/services/server/server.dart';
 
-String? appRedirect({
+Future<String?> appRedirect({
   required String location,
   required bool hasFirebaseAuth,
   required bool hasServerUser,
   String? firebaseUid,
   String? serverUserId,
-}) {
+}) async {
   final isFullyAuthenticated = hasFirebaseAuth && hasServerUser;
 
   dev.log(
@@ -24,7 +26,9 @@ String? appRedirect({
 
   const publicRoutes = ['/', '/landing', '/login', '/404', '/server-down'];
   final isUserSetupRoute = location.startsWith('/user/setup');
-
+  if (!ConnectionService.instance.isConnected) {
+    return '/server-down';
+  }
   if (publicRoutes.contains(location)) {
     if (isFullyAuthenticated && location == '/login') {
       dev.log('Redirecting to /dashboard', name: 'Router');
