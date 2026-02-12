@@ -18,10 +18,10 @@ void main() {
       final location = c["location"]?.toString() ?? "/";
       final hasFirebase = c["firebase"] as bool? ?? false;
       final hasServer = c["server"] as bool? ?? false;
-      final expected = c["expected"];
+      final expected = c["expected"] as String?;
 
-      test('Case: $name', () {
-        final result = appRedirect(
+      test('Case: $name', () async {
+        final result = await appRedirect(
           location: location,
           hasFirebaseAuth: hasFirebase,
           hasServerUser: hasServer,

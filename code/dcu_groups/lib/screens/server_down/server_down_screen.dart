@@ -1,3 +1,4 @@
+import 'package:dcu_groups/services/server/connection.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -13,12 +14,13 @@ class _ServerDownScreenState extends State<ServerDownScreen> {
 
   Future<void> _retry() async {
     setState(() => _isRetrying = true);
-    
-    await Future.delayed(const Duration(seconds: 2));
-    
+    final router = GoRouter.of(context);
+
     if (mounted) {
       setState(() => _isRetrying = false);
-      context.go('/dashboard');
+      if (ConnectionService.instance.isConnected) {
+        router.go("/dashboard");
+      }
     }
   }
 
@@ -63,25 +65,19 @@ class _ServerDownScreenState extends State<ServerDownScreen> {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 48),
-              
+
               Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
                   color: colors.errorContainer.withAlpha(50),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: colors.error.withAlpha(50),
-                  ),
+                  border: Border.all(color: colors.error.withAlpha(50)),
                 ),
                 child: Column(
                   children: [
                     Row(
                       children: [
-                        Icon(
-                          Icons.info_outline,
-                          color: colors.error,
-                          size: 20,
-                        ),
+                        Icon(Icons.info_outline, color: colors.error, size: 20),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
@@ -109,9 +105,9 @@ class _ServerDownScreenState extends State<ServerDownScreen> {
                   ],
                 ),
               ),
-              
+
               const SizedBox(height: 48),
-              
+
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
@@ -137,11 +133,11 @@ class _ServerDownScreenState extends State<ServerDownScreen> {
                   ),
                 ),
               ),
-              
+
               const SizedBox(height: 16),
-              
+
               TextButton(
-                onPressed: () => context.go('/'),
+                onPressed: () => GoRouter.of(context).go('/'),
                 child: const Text('Go to Login'),
               ),
             ],
@@ -156,10 +152,7 @@ class _StatusItem extends StatelessWidget {
   final IconData icon;
   final String text;
 
-  const _StatusItem({
-    required this.icon,
-    required this.text,
-  });
+  const _StatusItem({required this.icon, required this.text});
 
   @override
   Widget build(BuildContext context) {
@@ -170,11 +163,7 @@ class _StatusItem extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Icon(
-            icon,
-            size: 16,
-            color: colors.onSurface.withAlpha(150),
-          ),
+          Icon(icon, size: 16, color: colors.onSurface.withAlpha(150)),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
