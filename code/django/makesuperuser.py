@@ -6,20 +6,12 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "django_project.settings")
 django.setup()
 
 from django_app.models import (
-    User,
-    AcademicProfile,
-    StudyProfile,
-    GroupRoleProfile,
-    Availability,
+    User, AcademicProfile, StudyProfile, GroupRoleProfile, Availability
 )
 
-
 def main():
-    print("=== Create Django Superuser with Required Profiles ===")
-
     username = input("Enter username: ").strip()
     email = input("Enter email: ").strip()
-
     password = getpass.getpass("Enter password: ")
     password_confirm = getpass.getpass("Confirm password: ")
 
@@ -31,17 +23,33 @@ def main():
         print(f"Error: User '{username}' already exists!")
         return
 
+    AcademicProfile.objects.filter(user__isnull=True).delete()
+    StudyProfile.objects.filter(user__isnull=True).delete()
+    GroupRoleProfile.objects.filter(user__isnull=True).delete()
+
     try:
-        academic = AcademicProfile.objects.create(year=1, degree="General Science")
-
-        # Availability (required for StudyProfile)
-        avail = Availability.objects.create()
-
-        study = StudyProfile.objects.create(
-            style="mixed", focus=0.5, collaboration=0.5, urgency=0.5, availability=avail
+        academic = AcademicProfile.objects.create(
+            year=1, 
+            degree="Computer Science",
+            moodle_id=101
         )
-
-        group_role = GroupRoleProfile.objects.create()
+        
+        avail = Availability.objects.create()
+        
+        study = StudyProfile.objects.create(
+            style="mixed",
+            focus=5.0,
+            collaboration=5.0,
+            urgency=5.0,
+            availability=avail
+        )
+        
+        group_role = GroupRoleProfile.objects.create(
+            leadership=5.0,
+            collaboration=5.0,
+            creativity=5.0,
+            reliability=5.0
+        )
 
         User.objects.create_superuser(
             username=username,
@@ -50,13 +58,13 @@ def main():
             academic_profile=academic,
             study_profile=study,
             group_role_profile=group_role,
+            firebase_uid=f"admin_{username}"
         )
-
-        print(f"Superuser '{username}' and required profiles created successfully.")
+        
+        print(f"Success: {username} created.")
 
     except Exception as e:
-        print(f"An error occurred: {e}")
-
+        print(f"Error: {e}")
 
 if __name__ == "__main__":
     main()
