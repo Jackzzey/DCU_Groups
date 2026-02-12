@@ -512,7 +512,7 @@ class MoodleIntegration {
   static Future<MoodleResult<Map<String, dynamic>>> isTeacherForCourse(
     int courseId,
   ) async {
-    return _instance.isTeacherForCourse(courseId: courseId);
+    return _instance.isTeacherForCourse(courseId);
   }
 
   static Future<MoodleResult<List<dynamic>>> getUserActivities() async {
