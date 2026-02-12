@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:dcu_groups/services/db/models/user.dart' as user_model;
 import 'dart:developer' as dev;
 
+import 'package:go_router/go_router.dart';
+
 class PlatformInfo {
   bool get isWeb => kIsWeb;
 }

@@ -1,5 +1,13 @@
 from rest_framework import serializers
-from django_app.models import Group, Membership, GroupChat, Message, Category
+from django_app.models import (
+    Group,
+    Membership,
+    GroupChat,
+    Message,
+    Category,
+    Grouping,
+    GroupingSettings,
+)
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -159,3 +167,83 @@ class GroupChatSerializer(serializers.ModelSerializer):
     def get_messages(self, obj):
         messages = obj.messages.select_related("sender").order_by("-created_at")[:20]
         return MessageSerializer(messages, many=True).data
+
+
+class GroupingSettingsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GroupingSettings
+        fields = [
+            "id",
+            "max_group_size",
+            "min_group_size",
+            "enrollment_deadline",
+            "auto_group_after_enrollment",
+            "late_joiner_policy",
+            "professional_networking",
+            "heterogeneous_grouping",
+            "allow_recollaboration",
+            "manual_constraints",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+    def validate(self, data):
+        min_size = data.get("min_group_size")
+        max_size = data.get("max_group_size")
+
+        if self.instance:
+            min_size = min_size or self.instance.min_group_size
+            max_size = max_size or self.instance.max_group_size
+
+        if min_size and max_size and min_size > max_size:
+            raise serializers.ValidationError(
+                "Minimum group size cannot be greater than maximum group size"
+            )
+
+        return data
+
+
+class GroupingSerializer(serializers.ModelSerializer):
+    settings = GroupingSettingsSerializer(read_only=True)
+    group_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Grouping
+        fields = [
+            "id",
+            "assignment_id",
+            "moodle_id",
+            "group_count",
+            "settings",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+    def get_group_count(self, obj):
+        return obj.groups.count()
+
+class GroupingCreateUpdateSerializer(serializers.Serializer):
+    assignment_id = serializers.IntegerField()
+    grouping_id = serializers.IntegerField(required=False, allow_null=True)
+    settings = serializers.DictField()
+
+    def validate_settings(self, value):
+        required_fields = ["max_group_size", "min_group_size"]
+
+        for field in required_fields:
+            if field not in value:
+                raise serializers.ValidationError(
+                    f"Settings must include '{field}'"
+                )
+
+        min_size = value.get("min_group_size")
+        max_size = value.get("max_group_size")
+
+        if min_size and max_size and min_size > max_size:
+            raise serializers.ValidationError(
+                "Minimum group size cannot be greater than maximum group size"
+            )
+
+        return value

@@ -2,12 +2,13 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from django.http import JsonResponse
 from .views.student_sync import sync_students_view
-from .views import UserViewSet, GroupViewSet, MessageViewSet, CategoryViewSet
+from .views import UserViewSet, GroupViewSet, MessageViewSet, CategoryViewSet, GroupingViewSet
 
 
 router = DefaultRouter()
 router.register(r"users", UserViewSet, basename="user")
 router.register(r"groups", GroupViewSet, basename="groups")
+router.register(r"groupings", GroupingViewSet, basename="groupings")
 router.register(r"categories", CategoryViewSet, basename="category")
 router.register(r"messages", MessageViewSet, basename="messages")
 
