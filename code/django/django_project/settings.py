@@ -24,7 +24,7 @@ STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 STATICFILES_DIRS = [
     os.path.join(BASE_DIR, "static"),
 ]
-os.makedirs(os.path.join(BASE_DIR, 'static'), exist_ok=True)
+os.makedirs(os.path.join(BASE_DIR, "static"), exist_ok=True)
 
 # don't run with debug turned on in production!
 DEBUG = env("DEBUG")
@@ -32,19 +32,17 @@ SECRET_KEY = env("DJANGO_SECRET_KEY")
 MOODLE_SECRET = env("MOODLE_SECRET")
 MOODLE_BASE_URL = env("MOODLE_BASE_URL")
 MOODLE_TOKEN = env("MOODLE_TOKEN")
-MOODLE_INTERNAL_ONLY=True
+MOODLE_INTERNAL_ONLY = True
 
 print(f"DEBUG = {DEBUG}")
 
-# needs changing
 ALLOWED_HOSTS = [
+    "37.27.91.96",
     "localhost",
-    "localhost:8082",
+    "127.0.0.1",
     "server",
-    "server:8082",
     "moodle-app",
-    "moodle-app:8080",
-    "*",
+    "django-server",
 ]
 
 print(f"ALLOWED_HOSTS = {ALLOWED_HOSTS}")
@@ -129,19 +127,17 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
 }
 
-CORS_ALLOW_ALL_ORIGINS = True  # needs changing
-# CORS_ALLOWED_ORIGINS = [
-#     "http://localhost:5243",
-#     "http://your-pc-hostname:5243",
-# ]
+CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOW_CREDENTIALS = True
 
 CSRF_TRUSTED_ORIGINS = [
+    "http://37.27.91.96",
+    "http://37.27.91.96:8000",
     "http://localhost:8080",
     "http://localhost:8082",
     "http://moodle-app:8080",
     "http://server:8080",
-    "http://server:8082"
+    "http://server:8082",
 ]
 
 if not DEBUG:

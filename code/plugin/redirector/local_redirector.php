@@ -7,9 +7,7 @@ if (!defined('DEBUG_DEVELOPER')) {
 }
 
 $return = required_param('return', PARAM_URL);
-$flutter_port = '5243';
-//$flutter_base_url = 'http://revtrov-pc.tailcdc80.ts.net:' . $flutter_port . '/#/';
-$flutter_base_url = 'http://lenny.tailcd756f.ts.net:' . $flutter_port . '/#/';
+$flutter_base_url = 'https://groups-6627d.web.app' . '/#/';
 $allowed = [
     'http://localhost:' . $flutter_port . '/callback',
     'http://localhost:' . $flutter_port . '/#/academia',
