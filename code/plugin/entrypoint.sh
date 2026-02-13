@@ -3,7 +3,6 @@ set -e
 
 MOODLE_CONFIG="/var/www/html/config.php"
 
-
 if [ ! -f "$MOODLE_CONFIG" ]; then
     echo "Config not found. Generating fresh config.php..."
     if [ -f "/var/www/html/config-dist.php" ]; then
@@ -18,10 +17,9 @@ set_config() {
     local var_name=$1
     local var_value=$2
     local is_string=$3
-
+    
     if [ ! -z "$var_value" ]; then
         sed -i "/\$CFG->$var_name/d" "$MOODLE_CONFIG"
-
         if [ "$is_string" = true ]; then
             sed -i "/require_once(__DIR__ . '\/lib\/setup.php')/i \$CFG->$var_name = '$var_value';" "$MOODLE_CONFIG"
         else
@@ -29,7 +27,6 @@ set_config() {
         fi
     fi
 }
-
 
 echo "Configuring Moodle using Environment Variables..."
 
@@ -39,26 +36,25 @@ set_config "dbname" "$MOODLE_DB_NAME" true
 set_config "dbuser" "$MOODLE_DB_USER" true
 set_config "dbpass" "$MOODLE_DB_PASSWORD" true
 set_config "prefix" "mdl_" true
-
 set_config "wwwroot" "$MOODLE_URL" true
 set_config "dataroot" "/var/www/moodledata" true
 set_config "directorypermissions" "0777" false
-
-set_config "sslproxy" "1" false
+set_config "sslproxy" "true" false
 set_config "reverseproxy" "true" false
-
 set_config "django_api" "$MOODLE_DJANGO_API" true
 
-echo "if (isset(\$_SERVER['HTTP_X_FORWARDED_PROTO']) && \$_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') { \$_SERVER['HTTPS'] = 'on'; }" | \
-  sed -i "/require_once(__DIR__ . '\/lib\/setup.php')/i \\" "$MOODLE_CONFIG"
-
+sed -i "/\\\$_SERVER\['HTTPS'\]/d" "$MOODLE_CONFIG"
+sed -i "/require_once(__DIR__ . '\/lib\/setup.php')/i if (!empty(\$_SERVER['HTTP_X_FORWARDED_PROTO']) && \$_SERVER['HTTP_X_FORWARDED_PROTO'] == 'https') { \$_SERVER['HTTPS'] = 'on'; }" "$MOODLE_CONFIG"
 
 chown www-data:www-data "$MOODLE_CONFIG"
 chmod 664 "$MOODLE_CONFIG"
 
-
-
 echo "Configuration complete. Starting services..."
 
 service cron start
+
+echo "Setting plugin permissions..."
+chown -R www-data:www-data /var/www/html/blocks/groupmanager 2>/dev/null || true
+chown -R www-data:www-data /var/www/html/local/redirector 2>/dev/null || true
+
 exec apache2-foreground
