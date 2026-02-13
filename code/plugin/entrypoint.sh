@@ -6,8 +6,8 @@ MOODLE_CONFIG="/var/www/html/config.php"
 
 if [ ! -f "$MOODLE_CONFIG" ]; then
     echo "Config not found. Generating fresh config.php..."
-    if [ -f "/var/www/html/moodle/config-dist.php" ]; then
-        cp /var/www/html/moodle/config-dist.php "$MOODLE_CONFIG"
+    if [ -f "/var/www/html/config-dist.php" ]; then
+        cp /var/www/html/config-dist.php "$MOODLE_CONFIG"
     else
         echo "Error: config-dist.php not found at /var/www/html/"
         exit 1
