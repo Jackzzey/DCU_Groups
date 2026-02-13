@@ -3,8 +3,6 @@ set -e
 
 MOODLE_CONFIG="/var/www/html/moodle/config.php"
 
-mkdir -p /var/www/html/moodle
-
 if [ ! -f "$MOODLE_CONFIG" ]; then
     echo "Config not found. Generating fresh config.php..."
     if [ -f "/var/www/html/moodle/config-dist.php" ]; then
