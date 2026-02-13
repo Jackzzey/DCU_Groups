@@ -1,7 +1,9 @@
 #!/bin/bash
 set -e
 
-MOODLE_CONFIG="/var/www/html/config.php"
+MOODLE_CONFIG="/var/www/html/moodle/config.php"
+
+mkdir -p /var/www/html/moodle
 
 if [ ! -f "$MOODLE_CONFIG" ]; then
     echo "Config not found. Generating fresh config.php..."
@@ -42,7 +44,7 @@ set_config "wwwroot" "$MOODLE_URL" true
 set_config "dataroot" "/var/www/moodledata" true
 set_config "directorypermissions" "0777" false
 
-set_config "sslproxy" "true" false
+set_config "sslproxy" "1" false
 set_config "reverseproxy" "true" false
 
 set_config "django_api" "$MOODLE_DJANGO_API" true
