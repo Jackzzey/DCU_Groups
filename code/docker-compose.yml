@@ -67,7 +67,7 @@ services:
       MOODLE_DB_USER: moodle
       MOODLE_DB_PASSWORD: moodlepassword
       MOODLE_URL: https://dcu-groups.eu/moodle
-      MOODLE_SSL_PROXY: true
+      MOODLE_SSL_PROXY: "true"
       MOODLE_DJANGO_API: http://server:8082/api/test
     volumes:
       - moodledata:/var/www/moodledata
