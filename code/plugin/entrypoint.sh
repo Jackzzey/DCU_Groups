@@ -49,8 +49,14 @@ set_config "reverseproxy" "true" false
 
 set_config "django_api" "$MOODLE_DJANGO_API" true
 
+echo "if (isset(\$_SERVER['HTTP_X_FORWARDED_PROTO']) && \$_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') { \$_SERVER['HTTPS'] = 'on'; }" | \
+  sed -i "/require_once(__DIR__ . '\/lib\/setup.php')/i \\" "$MOODLE_CONFIG"
+
+
 chown www-data:www-data "$MOODLE_CONFIG"
 chmod 664 "$MOODLE_CONFIG"
+
+
 
 echo "Configuration complete. Starting services..."
 
