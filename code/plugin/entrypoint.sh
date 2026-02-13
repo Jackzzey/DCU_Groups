@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-MOODLE_CONFIG="/var/www/html/moodle/config.php"
+MOODLE_CONFIG="/var/www/html/config.php"
 
 if [ ! -f "$MOODLE_CONFIG" ]; then
     echo "Config not found. Generating fresh config.php..."
