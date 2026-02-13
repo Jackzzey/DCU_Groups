@@ -1,16 +1,15 @@
 #!/bin/bash
 set -e
 
-MOODLE_CONFIG="/var/www/html/moodle/config.php"
+MOODLE_CONFIG="/var/www/html/config.php"
 
-mkdir -p /var/www/html/moodle
 
 if [ ! -f "$MOODLE_CONFIG" ]; then
     echo "Config not found. Generating fresh config.php..."
     if [ -f "/var/www/html/moodle/config-dist.php" ]; then
         cp /var/www/html/moodle/config-dist.php "$MOODLE_CONFIG"
     else
-        echo "Error: config-dist.php not found at /var/www/html/moodle/"
+        echo "Error: config-dist.php not found at /var/www/html/"
         exit 1
     fi
 fi
@@ -24,12 +23,13 @@ set_config() {
         sed -i "/\$CFG->$var_name/d" "$MOODLE_CONFIG"
 
         if [ "$is_string" = true ]; then
-            echo "\$CFG->$var_name = '$var_value';" >> "$MOODLE_CONFIG"
+            sed -i "/require_once(__DIR__ . '\/lib\/setup.php')/i \$CFG->$var_name = '$var_value';" "$MOODLE_CONFIG"
         else
-            echo "\$CFG->$var_name = $var_value;" >> "$MOODLE_CONFIG"
+            sed -i "/require_once(__DIR__ . '\/lib\/setup.php')/i \$CFG->$var_name = $var_value;" "$MOODLE_CONFIG"
         fi
     fi
 }
+
 
 echo "Configuring Moodle using Environment Variables..."
 
