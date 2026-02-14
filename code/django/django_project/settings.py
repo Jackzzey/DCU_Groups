@@ -123,7 +123,10 @@ REST_FRAMEWORK = {
 CORS_ALLOWED_ORIGINS = [
     "https://dcu-groups.eu",
     "https://www.dcu-groups.eu",
+    "https://groups-6627d.web.app",
+    "https://groups-6627d.firebaseapp.com",
 ]
+CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_CREDENTIALS = True
 
 CSRF_TRUSTED_ORIGINS = [
@@ -134,6 +137,10 @@ CSRF_TRUSTED_ORIGINS = [
     "http://moodle-app:8080",
     "http://server:8080",
     "http://server:8082",
+    "https://dcu-groups.eu",
+    "https://www.dcu-groups.eu",
+    "https://groups-6627d.web.app",
+    "https://groups-6627d.firebaseapp.com",
 ]
 
 if not DEBUG:

@@ -4,53 +4,57 @@ set -e
 MOODLE_CONFIG="/var/www/html/config.php"
 
 if [ ! -f "$MOODLE_CONFIG" ]; then
-    cp /var/www/html/config-dist.php "$MOODLE_CONFIG"
-    chown www-data:www-data "$MOODLE_CONFIG"
+    echo "Config not found. Generating fresh config.php..."
+    if [ -f "/var/www/html/config-dist.php" ]; then
+        cp /var/www/html/config-dist.php "$MOODLE_CONFIG"
+    else
+        echo "Error: config-dist.php not found at /var/www/html/"
+        exit 1
+    fi
 fi
 
-set_cfg_var () {
-    VAR_NAME=$1
-    VAR_VALUE=$2
-    QUOTE=$3
-
-    if grep -q "\$CFG->$VAR_NAME" "$MOODLE_CONFIG"; then
-        if [ "$QUOTE" = "true" ]; then
-            sed -i "s|\$CFG->$VAR_NAME.*=.*|\$CFG->$VAR_NAME = '$VAR_VALUE';|g" "$MOODLE_CONFIG"
+set_config() {
+    local var_name=$1
+    local var_value=$2
+    local is_string=$3
+    
+    if [ ! -z "$var_value" ]; then
+        sed -i "/\$CFG->$var_name/d" "$MOODLE_CONFIG"
+        if [ "$is_string" = true ]; then
+            sed -i "/require_once(__DIR__ . '\/lib\/setup.php')/i \$CFG->$var_name = '$var_value';" "$MOODLE_CONFIG"
         else
-            sed -i "s|\$CFG->$VAR_NAME.*=.*|\$CFG->$VAR_NAME = $VAR_VALUE;|g" "$MOODLE_CONFIG"
-        fi
-    else
-        if [ "$QUOTE" = "true" ]; then
-            echo "\$CFG->$VAR_NAME = '$VAR_VALUE';" >> "$MOODLE_CONFIG"
-        else
-            echo "\$CFG->$VAR_NAME = $VAR_VALUE;" >> "$MOODLE_CONFIG"
+            sed -i "/require_once(__DIR__ . '\/lib\/setup.php')/i \$CFG->$var_name = $var_value;" "$MOODLE_CONFIG"
         fi
     fi
 }
 
-if [ -f "$MOODLE_CONFIG" ]; then
+echo "Configuring Moodle using Environment Variables..."
 
-    set_cfg_var "dataroot" "/var/www/moodledata" true
-    set_cfg_var "directorypermissions" "0777" false
+set_config "dbtype" "$MOODLE_DB_TYPE" true
+set_config "dbhost" "$MOODLE_DB_HOST" true
+set_config "dbname" "$MOODLE_DB_NAME" true
+set_config "dbuser" "$MOODLE_DB_USER" true
+set_config "dbpass" "$MOODLE_DB_PASSWORD" true
+set_config "prefix" "mdl_" true
+set_config "wwwroot" "$MOODLE_URL" true
+set_config "dataroot" "/var/www/moodledata" true
+set_config "directorypermissions" "0777" false
+set_config "sslproxy" "true" false
+set_config "reverseproxy" "true" false
+set_config "django_api" "$MOODLE_DJANGO_API" true
 
-    [ ! -z "$MOODLE_URL" ] && set_cfg_var "wwwroot" "$MOODLE_URL" true
-    [ ! -z "$MOODLE_SSL_PROXY" ] && set_cfg_var "sslproxy" "$MOODLE_SSL_PROXY" false
+sed -i "/\\\$_SERVER\['HTTPS'\]/d" "$MOODLE_CONFIG"
+sed -i "/require_once(__DIR__ . '\/lib\/setup.php')/i if (!empty(\$_SERVER['HTTP_X_FORWARDED_PROTO']) && \$_SERVER['HTTP_X_FORWARDED_PROTO'] == 'https') { \$_SERVER['HTTPS'] = 'on'; }" "$MOODLE_CONFIG"
 
-    [ ! -z "$MOODLE_DB_TYPE" ] && set_cfg_var "dbtype" "$MOODLE_DB_TYPE" true
-    [ ! -z "$MOODLE_DB_LIBRARY" ] && set_cfg_var "dblibrary" "$MOODLE_DB_LIBRARY" true
-    [ ! -z "$MOODLE_DB_HOST" ] && set_cfg_var "dbhost" "$MOODLE_DB_HOST" true
-    [ ! -z "$MOODLE_DB_NAME" ] && set_cfg_var "dbname" "$MOODLE_DB_NAME" true
-    [ ! -z "$MOODLE_DB_USER" ] && set_cfg_var "dbuser" "$MOODLE_DB_USER" true
-    [ ! -z "$MOODLE_DB_PASSWORD" ] && set_cfg_var "dbpass" "$MOODLE_DB_PASSWORD" true
-    [ ! -z "$MOODLE_DB_PREFIX" ] && set_cfg_var "prefix" "$MOODLE_DB_PREFIX" true
+chown www-data:www-data "$MOODLE_CONFIG"
+chmod 664 "$MOODLE_CONFIG"
 
-    [ ! -z "$MOODLE_DB_PERSIST" ] && set_cfg_var "dbpersist" "$MOODLE_DB_PERSIST" false
-    [ ! -z "$MOODLE_DB_SOCKET" ] && set_cfg_var "dbsocket" "$MOODLE_DB_SOCKET" true
-    [ ! -z "$MOODLE_DB_PORT" ] && set_cfg_var "dbport" "$MOODLE_DB_PORT" false
-
-    [ ! -z "$MOODLE_DJANGO_API" ] && set_cfg_var "django_api" "$MOODLE_DJANGO_API" true
-
-fi
+echo "Configuration complete. Starting services..."
 
 service cron start
+
+echo "Setting plugin permissions..."
+chown -R www-data:www-data /var/www/html/blocks/groupmanager 2>/dev/null || true
+chown -R www-data:www-data /var/www/html/local/redirector 2>/dev/null || true
+
 exec apache2-foreground
