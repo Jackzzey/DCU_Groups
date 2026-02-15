@@ -111,7 +111,7 @@ def get_is_teacher(user_id: int, course_id: int) -> bool:
         return False
     except requests.RequestException as e:
         logger.error("Failed to capabilities courses for user %s: %s", user_id, e)
-        return []
+        return False
     except ValueError as e:
         logger.error("Invalid JSON in capabilities courses response for user %s: %s", user_id, e)
-        return []
+        return False

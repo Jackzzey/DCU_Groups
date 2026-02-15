@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:dcu_groups/services/db/models/group.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 import 'package:dcu_groups/flows/group_setup/group_setup_flow.dart';
 
 class SettingsTab extends StatelessWidget {

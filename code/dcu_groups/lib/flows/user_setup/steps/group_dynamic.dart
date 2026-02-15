@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:dcu_groups/services/db/models/user.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
 
 class GroupDynamicStep extends StatefulWidget {
@@ -48,7 +48,8 @@ class _GroupDynamicStepState extends State<GroupDynamicStep> {
   }
 
   void _syncFromUser(UserModel user) {
-    final roles = user.groupDynamic;
+    if(user.groupDynamic == null) return;
+    final roles = user.groupDynamic!;
     setState(() {
       _leadership = roles.leadership;
       _collaboration = roles.collaboration;

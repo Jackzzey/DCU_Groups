@@ -1,7 +1,7 @@
 from rest_framework import viewsets, permissions, status
 from rest_framework.response import Response
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import ValidationError, PermissionDenied
 from django.shortcuts import get_object_or_404
 from django.db import transaction
 from django_app.models import (
@@ -241,6 +241,164 @@ class GroupViewSet(viewsets.ModelViewSet):
                 {"error": "New leader must be a group member"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+    
+    @action(detail=True, methods=["get"], url_path="chat")
+    def get_chat(self, request, pk=None):
+        group = self.get_object()
+        
+        try:
+            chat = GroupChat.objects.get(group=group)
+            serializer = GroupChatSerializer(chat)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        except GroupChat.DoesNotExist:
+            return Response(
+                {"error": "Chat not found for this group"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+    
+    @action(detail=True, methods=["get"], url_path="chat/messages")
+    def get_chat_messages(self, request, pk=None):
+        group = self.get_object()
+        
+        try:
+            chat = GroupChat.objects.get(group=group)
+        except GroupChat.DoesNotExist:
+            return Response(
+                {"error": "Chat not found for this group"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        
+        limit = int(request.query_params.get('limit', 50))
+        offset = int(request.query_params.get('offset', 0))
+        
+        limit = min(limit, 100)
+        
+        messages = chat.messages.select_related('sender').order_by('-created_at')[offset:offset+limit]
+        
+        serializer = MessageSerializer(messages, many=True)
+        
+        return Response({
+            'chat_id': chat.id,
+            'group_id': group.id,
+            'group_name': group.name,
+            'messages': serializer.data,
+            'has_more': chat.messages.count() > (offset + limit)
+        }, status=status.HTTP_200_OK)
+    
+    @action(detail=True, methods=["post"], url_path="chat/messages")
+    def send_chat_message(self, request, pk=None):
+        group = self.get_object()
+        content = request.data.get('content')
+        
+        if not content or not content.strip():
+            return Response(
+                {'error': 'Message content is required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            chat = GroupChat.objects.get(group=group)
+        except GroupChat.DoesNotExist:
+            return Response(
+                {"error": "Chat not found for this group"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        
+        message = Message.objects.create(
+            chat=chat,
+            sender=request.user,
+            content=content.strip()
+        )
+        
+        serializer = MessageSerializer(message)
+        
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class GroupChatViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = GroupChatSerializer
+    permission_classes = [permissions.IsAuthenticated, IsGroupMember]
+    
+    def get_queryset(self):
+        return GroupChat.objects.filter(
+            group__memberships__user=self.request.user
+        ).select_related('group').distinct()
+    
+    @action(detail=True, methods=["get"], url_path="messages")
+    def list_messages(self, request, pk=None):
+        chat = self.get_object()
+        
+        limit = int(request.query_params.get('limit', 50))
+        offset = int(request.query_params.get('offset', 0))
+        
+        limit = min(limit, 100)
+        
+        messages = chat.messages.select_related('sender').order_by('-created_at')[offset:offset+limit]
+        
+        serializer = MessageSerializer(messages, many=True)
+        
+        return Response({
+            'chat_id': chat.id,
+            'group_id': chat.group.id,
+            'group_name': chat.group.name,
+            'messages': serializer.data,
+            'has_more': chat.messages.count() > (offset + limit)
+        }, status=status.HTTP_200_OK)
+    
+    @action(detail=True, methods=["post"], url_path="messages")
+    def send_message(self, request, pk=None):
+        chat = self.get_object()
+        content = request.data.get('content')
+        
+        if not content or not content.strip():
+            return Response(
+                {'error': 'Message content is required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        if not Membership.objects.filter(
+            user=request.user, 
+            group=chat.group
+        ).exists():
+            return Response(
+                {'error': 'You are not a member of this group'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        message = Message.objects.create(
+            chat=chat,
+            sender=request.user,
+            content=content.strip()
+        )
+        
+        serializer = MessageSerializer(message)
+        
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+    
+    @action(detail=False, methods=["get"], url_path="by-group/(?P<group_id>[^/.]+)")
+    def by_group(self, request, group_id=None):
+        try:
+            group = Group.objects.get(id=group_id)
+            
+            if not Membership.objects.filter(
+                user=request.user, 
+                group=group
+            ).exists():
+                return Response(
+                    {'error': 'You are not a member of this group'},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+            
+            chat = get_object_or_404(GroupChat, group=group)
+            serializer = self.get_serializer(chat)
+            
+            return Response(serializer.data, status=status.HTTP_200_OK)
+            
+        except Group.DoesNotExist:
+            return Response(
+                {'error': 'Group not found'},
+                status=status.HTTP_404_NOT_FOUND
+            )
 
 
 class MessageViewSet(viewsets.ModelViewSet):
@@ -250,8 +408,8 @@ class MessageViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = (
             Message.objects.filter(chat__group__memberships__user=self.request.user)
-            .select_related("sender")
-            .order_by("created_at")
+            .select_related("sender", "chat__group")
+            .order_by("-created_at")
         )
 
         chat_id = self.request.query_params.get("chat")
@@ -261,7 +419,32 @@ class MessageViewSet(viewsets.ModelViewSet):
         return queryset
 
     def perform_create(self, serializer):
+        chat = serializer.validated_data['chat']
+        
+        if not Membership.objects.filter(
+            user=self.request.user,
+            group=chat.group
+        ).exists():
+            raise PermissionDenied('You are not a member of this group')
+        
         serializer.save(sender=self.request.user)
+    
+    @action(detail=True, methods=["delete"])
+    def delete_message(self, request, pk=None):
+        message = self.get_object()
+        
+        if message.sender != request.user:
+            return Response(
+                {'error': 'You can only delete your own messages'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        message.delete()
+        
+        return Response(
+            {'status': 'Message deleted'},
+            status=status.HTTP_204_NO_CONTENT
+        )
 
 
 class GroupingViewSet(viewsets.ModelViewSet):
@@ -279,9 +462,6 @@ class GroupingViewSet(viewsets.ModelViewSet):
 
         return queryset
 
-    @action(
-        detail=False, methods=["get"], url_path="assignment/(?P<assignment_id>[^/.]+)"
-    )
     @action(
         detail=False, methods=["get"], url_path="assignment/(?P<assignment_id>[^/.]+)"
     )
@@ -321,12 +501,9 @@ class GroupingViewSet(viewsets.ModelViewSet):
             )
 
     @action(detail=False, methods=["post"], url_path="settings")
-    @action(detail=False, methods=["post"], url_path="settings")
     def save_settings(self, request):
         serializer = GroupingCreateUpdateSerializer(data=request.data)
-
-        if not serializer.is_valid():
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        serializer.is_valid(raise_exception=True)
 
         validated_data = serializer.validated_data
         assignment_id = validated_data["assignment_id"]
@@ -335,7 +512,6 @@ class GroupingViewSet(viewsets.ModelViewSet):
 
         try:
             with transaction.atomic():
-
                 if grouping_id:
                     grouping = get_object_or_404(Grouping, id=grouping_id)
                     grouping.assignment_id = assignment_id
@@ -351,42 +527,27 @@ class GroupingViewSet(viewsets.ModelViewSet):
                     settings_serializer = GroupingSettingsSerializer(
                         settings, data=settings_data, partial=True
                     )
+                    settings_serializer.is_valid(raise_exception=True)
+                    settings = settings_serializer.save()
                 else:
                     settings_serializer = GroupingSettingsSerializer(data=settings_data)
+                    settings_serializer.is_valid(raise_exception=True)
+                    settings = settings_serializer.save(grouping=grouping)
 
-                if settings_serializer.is_valid():
-                    settings = settings_serializer.save()
-
-                    if not hasattr(grouping, "settings"):
-                        settings.grouping = grouping
-                        settings.save()
-
-                    return Response(
-                        {
-                            "grouping_id": grouping.id,
-                            "assignment_id": grouping.assignment_id,
-                            "settings": GroupingSettingsSerializer(settings).data,
-                            "message": "Settings saved successfully",
-                        },
-                        status=status.HTTP_200_OK,
-                    )
-                else:
-                    return Response(
-                        settings_serializer.errors,
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
+                return Response(
+                    {
+                        "grouping_id": grouping.id,
+                        "assignment_id": grouping.assignment_id,
+                        "settings": GroupingSettingsSerializer(settings).data,
+                        "message": "Settings saved successfully",
+                    },
+                    status=status.HTTP_200_OK,
+                )
 
         except Grouping.DoesNotExist:
-            return Response(
-                {"error": "Grouping not found"},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
+            return Response({"error": "Grouping not found"}, status=status.HTTP_404_NOT_FOUND)
         except Exception as e:
-            return Response(
-                {"error": str(e)},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     @action(detail=True, methods=["post"], url_path="add-group")
     def add_group(self, request, pk=None):

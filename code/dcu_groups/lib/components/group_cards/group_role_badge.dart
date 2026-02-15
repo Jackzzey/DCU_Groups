@@ -1,4 +1,4 @@
-import 'package:dcu_groups/services/db/models/group.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 import 'package:flutter/material.dart';
 
 class GroupRoleBadge extends StatelessWidget {

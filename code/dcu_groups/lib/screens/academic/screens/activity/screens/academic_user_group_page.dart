@@ -3,8 +3,8 @@ import 'package:dcu_groups/screens/dashboard/components/fade_list_view.dart';
 import 'package:dcu_groups/services/auth/auth.dart';
 import 'package:dcu_groups/services/moodle_integration/moodle_result.dart';
 import 'package:flutter/material.dart';
-import 'package:dcu_groups/services/moodle_integration/moodle_integration.dart';
-import 'package:dcu_groups/services/db/models/group.dart';
+import 'package:dcu_groups/services/moodle_integration/moodle_db.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 import 'package:dcu_groups/components/group_cards/group_card_list_item.dart';
 
 class UserGroupsPage extends StatefulWidget {
@@ -53,7 +53,7 @@ class _UserGroupsPageState extends State<UserGroupsPage>
 
   void _fetchAssignment() {
     setState(() {
-      _assignmentFuture = MoodleIntegration.getUserCourseAssignment(
+      _assignmentFuture = MoodleDatabase.getUserCourseAssignment(
         courseId: widget.courseId,
         assignmentId: widget.assignmentId,
       );
@@ -62,7 +62,7 @@ class _UserGroupsPageState extends State<UserGroupsPage>
 
   void _fetchAvailableGroups() {
     setState(() {
-      _availableGroupsFuture = MoodleIntegration.getAssignmentGroups(
+      _availableGroupsFuture = MoodleDatabase.getAssignmentGroups(
         courseId: widget.courseId,
         assignmentId: widget.assignmentId,
       );
@@ -71,7 +71,7 @@ class _UserGroupsPageState extends State<UserGroupsPage>
 
   void _fetchFriendsGroups() {
     setState(() {
-      _friendsGroupsFuture = MoodleIntegration.getAssignmentGroups(
+      _friendsGroupsFuture = MoodleDatabase.getAssignmentGroups(
         courseId: widget.courseId,
         assignmentId: widget.assignmentId,
       );

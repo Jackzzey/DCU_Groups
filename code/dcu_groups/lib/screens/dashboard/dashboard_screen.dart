@@ -1,6 +1,7 @@
 import 'package:dcu_groups/components/responsive_scaffold.dart';
 import 'package:dcu_groups/services/auth/auth.dart';
-import 'package:dcu_groups/services/db/models/group.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
+import 'package:dcu_groups/services/db/db_group.dart';
 import 'package:dcu_groups/screens/interfaces/nav_screen.dart';
 import 'package:dcu_groups/screens/dashboard/components/fade_list_view.dart';
 import 'package:dcu_groups/components/group_cards/group_card_landscape.dart';
@@ -9,7 +10,6 @@ import 'package:dcu_groups/components/group_cards/group_card_portrait.dart';
 import 'package:dcu_groups/screens/types/screen_info.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:dcu_groups/services/db/db.dart';
 import 'dart:developer' as dev;
 
 Widget sectionHeader(BuildContext context, String text) {

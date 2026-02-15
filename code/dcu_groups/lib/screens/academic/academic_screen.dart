@@ -6,12 +6,11 @@ import 'package:dcu_groups/screens/academic/components/moodle_sync_card.dart';
 import 'package:dcu_groups/components/responsive_scaffold.dart';
 import 'package:dcu_groups/screens/interfaces/nav_screen.dart';
 import 'package:dcu_groups/screens/types/screen_info.dart';
-import 'package:dcu_groups/services/moodle_integration/moodle_integration.dart';
+import 'package:dcu_groups/services/moodle_integration/moodle_db.dart';
 import 'package:dcu_groups/services/moodle_integration/moodle_result.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:dcu_groups/screens/academic/components/teacher_only.dart';
 import 'dart:developer' as dev;
 
 class AcademicScreen extends StatefulWidget implements NavScreen {
@@ -21,10 +20,10 @@ class AcademicScreen extends StatefulWidget implements NavScreen {
   final String title = "Academia";
 
   static ScreenInfo get info => const ScreenInfo(
-    routeName: '/academia',
-    navLabel: 'Academia',
-    navIcon: Icons.school,
-  );
+        routeName: '/academia',
+        navLabel: 'Academia',
+        navIcon: Icons.school,
+      );
 
   @override
   State<AcademicScreen> createState() => _AcademicScreenState();
@@ -118,18 +117,21 @@ class HeaderSection extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                // maybe move to inside course instead
-                // TeacherOnly(
-                //   child: Flexible(
-                //     child: AspectRatio(aspectRatio: 1, child: TeacherButton()),
-                //   ),
-                // ),
                 Flexible(
                   child: AspectRatio(aspectRatio: 1, child: TeacherButton()),
                 ),
                 const SizedBox(width: 12),
                 Flexible(
-                  child: AspectRatio(aspectRatio: 1, child: MoodleSyncCard()),
+                  child: AspectRatio(
+                    aspectRatio: 1,
+                    child: MoodleSyncCard(
+                      onSyncComplete: () {
+                        final activityExplorerState = context
+                            .findAncestorStateOfType<_ActivityExplorerState>();
+                        activityExplorerState?._refetchData();
+                      },
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -148,14 +150,21 @@ class ActivityExplorer extends StatefulWidget {
 }
 
 class _ActivityExplorerState extends State<ActivityExplorer> {
-  late Future<MoodleResult<List<dynamic>>> _coursesFuture;
+  late Future<MoodleResult<List<Map<String, dynamic>>>> _coursesFuture;
   late Future<MoodleResult<List<dynamic>>> _activitiesFuture;
 
   @override
   void initState() {
     super.initState();
-    _coursesFuture = MoodleIntegration.getUserCourses();
-    _activitiesFuture = MoodleIntegration.getUserActivities();
+    _coursesFuture = MoodleDatabase.getUserCourses();
+    _activitiesFuture = MoodleDatabase.getUserActivities();
+  }
+
+  void _refetchData() {
+    setState(() {
+      _coursesFuture = MoodleDatabase.getUserCourses();
+      _activitiesFuture = MoodleDatabase.getUserActivities();
+    });
   }
 
   @override
@@ -182,7 +191,7 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
           Expanded(
             child: TabBarView(
               children: [
-                FutureBuilder<MoodleResult<List<dynamic>>>(
+                FutureBuilder<MoodleResult<List<Map<String, dynamic>>>>(
                   future: _coursesFuture,
                   builder: (context, snapshot) {
                     if (!snapshot.hasData) {
@@ -215,7 +224,7 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
   }
 
   Widget _buildCoursesList(
-    MoodleResult<List<dynamic>> coursesResult,
+    MoodleResult<List<Map<String, dynamic>>> coursesResult,
     BuildContext context,
     ColorScheme colorScheme,
   ) {
@@ -250,7 +259,7 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
                 child: CourseListItem(
                   title: course['fullname'] ?? 'Unnamed Course',
                   subtitle: course['summary'] ?? '',
-                  imageUrl: course?["courseimage"],
+                  imageUrl: course['courseimage'],
                   onTap: () {
                     GoRouter.of(context).push("/course/${course['id']}");
                   },
@@ -304,7 +313,6 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
                       )
                     : DateTime.now(),
                 isGroup: (activity['teamsubmission'] as int?) == 1,
-
                 onTap: () {
                   GoRouter.of(context).push(
                     "/course/${activity['course']}/assignment/${activity["id"]}",

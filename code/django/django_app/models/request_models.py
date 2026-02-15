@@ -2,7 +2,6 @@ from django.db import models
 from django.conf import settings
 from .user_models import User
 
-
 class GroupJoinRequest(models.Model):
     user = models.ForeignKey(
         User,
@@ -22,4 +21,4 @@ class GroupJoinRequest(models.Model):
         unique_together = ('user', 'group')
 
     def __str__(self):
-        return f"{self.user} → {self.group}"
+        return f"{self.user} -> {self.group}"

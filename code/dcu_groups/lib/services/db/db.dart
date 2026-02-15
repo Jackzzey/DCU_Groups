@@ -1,398 +1,237 @@
 import 'dart:developer' as dev;
-import 'package:dcu_groups/services/db/models/group.dart' as group_models;
 import 'package:dcu_groups/services/server/server.dart';
 import 'package:dcu_groups/services/auth/auth.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 
-class GroupDatabaseService {
-  final Server server;
-  final AuthService auth;
+import 'db_chat.dart';
+import 'db_group.dart';
+import 'db_user.dart';
+import 'db_friend.dart';
 
-  GroupDatabaseService({required this.server, required this.auth});
+class DB {
+  DB._();
 
-  Future<T?> _wrap<T>(
-    Future<T?> Function() fn, {
-    required String logLabel,
+  static GroupDatabaseService? _groupService;
+  static ChatDatabaseService? _chatService;
+  static FriendDatabaseService? _friendService;
+  static UserDatabaseService? _userService;
+
+  static void _ensureInitialized() {
+    _groupService ??= GroupDatabaseService(
+      server: Server.instance,
+      auth: Auth.instance,
+    );
+    _chatService ??= ChatDatabaseService(
+      server: Server.instance,
+      auth: Auth.instance,
+    );
+    _friendService ??= FriendDatabaseService(
+      server: Server.instance,
+      auth: Auth.instance,
+    );
+    _userService ??= UserDatabaseService(
+      server: Server.instance,
+      auth: Auth.instance,
+    );
+  }
+
+  static GroupDatabaseService get groups {
+    _ensureInitialized();
+    return _groupService!;
+  }
+
+  static ChatDatabaseService get chats {
+    _ensureInitialized();
+    return _chatService!;
+  }
+
+  static FriendDatabaseService get friends {
+    _ensureInitialized();
+    return _friendService!;
+  }
+
+  static UserDatabaseService get users {
+    _ensureInitialized();
+    return _userService!;
+  }
+
+  static Future<T?> execute<T>(
+    Future<T?> Function() operation, {
+    String? logLabel,
+    T? fallback,
   }) async {
     try {
-      return await fn();
+      final result = await operation();
+      if (logLabel != null) {
+        dev.log('Success: $logLabel', name: 'DB');
+      }
+      return result;
     } catch (e) {
-      dev.log(
-        'GroupDatabase error during $logLabel: $e',
-        name: 'GroupDatabase',
-        level: 1000,
-      );
-      return null;
+      if (logLabel != null) {
+        dev.log('Error in $logLabel: $e', name: 'DB', level: 1000);
+      }
+      return fallback;
     }
   }
 
-  Future<Map<String, String>> _getHeaders() async {
-    final idToken = await auth.getIdToken();
+  static Future<Map<String, dynamic>> getUserWithGroups(String userId) async {
+    final user = await users.getCurrentUser();
+    final ownedGroups = await groups.getOwnedGroups();
+    final joinedGroups = await groups.getJoinedGroups();
+
     return {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer $idToken',
+      'user': user,
+      'owned_groups': ownedGroups,
+      'joined_groups': joinedGroups,
+      'total_groups': (ownedGroups.length + joinedGroups.length),
     };
   }
 
-  Future<List<group_models.Category>> getCategories() async {
-    final result = await _wrap(() async {
-      final response = await server.get<List<dynamic>>(
-        '/api/categories/',
-        headers: await _getHeaders(),
-        base: BaseUrl.server,
-      );
-      final data = response.data;
-      if (response.ok && data != null) {
-        return data.map((j) => group_models.Category.fromJson(j)).toList();
-      }
-      return null;
-    }, logLabel: 'getCategories');
-    return result ?? [];
+  static Future<Map<String, dynamic>> getGroupWithChat(int groupId) async {
+    final group = await groups.getGroup(groupId);
+    final chat = await chats.getGroupChat(groupId);
+
+    return {
+      'group': group,
+      'chat': chat,
+    };
   }
 
-  Future<group_models.Category?> getCategory(int id) async {
-    return await _wrap(() async {
-      final response = await server.get<Map<String, dynamic>>(
-        '/api/categories/$id/',
-        headers: await _getHeaders(),
-        base: BaseUrl.server,
-      );
-      final data = response.data;
-      return (response.ok && data != null)
-          ? group_models.Category.fromJson(data)
-          : null;
-    }, logLabel: 'getCategory');
+  static Future<List<Message>> loadMoreMessages({
+    required int chatId,
+    required int currentCount,
+    int batchSize = 50,
+  }) async {
+    final result = await chats.getChatMessages(
+      chatId: chatId,
+      limit: batchSize,
+      offset: currentCount,
+    );
+
+    return result?['messages'] ?? [];
   }
 
-  Future<List<group_models.Group>> getGroups({
-    bool? userGroupsOnly,
-    group_models.GroupType? type,
+  static Future<Map<String, dynamic>> getSocialData() async {
+    final friendsList = await friends.getFriends();
+    final receivedRequests = await friends.getReceivedFriendRequests();
+    final sentRequests = await friends.getSentFriendRequests();
+
+    return {
+      'friends': friendsList,
+      'received_requests': receivedRequests,
+      'sent_requests': sentRequests,
+      'friend_count': friendsList.length,
+      'pending_requests': receivedRequests.length,
+    };
+  }
+
+  static Future<bool> handleFriendRequest({
+    required int requestId,
+    required bool accept,
+  }) async {
+    if (accept) {
+      return await friends.acceptFriendRequest(requestId);
+    } else {
+      return await friends.rejectFriendRequest(requestId);
+    }
+  }
+
+  static Future<List<Group>> searchGroups({
+    String? query,
+    GroupType? type,
     List<int>? categoryIds,
   }) async {
-    final result = await _wrap(() async {
-      final queryParams = {
-        if (userGroupsOnly == true) 'user_groups': 'true',
-        if (type != null) 'type': type.toJson(),
-        if (categoryIds != null)
-          'category': categoryIds.map((id) => id.toString()).toList(),
-      };
-      final uri = Uri(
-        path: '/api/groups/',
-        queryParameters: queryParams,
-      ).toString();
-      final response = await server.get<List<dynamic>>(
-        uri,
-        headers: await _getHeaders(),
-        base: BaseUrl.server,
-      );
-      final data = response.data;
-      if (response.ok && data != null) {
-        return data.map((j) => group_models.Group.fromJson(j)).toList();
+    return await groups.getGroups(
+      type: type,
+      categoryIds: categoryIds,
+    );
+  }
+
+  static Future<Map<String, dynamic>> getDashboardData() async {
+    final user = await users.getCurrentUser();
+    final ownedGroups = await groups.getOwnedGroups();
+    final joinedGroups = await groups.getJoinedGroups();
+    final suggestedGroups = await groups.getSuggestedGroups();
+    final friendsList = await friends.getFriends();
+    final pendingRequests = await friends.getReceivedFriendRequests();
+
+    return {
+      'user': user,
+      'owned_groups': ownedGroups,
+      'joined_groups': joinedGroups,
+      'suggested_groups': suggestedGroups,
+      'friends': friendsList,
+      'pending_friend_requests': pendingRequests,
+      'stats': {
+        'total_groups': ownedGroups.length + joinedGroups.length,
+        'owned_count': ownedGroups.length,
+        'joined_count': joinedGroups.length,
+        'friend_count': friendsList.length,
+        'pending_requests': pendingRequests.length,
       }
-      return null;
-    }, logLabel: 'getGroups');
-    return result ?? [];
+    };
   }
 
-  Future<group_models.Group?> getGroup(int id) async {
-    return await _wrap(() async {
-      final response = await server.get<Map<String, dynamic>>(
-        '/api/groups/$id/',
-        headers: await _getHeaders(),
-        base: BaseUrl.server,
-      );
-      final data = response.data;
-      return (response.ok && data != null)
-          ? group_models.Group.fromJson(data)
-          : null;
-    }, logLabel: 'getGroup');
+  static Future<List<GroupChat>> getRecentChats({int limit = 10}) async {
+    final allChats = await chats.getAllChats();
+    allChats.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return allChats.take(limit).toList();
   }
 
-  Future<List<group_models.Group>> getOwnedGroups() =>
-      _getGroupsByPath('/api/users/me/groups/owned', 'getOwnedGroups');
-  Future<List<group_models.Group>> getJoinedGroups() =>
-      _getGroupsByPath('/api/users/me/groups/joined', 'getJoinedGroups');
-  Future<List<group_models.Group>> getSuggestedGroups() =>
-      _getGroupsByPath('/api/users/me/groups/suggested', 'getSuggestedGroups');
+  static Future<bool> isUserFriend(String userId) async {
+    final friendsList = await friends.getFriends();
+    return friendsList.any((f) => f['firebase_uid'] == userId);
+  }
 
-  Future<List<group_models.Group>> _getGroupsByPath(
-    String path,
-    String label,
+  static Future<bool> hasPendingFriendRequest(String userId) async {
+    final sent = await friends.getSentFriendRequests();
+    final received = await friends.getReceivedFriendRequests();
+
+    return sent.any((r) => r['to_user'] == userId) ||
+        received.any((r) => r['from_user'] == userId);
+  }
+
+  static Future<bool> isGroupMember(int groupId) async {
+    final group = await groups.getGroup(groupId);
+    if (group == null) return false;
+
+    final user = await users.getCurrentUser();
+    if (user == null) return false;
+
+    return group.members.any((m) => m.userId == user['firebase_uid']);
+  }
+
+  static Future<bool> isGroupLeader(int groupId) async {
+    final group = await groups.getGroup(groupId);
+    if (group == null) return false;
+
+    final user = await users.getCurrentUser();
+    if (user == null) return false;
+
+    return group.leaderId == user['firebase_uid'];
+  }
+
+  static Future<void> batchOperation(
+    List<Future<dynamic> Function()> operations,
   ) async {
-    final result = await _wrap(() async {
-      final response = await server.get<List<dynamic>>(
-        path,
-        headers: await _getHeaders(),
-        base: BaseUrl.server,
-      );
-      final data = response.data;
-      if (response.ok && data != null) {
-        return data.map((j) => group_models.Group.fromJson(j)).toList();
-      }
-      return null;
-    }, logLabel: label);
-    return result ?? [];
+    try {
+      await Future.wait(operations.map((op) => op()));
+      dev.log('Batch operation completed', name: 'DB');
+    } catch (e) {
+      dev.log('Batch operation failed: $e', name: 'DB', level: 1000);
+    }
   }
 
-  Future<group_models.Group?> createGroup({
-    required String name,
-    required group_models.GroupType type,
-    required List<group_models.Category> categories,
-    required int memberLimit,
-    int? moodleGroupingId,
-  }) async {
-    return await _wrap(() async {
-      final body = {
-        'name': name,
-        'type': type.toJson(),
-        'category_ids': categories.map((c) => c.id).toList(),
-        'member_limit': memberLimit,
-        'moodle_grouping_id': ?moodleGroupingId,
-      };
-      final response = await server.post<Map<String, dynamic>>(
-        '/api/groups/',
-        body,
-        headers: await _getHeaders(),
-        base: BaseUrl.server,
-      );
-      final data = response.data;
-      return (response.ok && data != null)
-          ? group_models.Group.fromJson(data)
-          : null;
-    }, logLabel: 'createGroup');
+  static void reset() {
+    _groupService = null;
+    _chatService = null;
+    _friendService = null;
+    _userService = null;
+    dev.log('Database services reset', name: 'DB');
   }
 
-  Future<group_models.Group?> updateGroup({
-    required int groupId,
-    String? name,
-    group_models.GroupType? type,
-    List<group_models.Category>? categories,
-    int? memberLimit,
-    int? moodleGroupingId,
-  }) async {
-    return await _wrap(() async {
-      final body = {
-        'name': ?name,
-        if (type != null) 'type': type.toJson(),
-        if (categories != null)
-          'category_ids': categories.map((c) => c.id).toList(),
-        'member_limit': ?memberLimit,
-        'moodle_grouping_id': ?moodleGroupingId,
-      };
-      final response = await server.patch<Map<String, dynamic>>(
-        '/api/groups/$groupId/',
-        body,
-        headers: await _getHeaders(),
-        base: BaseUrl.server,
-      );
-      final data = response.data;
-      return (response.ok && data != null)
-          ? group_models.Group.fromJson(data)
-          : null;
-    }, logLabel: 'updateGroup');
+  static void dispose() {
+    reset();
+    dev.log('Database disposed', name: 'DB');
   }
-
-  Future<bool> deleteGroup(int groupId) async {
-    final response = await server.delete<dynamic>(
-      '/api/groups/$groupId/',
-      headers: await _getHeaders(),
-      base: BaseUrl.server,
-    );
-    return response.ok;
-  }
-
-  Future<bool> joinGroup(int groupId) async {
-    final response = await server.post<dynamic>(
-      '/api/groups/$groupId/join/',
-      {},
-      headers: await _getHeaders(),
-      base: BaseUrl.server,
-    );
-    return response.ok;
-  }
-
-  Future<bool> leaveGroup(int groupId) async {
-    final response = await server.post<dynamic>(
-      '/api/groups/$groupId/leave_group/',
-      {},
-      headers: await _getHeaders(),
-      base: BaseUrl.server,
-    );
-    return response.ok;
-  }
-
-  Future<bool> addMemberToGroup({
-    required int groupId,
-    required String userId,
-  }) async {
-    final response = await server.post<dynamic>(
-      '/api/groups/$groupId/add_member/',
-      {'user_id': userId},
-      headers: await _getHeaders(),
-      base: BaseUrl.server,
-    );
-    return response.ok;
-  }
-
-  Future<bool> removeMemberFromGroup({
-    required int groupId,
-    required String userId,
-  }) async {
-    final response = await server.post<dynamic>(
-      '/api/groups/$groupId/remove_member/',
-      {'user_id': userId},
-      headers: await _getHeaders(),
-      base: BaseUrl.server,
-    );
-    return response.ok;
-  }
-
-  Future<bool> transferLeadership({
-    required int groupId,
-    required String newLeaderId,
-  }) async {
-    final response = await server.post<dynamic>(
-      '/api/groups/$groupId/transfer_leadership/',
-      {'user_id': newLeaderId},
-      headers: await _getHeaders(),
-      base: BaseUrl.server,
-    );
-    return response.ok;
-  }
-
-  Future<group_models.GroupChat?> getGroupChat(int groupId) async {
-    return await _wrap(() async {
-      final response = await server.get<Map<String, dynamic>>(
-        '/api/groups/$groupId/chat/',
-        headers: await _getHeaders(),
-        base: BaseUrl.server,
-      );
-      final data = response.data;
-      return (response.ok && data != null)
-          ? group_models.GroupChat.fromJson(data)
-          : null;
-    }, logLabel: 'getGroupChat');
-  }
-
-  Future<List<group_models.Message>> getMessages(int chatId) async {
-    final result = await _wrap(() async {
-      final response = await server.get<List<dynamic>>(
-        '/api/messages/?chat=$chatId',
-        headers: await _getHeaders(),
-        base: BaseUrl.server,
-      );
-      final data = response.data;
-      if (response.ok && data != null) {
-        return data.map((j) => group_models.Message.fromJson(j)).toList();
-      }
-      return null;
-    }, logLabel: 'getMessages');
-    return result ?? [];
-  }
-
-  Future<group_models.Message?> sendMessage({
-    required int chatId,
-    required String content,
-  }) async {
-    return await _wrap(() async {
-      final body = {'chat': chatId, 'content': content};
-      final response = await server.post<Map<String, dynamic>>(
-        '/api/messages/',
-        body,
-        headers: await _getHeaders(),
-        base: BaseUrl.server,
-      );
-      final data = response.data;
-      return (response.ok && data != null)
-          ? group_models.Message.fromJson(data)
-          : null;
-    }, logLabel: 'sendMessage');
-  }
-}
-
-class GroupDatabase {
-  GroupDatabase._();
-
-  static final GroupDatabaseService _service = GroupDatabaseService(
-    server: Server.instance,
-    auth: Auth.instance,
-  );
-
-  static GroupDatabaseService get instance => _service;
-
-  static Future<List<group_models.Category>> getCategories() =>
-      _service.getCategories();
-  static Future<group_models.Category?> getCategory(int id) =>
-      _service.getCategory(id);
-  static Future<List<group_models.Group>> getGroups({
-    bool? userGroupsOnly,
-    group_models.GroupType? type,
-    List<int>? categoryIds,
-  }) => _service.getGroups(
-    userGroupsOnly: userGroupsOnly,
-    type: type,
-    categoryIds: categoryIds,
-  );
-
-  static Future<group_models.Group?> getGroup(int id) => _service.getGroup(id);
-  static Future<List<group_models.Group>> getOwnedGroups() =>
-      _service.getOwnedGroups();
-  static Future<List<group_models.Group>> getJoinedGroups() =>
-      _service.getJoinedGroups();
-  static Future<List<group_models.Group>> getSuggestedGroups() =>
-      _service.getSuggestedGroups();
-
-  static Future<group_models.Group?> createGroup({
-    required String name,
-    required group_models.GroupType type,
-    required List<group_models.Category> categories,
-    required int memberLimit,
-    int? moodleGroupingId,
-  }) => _service.createGroup(
-    name: name,
-    type: type,
-    categories: categories,
-    memberLimit: memberLimit,
-    moodleGroupingId: moodleGroupingId,
-  );
-
-  static Future<group_models.Group?> updateGroup({
-    required int groupId,
-    String? name,
-    group_models.GroupType? type,
-    List<group_models.Category>? categories,
-    int? memberLimit,
-    int? moodleGroupingId,
-  }) => _service.updateGroup(
-    groupId: groupId,
-    name: name,
-    type: type,
-    categories: categories,
-    memberLimit: memberLimit,
-    moodleGroupingId: moodleGroupingId,
-  );
-
-  static Future<bool> deleteGroup(int groupId) => _service.deleteGroup(groupId);
-  static Future<bool> joinGroup(int groupId) => _service.joinGroup(groupId);
-  static Future<bool> leaveGroup(int groupId) => _service.leaveGroup(groupId);
-  static Future<bool> addMemberToGroup({
-    required int groupId,
-    required String userId,
-  }) => _service.addMemberToGroup(groupId: groupId, userId: userId);
-  static Future<bool> removeMemberFromGroup({
-    required int groupId,
-    required String userId,
-  }) => _service.removeMemberFromGroup(groupId: groupId, userId: userId);
-  static Future<bool> transferLeadership({
-    required int groupId,
-    required String newLeaderId,
-  }) => _service.transferLeadership(groupId: groupId, newLeaderId: newLeaderId);
-
-  static Future<group_models.GroupChat?> getGroupChat(int groupId) =>
-      _service.getGroupChat(groupId);
-  static Future<List<group_models.Message>> getMessages(int chatId) =>
-      _service.getMessages(chatId);
-  static Future<group_models.Message?> sendMessage({
-    required int chatId,
-    required String content,
-  }) => _service.sendMessage(chatId: chatId, content: content);
 }

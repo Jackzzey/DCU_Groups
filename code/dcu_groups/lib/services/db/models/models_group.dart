@@ -1,4 +1,5 @@
 import 'dart:developer' as dev;
+import 'models_user.dart';
 
 enum GroupRole { owner, member, admin }
 
@@ -68,55 +69,6 @@ enum GroupType {
   }
 }
 
-class Category {
-  final int id;
-  final String name;
-  final String description;
-  final DateTime createdAt;
-
-  Category({
-    required this.id,
-    required this.name,
-    this.description = '',
-    DateTime? createdAt,
-  }) : createdAt = createdAt ?? DateTime.now();
-
-  Map<String, dynamic> toJson() {
-    final data = {
-      'id': id,
-      'name': name,
-      'description': description,
-      'created_at': createdAt.toIso8601String(),
-    };
-    dev.log('Category toJson: $data', name: 'GroupModel');
-    return data;
-  }
-
-  factory Category.fromJson(Map<String, dynamic> json) {
-    final category = Category(
-      id: json['id'] as int,
-      name: json['name']?.toString() ?? '',
-      description: json['description']?.toString() ?? '',
-      createdAt: json['created_at'] != null
-          ? DateTime.parse(json['created_at'])
-          : null,
-    );
-    dev.log('Category fromJson: $json => $category', name: 'GroupModel');
-    return category;
-  }
-
-  @override
-  String toString() => name;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is Category && runtimeType == other.runtimeType && id == other.id;
-
-  @override
-  int get hashCode => id.hashCode;
-}
-
 class Group {
   final int? id;
   final String name;
@@ -125,7 +77,7 @@ class Group {
   final int memberLimit;
   final int? moodleGroupingId;
   final int? moodleId;
-  final int? leaderId;
+  final String? leaderId;
   final DateTime createdAt;
   final List<Membership> members;
   final int memberCount;
@@ -142,8 +94,8 @@ class Group {
     DateTime? createdAt,
     this.members = const [],
     int? memberCount,
-  }) : createdAt = createdAt ?? DateTime.now(),
-       memberCount = memberCount ?? members.length;
+  })  : createdAt = createdAt ?? DateTime.now(),
+        memberCount = memberCount ?? members.length;
 
   bool get isFull => memberCount >= memberLimit;
 
@@ -161,6 +113,7 @@ class Group {
       'leader': leaderId,
       'created_at': createdAt.toIso8601String(),
       'members': members.map((m) => m.toJson()).toList(),
+      'member_count': memberCount,
     };
     dev.log('Group toJson: $data', name: 'GroupModel');
     return data;
@@ -173,27 +126,25 @@ class Group {
       type: json['type'] != null
           ? GroupType.fromJson(json['type'].toString())
           : GroupType.regular,
-      categories:
-          (json['categories'] as List<dynamic>?)
+      categories: (json['categories'] as List<dynamic>?)
               ?.map((c) => Category.fromJson(c))
               .toList() ??
           [],
       memberLimit: json['member_limit'] as int? ?? 50,
-      moodleGroupingId: json['moodle_grouping_id'],
+      moodleGroupingId: json['moodle_grouping_id'] as int?,
       moodleId: json['moodle_id'] as int?,
-      leaderId: json['leader'] as int?,
+      leaderId: json['leader']?.toString(),
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'])
-          : null,
-      members:
-          (json['members'] as List<dynamic>?)
+          : DateTime.now(),
+      members: (json['members'] as List<dynamic>?)
               ?.map((m) => Membership.fromJson(m))
               .toList() ??
           [],
       memberCount: json['member_count'] as int?,
     );
     dev.log(
-      'Group fromJson: $json => ${group.toJson().toString()}',
+      'Group fromJson: ${group.name} (${group.memberCount} members)',
       name: 'GroupModel',
     );
     return group;
@@ -207,7 +158,7 @@ class Group {
     int? memberLimit,
     int? moodleGroupingId,
     int? moodleId,
-    int? leaderId,
+    String? leaderId,
     DateTime? createdAt,
     List<Membership>? members,
     int? memberCount,
@@ -249,6 +200,7 @@ class Membership {
     final data = {
       'id': id,
       'user_id': userId,
+      'user_display_name': userDisplayName,
       'role': role,
       'joined_at': joinedAt.toIso8601String(),
     };
@@ -260,34 +212,18 @@ class Membership {
     final membership = Membership(
       id: json['id'] as int?,
       userId: json['user_id']?.toString() ?? '',
-      userDisplayName:
-          json['user_display_name']?.toString() ??
+      userDisplayName: json['user_display_name']?.toString() ??
           json['display_name']?.toString() ??
           '',
       role: json['role']?.toString() ?? GroupRole.member.displayString,
       joinedAt: json['joined_at'] != null
           ? DateTime.parse(json['joined_at'])
-          : null,
+          : DateTime.now(),
     );
-    dev.log('Membership fromJson: $json => $membership', name: 'GroupModel');
+    dev.log('Membership fromJson: ${membership.userDisplayName} (${membership.role})',
+        name: 'GroupModel');
     return membership;
   }
-  // factory Membership.fromMoodleUserJson(Map<String, dynamic> json) {
-  //   final membership = Membership(
-  //     id: json['id'] as int?,
-  //     userId: json['user_id']?.toString() ?? '',
-  //     userDisplayName:
-  //         json['user_display_name']?.toString() ??
-  //         json['display_name']?.toString() ??
-  //         '',
-  //     role: json['role']?.toString() ?? GroupRole.member.displayString,
-  //     joinedAt: json['joined_at'] != null
-  //         ? DateTime.parse(json['joined_at'])
-  //         : null,
-  //   );
-  //   dev.log('Membership fromJson: $json => $membership', name: 'GroupModel');
-  //   return membership;
-  // }
 }
 
 class GroupChat {
@@ -309,6 +245,7 @@ class GroupChat {
     final data = {
       'id': id,
       'group': groupId,
+      'group_name': groupName,
       'created_at': createdAt.toIso8601String(),
       'messages': messages.map((m) => m.toJson()).toList(),
     };
@@ -323,14 +260,13 @@ class GroupChat {
       groupName: json['group_name']?.toString() ?? '',
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'])
-          : null,
-      messages:
-          (json['messages'] as List<dynamic>?)
+          : DateTime.now(),
+      messages: (json['messages'] as List<dynamic>?)
               ?.map((m) => Message.fromJson(m))
               .toList() ??
           [],
     );
-    dev.log('GroupChat fromJson: $json => $chat', name: 'GroupModel');
+    dev.log('GroupChat fromJson: ${chat.groupName}', name: 'GroupModel');
     return chat;
   }
 }
@@ -338,7 +274,7 @@ class GroupChat {
 class Message {
   final int? id;
   final int chatId;
-  final int senderId;
+  final String senderId;
   final String senderName;
   final String content;
   final DateTime createdAt;
@@ -357,6 +293,7 @@ class Message {
       'id': id,
       'chat': chatId,
       'sender': senderId,
+      'sender_name': senderName,
       'content': content,
       'created_at': createdAt.toIso8601String(),
     };
@@ -368,14 +305,15 @@ class Message {
     final msg = Message(
       id: json['id'] as int?,
       chatId: json['chat'] as int? ?? 0,
-      senderId: json['sender'] as int? ?? 0,
+      senderId: json['sender']?.toString() ?? '',
       senderName: json['sender_name']?.toString() ?? '',
       content: json['content']?.toString() ?? '',
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'])
-          : null,
+          : DateTime.now(),
     );
-    dev.log('Message fromJson: $json => $msg', name: 'GroupModel');
+    dev.log('Message fromJson: ${msg.senderName}: ${msg.content}',
+        name: 'GroupModel');
     return msg;
   }
 }

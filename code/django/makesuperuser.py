@@ -6,34 +6,28 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "django_project.settings")
 django.setup()
 
 from django_app.models import (
-    User, AcademicProfile, StudyProfile, GroupRoleProfile, Availability
+    User, StudyProfile, GroupRoleProfile, Availability
 )
+
 
 def main():
     username = input("Enter username: ").strip()
     email = input("Enter email: ").strip()
     password = getpass.getpass("Enter password: ")
     password_confirm = getpass.getpass("Confirm password: ")
-
+    
     if password != password_confirm:
         print("Error: Passwords do not match!")
         return
-
+    
     if User.objects.filter(username=username).exists():
         print(f"Error: User '{username}' already exists!")
         return
-
-    AcademicProfile.objects.filter(user__isnull=True).delete()
+    
     StudyProfile.objects.filter(user__isnull=True).delete()
     GroupRoleProfile.objects.filter(user__isnull=True).delete()
-
+    
     try:
-        academic = AcademicProfile.objects.create(
-            year=1, 
-            degree="Computer Science",
-            moodle_id=101
-        )
-        
         avail = Availability.objects.create()
         
         study = StudyProfile.objects.create(
@@ -50,21 +44,28 @@ def main():
             creativity=5.0,
             reliability=5.0
         )
-
+        
         User.objects.create_superuser(
             username=username,
             email=email,
             password=password,
-            academic_profile=academic,
+            display_name=username,
+            moodle_id=None,
+            degree="",
+            year=None,
             study_profile=study,
             group_role_profile=group_role,
             firebase_uid=f"admin_{username}"
         )
         
-        print(f"Success: {username} created.")
-
+        print(f"Success: Superuser '{username}' created.")
+        print(f"You can now log in with username: {username}")
+        
     except Exception as e:
-        print(f"Error: {e}")
+        print(f"Error creating superuser: {e}")
+        import traceback
+        traceback.print_exc()
+
 
 if __name__ == "__main__":
     main()

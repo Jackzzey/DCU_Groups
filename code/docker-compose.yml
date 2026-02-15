@@ -55,25 +55,31 @@ services:
   moodle:
     image: moodle
     container_name: moodle-app
-    build: ./plugin
+    build: 
+      context: ./plugin
+      args:
+        ENVIRONMENT: ${ENVIRONMENT:-local}
     depends_on:
       - db_mysql
     ports:
       - "8080:80"
+    env_file:
+      - ./django/.env
     environment:
       MOODLE_DB_TYPE: mysqli
       MOODLE_DB_HOST: db_mysql
       MOODLE_DB_NAME: moodle
       MOODLE_DB_USER: moodle
       MOODLE_DB_PASSWORD: moodlepassword
-      MOODLE_URL: https://dcu-groups.eu/moodle
-      MOODLE_DJANGO_API: http://server:8082/api/test
     volumes:
       - moodledata:/var/www/moodledata
       - ./plugin/groupmanager:/var/www/html/blocks/groupmanager
       - ./plugin/redirector:/var/www/html/local/redirector
+    entrypoint: ["/entrypoint.sh"]
     networks:
-      - app-network
+      app-network:
+        aliases:
+          - moodle
 
   phpmyadmin:
     image: phpmyadmin/phpmyadmin:latest
@@ -90,8 +96,10 @@ services:
       PMA_PASSWORD: rootpassword
     networks:
       - app-network
+
   nginx:
     image: nginx:latest
+    container_name: nginx-proxy
     ports:
       - "80:80"
       - "443:443"
@@ -102,9 +110,14 @@ services:
     restart: always
     networks:
       - app-network
+    env_file:
+      - ./django/.env
+    profiles:
+      - production
 
   certbot:
     image: certbot/dns-cloudflare:latest
+    container_name: certbot
     volumes:
       - ./certbot/conf:/etc/letsencrypt
       - ./certbot/www:/var/www/certbot
@@ -116,4 +129,5 @@ services:
       done;"
     networks:
       - app-network
-
+    profiles:
+      - production
