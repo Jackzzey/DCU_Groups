@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:dcu_groups/services/db/models/group.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 
 class DetailsTab extends StatelessWidget {
   final Group group;

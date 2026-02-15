@@ -1,42 +1,48 @@
 FROM php:8.4-apache
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends unzip git curl libzip-dev libjpeg-dev libpng-dev \
+    apt-get install -y --no-install-recommends \
+    unzip git curl libzip-dev libjpeg-dev libpng-dev \
     libfreetype6-dev libicu-dev libxml2-dev libpq-dev cron && \
-    docker-php-ext-configure gd --with-freetype --with-jpeg && \
-    docker-php-ext-install mysqli zip gd intl soap exif pgsql pdo_pgsql opcache && \
-    apt-get clean && \
-    rm -rf /var/lib/apt/lists/* && \
-    a2enmod rewrite headers remoteip && \
-    git clone git://git.moodle.org/moodle.git && cd moodle && \
-    git branch --track MOODLE_500_STABLE origin/MOODLE_500_STABLE && \
-    git checkout MOODLE_500_STABLE && \
-    cp -rf ./* /var/www/html/
+    apt-get clean && rm -rf /var/lib/apt/lists/*
 
-RUN echo "max_input_vars=5000" >> /usr/local/etc/php/conf.d/docker-php-moodle.ini && \
-    echo "opcache.enable=1" >> /usr/local/etc/php/conf.d/docker-php-opcache.ini && \
-    echo "opcache.enable_cli=1" >> /usr/local/etc/php/conf.d/docker-php-opcache.ini && \
-    echo "opcache.memory_consumption=128" >> /usr/local/etc/php/conf.d/docker-php-opcache.ini && \
-    echo "opcache.interned_strings_buffer=8" >> /usr/local/etc/php/conf.d/docker-php-opcache.ini && \
-    echo "opcache.max_accelerated_files=10000" >> /usr/local/etc/php/conf.d/docker-php-opcache.ini && \
-    echo "opcache.revalidate_freq=60" >> /usr/local/etc/php/conf.d/docker-php-opcache.ini && \
-    echo "opcache.validate_timestamps=1" >> /usr/local/etc/php/conf.d/docker-php-opcache.ini
+RUN docker-php-ext-configure gd --with-freetype --with-jpeg && \
+    docker-php-ext-install mysqli zip gd intl soap exif pgsql pdo_pgsql opcache
 
-RUN mkdir -p /var/www/moodledata
+RUN git clone --branch MOODLE_500_STABLE --depth 1 git://git.moodle.org/moodle.git /tmp/moodle && \
+    cp -rf /tmp/moodle/* /var/www/html/ && \
+    rm -rf /tmp/moodle
 
-RUN echo "* * * * * www-data /usr/local/bin/php /var/www/html/admin/cli/cron.php > /dev/null" > /etc/cron.d/moodle-cron && \
+RUN { \
+    echo 'max_input_vars=5000'; \
+    echo 'opcache.enable=1'; \
+    echo 'opcache.enable_cli=1'; \
+    echo 'opcache.memory_consumption=128'; \
+    echo 'opcache.interned_strings_buffer=8'; \
+    echo 'opcache.max_accelerated_files=10000'; \
+    echo 'opcache.revalidate_freq=60'; \
+    echo 'opcache.validate_timestamps=1'; \
+    } > /usr/local/etc/php/conf.d/moodle.ini
+
+RUN mkdir -p /var/www/moodledata && \
+    chown -R www-data:www-data /var/www/ && \
+    echo "* * * * * www-data /usr/local/bin/php /var/www/html/admin/cli/cron.php > /dev/null" > /etc/cron.d/moodle-cron && \
     chmod 0644 /etc/cron.d/moodle-cron
 
 WORKDIR /var/www/html
 
-RUN chown -R www-data:www-data /var/www/ && chmod -R 755 /var/www
+ARG ENVIRONMENT=local
+ENV ENVIRONMENT=${ENVIRONMENT}
 
 COPY --chmod=755 entrypoint.sh /entrypoint.sh
-COPY --chmod=644 remoteip.conf /etc/apache2/conf-available/remoteip.conf
 COPY --chmod=644 000-default.conf /etc/apache2/sites-available/000-default.conf
+COPY --chmod=644 remoteip.conf /etc/apache2/conf-available/remoteip.conf
 
-RUN chmod +x /entrypoint.sh && a2enconf remoteip
+RUN if [ "$ENVIRONMENT" = "production" ]; then \
+        a2enmod remoteip && a2enconf remoteip; \
+    fi && \
+    a2enmod rewrite headers
 
 EXPOSE 80
 
-ENTRYPOINT ["/entrypoint.sh"]
+ENTRYPOINT ["/bin/bash", "/entrypoint.sh"]

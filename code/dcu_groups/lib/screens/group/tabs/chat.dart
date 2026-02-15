@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:dcu_groups/services/auth/auth.dart';
-import 'package:dcu_groups/services/db/models/group.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart';
 import 'package:flutter_chat_core/flutter_chat_core.dart';
 

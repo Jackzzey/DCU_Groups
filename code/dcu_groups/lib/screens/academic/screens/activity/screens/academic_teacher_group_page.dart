@@ -1,6 +1,6 @@
 import 'dart:developer' as dev;
 import 'package:dcu_groups/components/responsive_scaffold.dart';
-import 'package:dcu_groups/services/moodle_integration/moodle_integration.dart';
+import 'package:dcu_groups/services/moodle_integration/moodle_db.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -66,7 +66,7 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
     });
 
     try {
-      final result = await MoodleIntegration.getUserCourses();
+      final result = await MoodleDatabase.getUserCourses();
       if (result.ok && result.data != null) {
         setState(() {
           _courses = result.data!;
@@ -101,7 +101,7 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
     });
 
     try {
-      final result = await MoodleIntegration.getUserCourseWithAssignments(
+      final result = await MoodleDatabase.getUserCourseWithAssignments(
         courseId: courseId,
       );
       if (result.ok && result.data?["assignments"] != null) {
@@ -136,7 +136,7 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
     });
 
     try {
-      final result = await MoodleIntegration.getGroupingSettings(
+      final result = await MoodleDatabase.getGroupingSettings(
         assignmentId: assignmentId,
       );
       
@@ -219,9 +219,8 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
     });
 
     try {
-      final result = await MoodleIntegration.saveGroupingSettings(
+      final result = await MoodleDatabase.saveGroupingSettings(
         assignmentId: _selectedAssignmentId!,
-        courseId: _selectedCourseId!,
         groupingId: _groupingId,
         settings: {
           'max_group_size': _maxGroupSize,

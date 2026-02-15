@@ -1,6 +1,6 @@
 import 'package:dcu_groups/components/async_image.dart';
-import 'package:dcu_groups/services/db/db.dart';
-import 'package:dcu_groups/services/db/models/group.dart';
+import 'package:dcu_groups/services/db/db_group.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:dcu_groups/screens/group/tabs/barrel.dart';
@@ -46,7 +46,7 @@ class _GroupScreenState extends State<GroupScreen> {
 
     try {
       final groupId = int.parse(widget.groupId);
-      final group = await GroupDatabase.instance.getGroup(groupId);
+      final group = await GroupDatabase.getGroup(groupId);
 
       if (mounted) {
         setState(() {
@@ -450,15 +450,16 @@ class _GroupScreenState extends State<GroupScreen> {
         Text(
           label,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.w500,
-          ),
+                color: colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
         ),
       ],
     );
   }
 
   void _handleInviteMember() {}
+  
   Widget _buildActionButton(
     BuildContext context, {
     required IconData icon,
@@ -500,13 +501,13 @@ class _GroupScreenState extends State<GroupScreen> {
       GroupTab.chat => ChatTab(group: group, controller: _chatController),
       GroupTab.details => DetailsTab(group: group),
       GroupTab.members => MembersTab(
-        group: group,
-        onAddMember: _handleInviteMember,
-      ),
+          group: group,
+          onAddMember: _handleInviteMember,
+        ),
       GroupTab.settings => SettingsTab(
-        group: group,
-        onGroupUpdated: _loadGroup,
-      ),
+          group: group,
+          onGroupUpdated: _loadGroup,
+        ),
     };
   }
 }

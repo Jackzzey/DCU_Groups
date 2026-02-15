@@ -34,7 +34,7 @@ def get_course_groups(course_id: int) -> list[dict]:
         logger.error("Invalid JSON in groups response for course %s: %s", course_id, e)
         return []
 
-def get_user_course_groups(course_id: int, user_id: int):
+def get_user_course_groups(course_id: int, user_id: int) -> list[dict]:
     url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
     params = {
         "wstoken": MOODLE_TOKEN,
@@ -116,14 +116,14 @@ def add_group_members(group_id: int, user_ids: list[int]) -> bool:
         resp.raise_for_status()
         data = resp.json()
         logger.debug("Adding Group members response %s", data)
-        
-        return data == []
+
+        return True
     except requests.RequestException as e:
         logger.error("Failed to add group members: %s", e)
-        return []
+        return False
     except ValueError as e:
         logger.error("Invalid JSON in groups %s: %s", user_id, e)
-        return []
+        return False
     
 def create_group(course_id: int, group_name: str, description: str = "") -> int | None:
     #core_group_create_groups

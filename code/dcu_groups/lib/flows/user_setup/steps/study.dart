@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:dcu_groups/services/db/models/user.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
 
 class StudyStep extends StatefulWidget {
@@ -51,7 +51,8 @@ class _StudyStepState extends State<StudyStep> {
   }
 
   void _syncFromUser(UserModel user) {
-    final study = user.study;
+    if(user.study == null) return;
+    final study = user.study!;
     setState(() {
       _selectedStyle = study.style;
       _focus = study.focus;

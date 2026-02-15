@@ -4,7 +4,7 @@ import 'package:dcu_groups/screens/dashboard/components/fade_list_view.dart';
 import 'package:dcu_groups/services/auth/auth.dart';
 import 'package:dcu_groups/services/moodle_integration/moodle_result.dart';
 import 'package:flutter/material.dart';
-import 'package:dcu_groups/services/moodle_integration/moodle_integration.dart';
+import 'package:dcu_groups/services/moodle_integration/moodle_db.dart';
 import 'package:go_router/go_router.dart';
 
 class CourseScreen extends StatefulWidget {
@@ -44,7 +44,7 @@ class _CourseScreenState extends State<CourseScreen> {
   }
 
   void _fetchCourseWithAssignments() {
-    _courseFuture = MoodleIntegration.getUserCourseWithAssignments(
+    _courseFuture = MoodleDatabase.getUserCourseWithAssignments(
       courseId: widget.courseId,
     );
   }

@@ -1,13 +1,15 @@
 import 'dart:developer' as dev;
 import 'package:dcu_groups/services/auth/auth.dart';
-import 'package:dcu_groups/services/moodle_integration/moodle_integration.dart';
+import 'package:dcu_groups/services/moodle_integration/moodle_sync.dart';
 import 'package:dcu_groups/services/server/server.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:web/web.dart' as web;
 
 class MoodleSyncCard extends StatefulWidget {
-  const MoodleSyncCard({super.key});
+  final VoidCallback? onSyncComplete;
+  
+  const MoodleSyncCard({super.key, this.onSyncComplete});
 
   @override
   State<MoodleSyncCard> createState() => _MoodleSyncCardState();
@@ -35,7 +37,7 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
   }
 
   bool _userHasMoodleId() {
-    return Auth.serverUserNotifier.user?.academic.moodleId == null;
+    return Auth.serverUserNotifier.user?.moodleId == null;
   }
 
   void _onUserChanged() {
@@ -78,14 +80,18 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
         ..remove('auth_ticket');
 
       router.replace(state.uri.replace(queryParameters: newQuery).toString());
+      
+      if (success && widget.onSyncComplete != null) {
+        widget.onSyncComplete!();
+      }
     });
   }
 
   Future<bool> _handleMoodleVerification(String ticket) async {
-    final verifyResult = await MoodleIntegration.verifyTicket(ticket);
+    final verifyResult = await MoodleSync.verifyTicket(ticket);
     if (verifyResult.ok && verifyResult.data != null) {
       _moodleData = verifyResult.data;
-      final syncResult = await MoodleIntegration.syncUserWithMoodle(
+      final syncResult = await MoodleSync.syncUserWithMoodle(
         _moodleData!,
       );
       if (syncResult.ok) {
@@ -95,7 +101,7 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
         );
       } else {
         dev.log(
-          "Failed sync Server and Moodle User: ${verifyResult.error}",
+          "Failed sync Server and Moodle User: ${syncResult.error}",
           name: "MoodleSyncCard:_handleMoodleVerification",
         );
       }
@@ -109,6 +115,7 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
   }
 
   bool get _isSynced => _moodleData != null;
+  
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -155,6 +162,7 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
     } else {
       buttonColor = colors.primary;
     }
+    
     IconData iconData;
     if (_syncRequired) {
       iconData = Icons.warning_amber_rounded;
@@ -163,6 +171,7 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
     } else {
       iconData = Icons.sync;
     }
+    
     String text;
     if (_isLoading) {
       text = 'Syncing...';
@@ -188,7 +197,6 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Icon/Loader Section
                 if (_isLoading)
                   SizedBox(
                     width: 28,
@@ -242,13 +250,12 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
       iconColor = const Color(0xFF81C784);
       buttonColor = const Color(0xFF81C784);
       title = 'Synced with Moodle';
-      subtitle = 'Your degree, year, and courses are up to date';
+      subtitle = 'Your Moodle account is linked';
     } else {
       iconColor = colors.primary.withAlpha(175);
       buttonColor = colors.primary;
       title = 'Quick Sync';
-      subtitle =
-          'Automatically import your degree, year, and courses from Moodle';
+      subtitle = 'Link your Moodle account to access courses and assignments';
     }
 
     return Card(
@@ -267,8 +274,8 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
               _isLoading
                   ? Icons.sync
                   : iconColor == colors.error
-                  ? Icons.warning_amber_rounded
-                  : (_isSynced ? Icons.check_circle : Icons.sync),
+                      ? Icons.warning_amber_rounded
+                      : (_isSynced ? Icons.check_circle : Icons.sync),
               size: 64,
               color: _isLoading ? colors.primary : iconColor,
             ),
@@ -324,10 +331,10 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
                     _isLoading
                         ? 'Syncing...'
                         : (_isSynced
-                              ? 'Re-sync with Moodle'
-                              : (_syncRequired
-                                    ? 'Sync Now'
-                                    : 'Sync with Moodle')),
+                            ? 'Re-sync with Moodle'
+                            : (_syncRequired
+                                ? 'Sync Now'
+                                : 'Sync with Moodle')),
                     style: TextStyle(fontSize: 16, color: colors.onPrimary),
                   ),
                 ),
@@ -348,10 +355,10 @@ class _MoodleSyncCardState extends State<MoodleSyncCard> {
               fit: BoxFit.scaleDown,
               child: Text(
                 _isSynced
-                    ? 'Re-syncing will update your data'
+                    ? 'Re-syncing will update your Moodle ID'
                     : _syncRequired
-                    ? 'Moodle ID missing. Sync required.'
-                    : 'This will overwrite any manually entered data',
+                        ? 'Moodle ID missing. Sync required.'
+                        : 'This will link your DCU Moodle account',
                 style: TextStyle(
                   fontSize: 12,
                   color: colors.onSurface.withAlpha(140),

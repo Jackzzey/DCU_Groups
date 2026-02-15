@@ -3,10 +3,9 @@ import 'package:dcu_groups/services/auth/user_notifier.dart';
 import 'package:dcu_groups/services/server/server.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:dcu_groups/services/db/models/user.dart' as user_model;
+import 'package:dcu_groups/services/db/models/models.dart' as db_models;
 import 'dart:developer' as dev;
 
-import 'package:go_router/go_router.dart';
 
 class PlatformInfo {
   bool get isWeb => kIsWeb;
@@ -34,8 +33,8 @@ class AuthService {
 
   User? get user => firebaseAuth.currentUser;
 
-  user_model.UserModel? get serverUser => _serverUserNotifier.user;
-  set serverUser(user_model.UserModel? user) {
+  db_models.UserModel? get serverUser => _serverUserNotifier.user;
+  set serverUser(db_models.UserModel? user) {
     _serverUserNotifier.setUser(user);
   }
 
@@ -95,7 +94,7 @@ class AuthService {
     }
   }
 
-  Future<user_model.UserModel?> fetchServerUser(
+  Future<db_models.UserModel?> fetchServerUser(
     User firebaseUser, {
     String? token,
   }) async {
@@ -107,13 +106,13 @@ class AuthService {
       };
 
       final response = await server.get<Map<String, dynamic>>(
-        "/api/users/me",
+        "/api/users/me/",
         headers: headers,
         base: BaseUrl.server,
       );
 
       if (response.ok && response.data != null) {
-        return user_model.UserModel.fromJson(response.data!);
+        return db_models.UserModel.fromJson(response.data!);
       } else {
         dev.log(
           'Server returned error or empty data',
@@ -193,7 +192,7 @@ class AuthService {
     try {
       dev.log('Attempting sign-out', name: 'Auth.signOut');
       await firebaseAuth.signOut();
-      serverUser = null;
+      _serverUserNotifier.clearUser();
       dev.log('Sign-out successful', name: 'Auth.signOut');
     } catch (e, st) {
       dev.log('Sign-out error', name: 'Auth.signOut', error: e, stackTrace: st);
@@ -224,8 +223,8 @@ class Auth {
   static AuthService get instance => _instance;
   static User? get user => _instance.user;
   static UserNotifier get serverUserNotifier => _instance.serverUserNotifier;
-  static user_model.UserModel? get serverUser => _instance.serverUser;
-  static set serverUser(user_model.UserModel? user) {
+  static db_models.UserModel? get serverUser => _instance.serverUser;
+  static set serverUser(db_models.UserModel? user) {
     _instance.serverUser = user;
   }
 
@@ -243,7 +242,7 @@ class Auth {
     usePopup = _instance.usePopup;
   }
 
-  static Future<user_model.UserModel?> fetchServerUser(
+  static Future<db_models.UserModel?> fetchServerUser(
     User firebaseUser,
   ) async {
     return _instance.fetchServerUser(firebaseUser);

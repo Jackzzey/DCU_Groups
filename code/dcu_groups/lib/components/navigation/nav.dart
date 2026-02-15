@@ -8,6 +8,7 @@ class Nav {
   static final List<ScreenInfo> screens = [
     DashboardScreen.info,
     AcademicScreen.info,
+    FriendsScreen.info,
     SettingsScreen.info,
   ];
   static String getCurrentPath(BuildContext context) {

@@ -7,6 +7,7 @@ from django_app.models import (
     Category,
     Grouping,
     GroupingSettings,
+    GroupRoleProfile
 )
 
 
@@ -247,3 +248,8 @@ class GroupingCreateUpdateSerializer(serializers.Serializer):
             )
 
         return value
+
+class GroupRoleProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GroupRoleProfile
+        fields = ["leadership", "collaboration", "creativity", "reliability"]

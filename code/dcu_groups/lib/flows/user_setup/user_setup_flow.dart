@@ -1,7 +1,7 @@
 import 'package:dcu_groups/flows/user_setup/steps/barrel.dart';
 import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
 import 'package:dcu_groups/services/auth/auth.dart';
-import 'package:dcu_groups/services/db/models/user.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 import 'package:dcu_groups/services/server/server.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:flutter/material.dart';
@@ -20,7 +20,6 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
   static const List<String> _stepNames = [
     'auth',
     'identity',
-    'academic',
     'study',
     'group-dynamic',
     'confirmation',
@@ -57,7 +56,6 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
         firebaseUid: 'temp-id',
         displayName: '',
         age: 15,
-        academic: AcademicProfile(degree: '', year: 1),
         study: StudyProfile(
           style: StudyStyle.solo,
           focus: 0.5,
@@ -188,8 +186,6 @@ class _UserSetupFlowState extends State<UserSetupFlow> {
         return AuthStep(onGoogleSignIn: _onGoogleSignIn);
       case 'identity':
         return IdentityStep(userNotifier: _setupUserNotifier, onNext: nextStep);
-      case 'academic':
-        return AcademicStep(userNotifier: _setupUserNotifier, onNext: nextStep);
       case 'study':
         return StudyStep(userNotifier: _setupUserNotifier, onNext: nextStep);
       case 'group-dynamic':
