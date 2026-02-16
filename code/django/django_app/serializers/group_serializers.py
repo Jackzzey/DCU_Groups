@@ -140,7 +140,7 @@ class MembershipSerializer(serializers.ModelSerializer):
 
 
 class MessageSerializer(serializers.ModelSerializer):
-    sender = serializers.PrimaryKeyRelatedField(read_only=True)
+    sender = serializers.CharField(source="sender.firebase_uid", read_only=True)
     sender_name = serializers.CharField(source="sender.display_name", read_only=True)
 
     class Meta:

@@ -226,7 +226,7 @@ class MoodleDatabaseService {
   }) {
     return _wrap<List<Map<String, dynamic>>>(() async {
       final response = await server.get(
-        "/api/users/me/courses/$courseId/assignments/$assignmentId/groups/fetch_or_create/",
+        "/api/groupings/assignment/$assignmentId/",
         headers: await _getHeaders(),
         base: BaseUrl.server,
       );
@@ -235,21 +235,12 @@ class MoodleDatabaseService {
       if (!response.ok || data == null) {
         throw Exception(response.message ?? "Failed to fetch groups");
       }
-      if (response.statusCode == 200) {
-        if (data is Map<String, dynamic> && data.containsKey('groups')) {
-          return (data['groups'] as List).cast<Map<String, dynamic>>();
-        } else if (data is List) {
-          return data.cast<Map<String, dynamic>>();
-        }
-        throw Exception('Unexpected data format from server');
-      } else if (response.statusCode == 404) {
-        throw Exception('Assignment not found');
-      } else if (response.statusCode == 502) {
-        throw Exception('Failed to fetch groups from Moodle');
+
+      if (data is Map<String, dynamic> && data.containsKey('groups')) {
+        return (data['groups'] as List).cast<Map<String, dynamic>>();
       }
-      throw Exception(
-        'Unexpected data format received from server (${response.statusCode})',
-      );
+
+      return [];
     }, name: 'MoodleDatabase:createOrFetchServerGroups');
   }
 
@@ -279,15 +270,17 @@ class MoodleDatabaseService {
     required int assignmentId,
     int? groupingId,
     required Map<String, dynamic> settings,
+    int? courseId,
   }) async {
     return _wrap<Map<String, dynamic>>(() async {
-      final payload = {
-        'assignment_id': assignmentId,
-        'settings': settings,
-      };
+      final payload = {'assignment_id': assignmentId, 'settings': settings};
 
       if (groupingId != null) {
         payload['grouping_id'] = groupingId;
+      }
+
+      if (courseId != null) {
+        payload['course_id'] = courseId;
       }
 
       final response = await server.post(
@@ -305,6 +298,37 @@ class MoodleDatabaseService {
       if (data is Map<String, dynamic>) return data;
       return {};
     }, name: 'MoodleDatabase:saveGroupingSettings');
+  }
+
+  Future<MoodleResult<Map<String, dynamic>>> pushGroupingToMoodle({
+    required int groupingId,
+    required int assignmentId,
+    String? groupingName,
+  }) async {
+    return _wrap<Map<String, dynamic>>(() async {
+      final payload = <String, dynamic>{'assignment_id': assignmentId};
+
+      if (groupingName != null) {
+        payload['grouping_name'] = groupingName;
+      }
+
+      final response = await server.post(
+        "/api/groupings/$groupingId/push-to-moodle/",
+        payload,
+        headers: await _getHeaders(),
+        base: BaseUrl.server,
+      );
+
+      final data = response.data;
+      if (!response.ok || data == null) {
+        throw Exception(
+          response.message ?? 'Failed to push grouping to Moodle',
+        );
+      }
+
+      if (data is Map<String, dynamic>) return data;
+      return {};
+    }, name: 'MoodleDatabase:pushGroupingToMoodle');
   }
 
   Future<MoodleResult<Map<String, dynamic>>> getGrouping({
@@ -325,6 +349,28 @@ class MoodleDatabaseService {
       if (data is Map<String, dynamic>) return data;
       return {};
     }, name: 'MoodleDatabase:getGrouping');
+  }
+
+  Future<MoodleResult<Map<String, dynamic>>> getGroupingByAssignment({
+    required int assignmentId,
+  }) async {
+    return _wrap<Map<String, dynamic>>(() async {
+      final response = await server.get(
+        "/api/groupings/assignment/$assignmentId/",
+        headers: await _getHeaders(),
+        base: BaseUrl.server,
+      );
+
+      final data = response.data;
+      if (!response.ok || data == null) {
+        throw Exception(
+          response.message ?? 'Failed to fetch grouping for assignment',
+        );
+      }
+
+      if (data is Map<String, dynamic>) return data;
+      return {};
+    }, name: 'MoodleDatabase:getGroupingByAssignment');
   }
 
   Future<MoodleResult<List<Map<String, dynamic>>>> getGroupingGroups({
@@ -367,6 +413,36 @@ class MoodleDatabaseService {
     }, name: 'MoodleDatabase:addGroupToGrouping');
   }
 
+  Future<MoodleResult<Map<String, dynamic>>> autoAssignUserToGroup({
+    required int groupingId,
+    String? userId,
+    String algorithm = 'simple',
+    bool forceReassign = false,
+  }) async {
+    return _wrap<Map<String, dynamic>>(() async {
+      final payload = {'algorithm': algorithm, 'force_reassign': forceReassign};
+
+      if (userId != null) {
+        payload['user_id'] = userId;
+      }
+
+      final response = await server.post(
+        "/api/groupings/$groupingId/auto-assign/",
+        payload,
+        headers: await _getHeaders(),
+        base: BaseUrl.server,
+      );
+
+      final data = response.data;
+      if (!response.ok || data == null) {
+        throw Exception(response.message ?? 'Failed to auto-assign to group');
+      }
+
+      if (data is Map<String, dynamic>) return data;
+      return {};
+    }, name: 'MoodleDatabase:autoAssignUserToGroup');
+  }
+
   Future<MoodleResult<bool>> removeGroupFromGrouping({
     required int groupingId,
     required int groupId,
@@ -401,12 +477,12 @@ class MoodleDatabase {
   }
 
   static Future<MoodleResult<List<Map<String, dynamic>>>>
-      getUserCourses() async {
+  getUserCourses() async {
     return _instance.getUserCourses();
   }
 
   static Future<MoodleResult<Map<String, dynamic>>>
-      getUserCourseWithAssignments({required int courseId}) async {
+  getUserCourseWithAssignments({required int courseId}) async {
     return _instance.getUserCourseWithAssignments(courseId: courseId);
   }
 
@@ -445,7 +521,7 @@ class MoodleDatabase {
   }
 
   static Future<MoodleResult<List<Map<String, dynamic>>>>
-      createOrFetchServerGroups({
+  createOrFetchServerGroups({
     required int courseId,
     required int assignmentId,
   }) {
@@ -465,11 +541,25 @@ class MoodleDatabase {
     required int assignmentId,
     int? groupingId,
     required Map<String, dynamic> settings,
+    int? courseId,
   }) async {
     return _instance.saveGroupingSettings(
       assignmentId: assignmentId,
       groupingId: groupingId,
       settings: settings,
+      courseId: courseId,
+    );
+  }
+
+  static Future<MoodleResult<Map<String, dynamic>>> pushGroupingToMoodle({
+    required int groupingId,
+    required int assignmentId,
+    String? groupingName,
+  }) async {
+    return _instance.pushGroupingToMoodle(
+      groupingId: groupingId,
+      assignmentId: assignmentId,
+      groupingName: groupingName,
     );
   }
 
@@ -479,10 +569,30 @@ class MoodleDatabase {
     return _instance.getGrouping(groupingId: groupingId);
   }
 
+  static Future<MoodleResult<Map<String, dynamic>>> getGroupingByAssignment({
+    required int assignmentId,
+  }) async {
+    return _instance.getGroupingByAssignment(assignmentId: assignmentId);
+  }
+
   static Future<MoodleResult<List<Map<String, dynamic>>>> getGroupingGroups({
     required int groupingId,
   }) async {
     return _instance.getGroupingGroups(groupingId: groupingId);
+  }
+
+  static Future<MoodleResult<Map<String, dynamic>>> autoAssignUserToGroup({
+    required int groupingId,
+    String? userId,
+    String algorithm = "simple",
+    bool forceReassign = true
+  }) async {
+    return _instance.autoAssignUserToGroup(
+      groupingId: groupingId,
+      userId: userId,
+      algorithm: algorithm,
+      forceReassign:forceReassign
+    );
   }
 
   static Future<MoodleResult<bool>> addGroupToGrouping({

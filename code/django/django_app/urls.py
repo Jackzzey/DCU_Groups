@@ -12,6 +12,9 @@ router.register(r"groupings", GroupingViewSet, basename="groupings")
 router.register(r"categories", CategoryViewSet, basename="category")
 router.register(r"messages", MessageViewSet, basename="messages")
 router.register(r'friend-requests', FriendRequestViewSet, basename='friend-request')
+router.register(r'calendar-events', CalendarEventViewSet, basename='calendar-event')
+router.register(r'group-join-requests', GroupJoinRequestViewSet, basename='group-join-request')
+router.register(r'group-invitations', GroupInvitationViewSet, basename='group-invitation')
 
 
 def test_api(request):

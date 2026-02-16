@@ -26,7 +26,7 @@ class AsyncImage extends StatelessWidget {
                 if (progress == null) return child;
                 return const SizedBox.shrink();
               },
-              errorBuilder: (context, _, __) {
+              errorBuilder: (context, _, _) {
                 return Center(
                   child: Icon(
                     Icons.broken_image,

@@ -222,6 +222,7 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
       final result = await MoodleDatabase.saveGroupingSettings(
         assignmentId: _selectedAssignmentId!,
         groupingId: _groupingId,
+        courseId: _selectedCourseId,
         settings: {
           'max_group_size': _maxGroupSize,
           'min_group_size': _minGroupSize,

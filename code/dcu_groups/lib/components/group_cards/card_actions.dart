@@ -1,5 +1,5 @@
-import 'package:dcu_groups/services/db/db.dart';
 import 'package:dcu_groups/services/db/db_group.dart';
+import 'package:dcu_groups/services/db/db_group_requests.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -189,6 +189,73 @@ class _CardActionsIcon extends StatelessWidget {
 }
 
 class GroupContextMenu {
+  static Future<void> _showInviteFriendDialog(BuildContext context, int groupId) async {
+    final TextEditingController friendIdController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Invite Friend to Group'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: friendIdController,
+              decoration: const InputDecoration(
+                labelText: 'Friend\'s User ID',
+                hintText: 'Enter friend\'s user ID',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'You can find user IDs on their profile',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final friendId = friendIdController.text.trim();
+              if (friendId.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Please enter a user ID')),
+                );
+                return;
+              }
+
+              final invitation = await GroupRequestDatabase.createInvitation(
+                friendId,
+                groupId,
+              );
+
+              if (context.mounted) {
+                Navigator.pop(context);
+                if (invitation != null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Invitation sent')),
+                  );
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Failed to send invitation')),
+                  );
+                }
+              }
+            },
+            child: const Text('Send Invitation'),
+          ),
+        ],
+      ),
+    );
+  }
+
   static Future<void> show(
     BuildContext context,
     Offset position,
@@ -205,62 +272,91 @@ class GroupContextMenu {
         Offset.zero & overlay.size,
       ),
       items: [
-        if (inGroup)
+        if (inGroup) ...[
           PopupMenuItem(
             value: 'view',
             onTap: () => context.push("/group/$groupId"),
             child: const ListTile(
               leading: Icon(Icons.visibility),
-              title: Text('View group'),
+              title: Text('View Group'),
               dense: true,
             ),
           ),
-
-        if (!inGroup)
           PopupMenuItem(
-            value: 'join',
-            onTap: () {},
+            value: 'chat',
+            onTap: () => context.push("/group/$groupId"),
             child: const ListTile(
-              leading: Icon(Icons.add_circle_outline),
-              title: Text('Join Group'),
+              leading: Icon(Icons.message),
+              title: Text('Open Chat'),
               dense: true,
             ),
           ),
-        PopupMenuItem(
-          value: 'chat',
-          onTap: () => context.push("/group/$groupId/chat"),
-          child: const ListTile(
-            leading: Icon(Icons.message),
-            title: Text('Open Chat'),
-            dense: true,
+          PopupMenuItem(
+            value: 'members',
+            onTap: () => context.push("/group/$groupId"),
+            child: const ListTile(
+              leading: Icon(Icons.people),
+              title: Text('View Members'),
+              dense: true,
+            ),
           ),
-        ),
-        PopupMenuItem(
-          value: 'members',
-          onTap: () => context.push("/group/$groupId/members"),
-          child: const ListTile(
-            leading: Icon(Icons.people),
-            title: Text('View members'),
-            dense: true,
+          PopupMenuItem(
+            value: 'invite',
+            onTap: () => _showInviteFriendDialog(context, groupId),
+            child: const ListTile(
+              leading: Icon(Icons.send_outlined),
+              title: Text('Invite Friend'),
+              dense: true,
+            ),
           ),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem(
-          value: 'leave',
-          onTap: () async {
-            final ok = await GroupDatabase.leaveGroup(groupId);
-            if (ok) {
-              if (onLeave != null) {
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            value: 'leave',
+            onTap: () async {
+              final ok = await GroupDatabase.leaveGroup(groupId);
+              if (ok && onLeave != null) {
                 onLeave();
               }
-            }
-          },
-          child: const ListTile(
-            leading: Icon(Icons.exit_to_app, color: Colors.red),
-            title: Text('Leave group', style: TextStyle(color: Colors.red)),
-            dense: true,
+            },
+            child: const ListTile(
+              leading: Icon(Icons.exit_to_app, color: Colors.red),
+              title: Text('Leave Group', style: TextStyle(color: Colors.red)),
+              dense: true,
+            ),
           ),
-        ),
+        ] else ...[
+          PopupMenuItem(
+            value: 'request_join',
+            onTap: () async {
+              final success = await GroupRequestDatabase.createJoinRequest(groupId);
+              if (context.mounted) {
+                if (success != null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Join request sent')),
+                  );
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Failed to send join request')),
+                  );
+                }
+              }
+            },
+            child: const ListTile(
+              leading: Icon(Icons.person_add_outlined),
+              title: Text('Request to Join'),
+              dense: true,
+            ),
+          ),
+          PopupMenuItem(
+            value: 'view_details',
+            onTap: () => context.push("/group/$groupId"),
+            child: const ListTile(
+              leading: Icon(Icons.info_outline),
+              title: Text('View Details'),
+              dense: true,
+            ),
+          ),
+        ],
       ],
     );
   }

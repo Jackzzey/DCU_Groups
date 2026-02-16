@@ -2,6 +2,10 @@ import logging
 from rest_framework import authentication, exceptions
 from firebase_admin import auth as firebase_auth
 from django_app.models import User
+from urllib.parse import parse_qs
+from channels.db import database_sync_to_async
+from django.contrib.auth.models import AnonymousUser
+
 
 logger = logging.getLogger(__name__)
 
@@ -38,3 +42,29 @@ class FirebaseAuthentication(authentication.BaseAuthentication):
         # Custom attribute to help the Permission class distinguish status
         transient_user.is_transient = True 
         return (transient_user, None)
+
+
+class FirebaseAuthMiddleware:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        query_string = scope.get("query_string", b"").decode()
+        params = parse_qs(query_string)
+        token_list = params.get("token", [])
+
+        scope['user'] = None
+
+        if token_list:
+            id_token = token_list[0]
+            try:
+                decoded = firebase_auth.verify_id_token(id_token)
+                uid = decoded["uid"]
+
+                user = await database_sync_to_async(User.objects.filter(firebase_uid=uid).first)()
+                if user:
+                    scope['user'] = user
+            except Exception as e:
+                scope['user'] = None
+
+        return await self.app(scope, receive, send)

@@ -20,17 +20,17 @@ mixin GroupCard {
     GoRouter.of(context).push('/group/${group.id}');
   }
 
-  Future<GroupRole> getGroupRole() async {
+  Future<GroupRole?> getGroupRole() async {
     dev.log("getGroupRole() called", name: "getGroupRole");
 
     final currentUser = await Auth.fetchServerUser(Auth.user!);
 
     if (currentUser == null) {
       dev.log(
-        "No server user found - defaulting to member",
+        "No server user found - not in group",
         name: "getGroupRole",
       );
-      return GroupRole.member;
+      return null;
     }
 
     dev.log(

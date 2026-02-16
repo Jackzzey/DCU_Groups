@@ -26,6 +26,54 @@ Widget sectionHeader(BuildContext context, String text) {
   );
 }
 
+Widget emptyState(BuildContext context, {
+  required IconData icon,
+  required String title,
+  required String message,
+  Widget? action,
+}) {
+  final theme = Theme.of(context);
+  final colorScheme = theme.colorScheme;
+
+  return Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            icon,
+            size: 64,
+            color: colorScheme.primary.withAlpha(180),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            title,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: colorScheme.onSurface,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          if (action != null) ...[
+            const SizedBox(height: 24),
+            action,
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
 class DashboardScreen extends StatefulWidget implements NavScreen {
   const DashboardScreen({super.key});
 
@@ -95,6 +143,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                     final groups = snapshot.data ?? [];
 
+                    if (groups.isEmpty) {
+                      return emptyState(
+                        context,
+                        icon: Icons.group_add,
+                        title: "No groups yet!",
+                        message: "Create your first group to get started and connect with others.",
+                        action: FilledButton.icon(
+                          onPressed: () => GoRouter.of(context).go("/group/setup"),
+                          icon: const Icon(Icons.add),
+                          label: const Text("Create Group"),
+                        ),
+                      );
+                    }
+
                     return HorizontalFadeListView(
                       height: constraints.maxHeight,
                       padding: const EdgeInsets.symmetric(
@@ -149,6 +211,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                     final groups = snapshot.data ?? [];
 
+                    if (groups.isEmpty) {
+                      return emptyState(
+                        context,
+                        icon: Icons.people_outline,
+                        title: "No joined groups",
+                        message: "Explore and join groups to connect with others who share your interests!",
+                        action: FilledButton.icon(
+                          onPressed: () => GoRouter.of(context).go("/discover"),
+                          icon: const Icon(Icons.explore),
+                          label: const Text("Discover Groups"),
+                        ),
+                      );
+                    }
+
                     return VerticalFadeListView(
                       width: constraints.maxWidth,
                       height: constraints.maxHeight,
@@ -191,6 +267,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   }
 
                   final groups = snapshot.data ?? [];
+
+                  if (groups.isEmpty) {
+                    return emptyState(
+                      context,
+                      icon: Icons.explore_outlined,
+                      title: "No suggestions yet",
+                      message: "Check back later for group suggestions, or explore all groups to find ones you like!",
+                      action: FilledButton.icon(
+                        onPressed: () => GoRouter.of(context).go("/discover"),
+                        icon: const Icon(Icons.search),
+                        label: const Text("Explore All Groups"),
+                      ),
+                    );
+                  }
 
                   return VerticalFadeListView(
                     width: constraints.maxWidth,
