@@ -5,6 +5,8 @@ from ..services.moodle_groups import *
 from ..services.moodle_user_and_courses import *
 from .internal_moodle import internal_only
 from django.views.decorators.http import require_http_methods
+from django_app.models import Grouping
+from django_app.serializers import GroupSerializer
 import json
 
 @internal_only
@@ -37,6 +39,16 @@ def course_groups_view(request, course_id: int):
 
 @internal_only
 def assignment_groups_view(request, course_id: int, assignment_id: int):
+    try:
+        grouping = Grouping.objects.prefetch_related('groups').get(assignment_id=assignment_id)
+        groups = grouping.groups.all()
+
+        if groups.exists():
+            serializer = GroupSerializer(groups, many=True)
+            return JsonResponse(serializer.data, safe=False)
+    except Grouping.DoesNotExist:
+        pass
+
     return JsonResponse(get_assignment_groups(course_id, assignment_id), safe=False)
 
 @internal_only

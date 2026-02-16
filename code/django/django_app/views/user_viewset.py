@@ -91,6 +91,7 @@ class UserViewSet(viewsets.ModelViewSet):
                 memberships__user__firebase_uid=user_uid,
                 memberships__role=Membership.ROLE_LEADER,
             )
+            .exclude(type=Group.TYPE_ACADEMIC) 
             .prefetch_related("categories", "memberships__user")
             .distinct()
         )
@@ -101,13 +102,12 @@ class UserViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"], url_path="me/groups/joined")
     def my_groups_joined(self, request):
-        user_uid = getattr(request.user, "firebase_uid", "N/A")
-        groups = (
-            Group.objects.filter(memberships__user__firebase_uid=user_uid)
-            .exclude(memberships__role=Membership.ROLE_LEADER)
-            .prefetch_related("categories", "memberships__user")
-            .distinct()
-        )
+        memberships = Membership.objects.filter(
+            user=request.user,
+            role=Membership.ROLE_MEMBER
+        ).exclude(group__type=Group.TYPE_ACADEMIC).select_related('group')
+        
+        groups = [m.group for m in memberships]
 
         serializer = GroupSerializer(groups, many=True)
         return Response(serializer.data)
@@ -118,6 +118,7 @@ class UserViewSet(viewsets.ModelViewSet):
         user_uid = getattr(request.user, "firebase_uid", "N/A")
         groups = (
             Group.objects.exclude(memberships__user__firebase_uid=user_uid)
+            .exclude(type=Group.TYPE_ACADEMIC)
             .prefetch_related("categories", "memberships__user")
             .distinct()[:10]
         )
@@ -173,57 +174,37 @@ class UserViewSet(viewsets.ModelViewSet):
             )
 
         return Response({"groups": groups}, status=status.HTTP_200_OK)
-
     @action(
         detail=False,
         methods=["get"],
         url_path=r"me/courses/(?P<course_id>[0-9]+)/assignments/(?P<assignment_id>[0-9]+)/groups/fetch_or_create",
     )
-    def fetch_or_create_from_moodle_groups(
+    def fetch_or_create_server_groups(
         self, request, course_id=None, assignment_id=None, pk=None
     ):
-        user = request.user
-        firebase_uid = getattr(user, "firebase_uid", "unknown")
-        moodle_id = getattr(user, "moodle_id", None)
-        if not moodle_id:
-            logger.warning(f"User {firebase_uid} has no Moodle ID")
-            return Response(
-                {"detail": "Moodle ID not set for user."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        from django_app.models import Grouping
+        from django_app.serializers import GroupSerializer
+        
         try:
-            moodle_groups = (
-                get_assignment_groups(
-                    course_id=course_id,
-                    assignment_id=assignment_id,
-                    user_id=moodle_id,
-                    is_teacher=request.user.is_staff,
-                )
-                or []
-            )
-
-            if not moodle_groups:
-                return Response(
-                    {"detail": "Groups not found."}, status=status.HTTP_404_NOT_FOUND
-                )
-            synced_groups = self._translate_moodle_to_db(
-                user, moodle_groups, assignment_id
-            )
-            serializer = GroupSerializer(synced_groups, many=True)
-            return Response({"groups": serializer.data}, status=status.HTTP_200_OK)
-        except ValueError as e:
-            logger.warning(f"Assignment not found: {course_id}/{assignment_id}")
-            return Response({"detail": str(e)}, status=status.HTTP_404_NOT_FOUND)
-        except RequestException as e:
-            logger.error(f"Moodle network error for user {firebase_uid}: {e}")
+            grouping = Grouping.objects.select_related("settings").prefetch_related(
+                "groups__memberships__user"
+            ).get(assignment_id=assignment_id)
+            
+            groups = grouping.groups.all()
+            serializer = GroupSerializer(groups, many=True)
+            
+            return Response(serializer.data, status=status.HTTP_200_OK)
+            
+        except Grouping.DoesNotExist:
             return Response(
-                {"detail": "Failed to fetch groups from Moodle."},
-                status=status.HTTP_502_BAD_GATEWAY,
+                {"detail": "No grouping found for this assignment. Teacher needs to configure group settings first."},
+                status=status.HTTP_404_NOT_FOUND,
             )
         except Exception as e:
-            logger.exception(f"Unexpected error: {e}")
+            logger.exception(f"Error fetching server groups: {e}")
             return Response(
-                {"detail": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                {"detail": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
     def _translate_moodle_to_db(self, user, moodle_groups, assignment_id):

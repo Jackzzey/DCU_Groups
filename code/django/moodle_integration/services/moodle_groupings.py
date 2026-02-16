@@ -73,7 +73,7 @@ def create_grouping(course_id: int, name: str, description: str = "") -> int | N
     url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
     params = {
         "wstoken": MOODLE_TOKEN,
-        "wsfunction": "core_group_create_groups",
+        "wsfunction": "core_group_create_groupings",
         "moodlewsrestformat": "json",
 
         "groupings[0][courseid]": course_id,
@@ -81,11 +81,11 @@ def create_grouping(course_id: int, name: str, description: str = "") -> int | N
         "groupings[0][description]": description,
         "groupings[0][descriptionformat]": 1,
     }
-    
-    
+
+
     logger.debug("Create grouping %s in course %s", name, course_id)
     try:
-        resp = requests.get(url, data=params, timeout=10)
+        resp = requests.post(url, data=params, timeout=10)
         resp.raise_for_status()
         data = resp.json()
         logger.debug("Creating Grouping response %s", data)
