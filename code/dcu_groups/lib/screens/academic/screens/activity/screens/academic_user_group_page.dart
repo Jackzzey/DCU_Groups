@@ -27,12 +27,14 @@ class _UserGroupsPageState extends State<UserGroupsPage>
   late Future<MoodleResult<List<Map<String, dynamic>>>> _availableGroupsFuture;
   late Future<MoodleResult<List<Map<String, dynamic>>>> _friendsGroupsFuture;
   late Future<MoodleResult<Map<String, dynamic>>> _assignmentFuture;
+  late Future<MoodleResult<Map<String, dynamic>>> _groupingFuture;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _fetchAssignment();
+    _fetchGrouping();
     _fetchAvailableGroups();
     _fetchFriendsGroups();
     Auth.serverUserNotifier.addListener(_onUserChanged);
@@ -40,6 +42,7 @@ class _UserGroupsPageState extends State<UserGroupsPage>
 
   void _onUserChanged() {
     _fetchAssignment();
+    _fetchGrouping();
     _fetchAvailableGroups();
     _fetchFriendsGroups();
   }
@@ -60,9 +63,17 @@ class _UserGroupsPageState extends State<UserGroupsPage>
     });
   }
 
+  void _fetchGrouping() {
+    setState(() {
+      _groupingFuture = MoodleDatabase.getGroupingByAssignment(
+        assignmentId: widget.assignmentId,
+      );
+    });
+  }
+
   void _fetchAvailableGroups() {
     setState(() {
-      _availableGroupsFuture = MoodleDatabase.getAssignmentGroups(
+      _availableGroupsFuture = MoodleDatabase.createOrFetchServerGroups(
         courseId: widget.courseId,
         assignmentId: widget.assignmentId,
       );
@@ -71,7 +82,7 @@ class _UserGroupsPageState extends State<UserGroupsPage>
 
   void _fetchFriendsGroups() {
     setState(() {
-      _friendsGroupsFuture = MoodleDatabase.getAssignmentGroups(
+      _friendsGroupsFuture = MoodleDatabase.createOrFetchServerGroups(
         courseId: widget.courseId,
         assignmentId: widget.assignmentId,
       );
@@ -82,13 +93,201 @@ class _UserGroupsPageState extends State<UserGroupsPage>
     dev.log('Create group tapped', name: 'UserGroupsPage');
   }
 
-  void _smartAssign() {
-    dev.log('Smart assign tapped', name: 'UserGroupsPage');
+  void _smartAssign() async {
+    await _assignToGroup('simple');
   }
 
-  void _randomAssign() {
-    dev.log('Random assign tapped', name: 'UserGroupsPage');
+  void _randomAssign() async {
+    await _assignToGroup('random');
   }
+
+  Future<void> _assignToGroup(String algorithm) async {
+  final groupingResult = await _groupingFuture;
+
+  if (!groupingResult.ok || groupingResult.data == null) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No grouping found for this assignment'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+    return;
+  }
+
+  final groupingId = groupingResult.data!['grouping_id'];
+  if (groupingId == null) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Invalid grouping ID'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+    return;
+  }
+
+  if (mounted) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => Center(
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(),
+                const SizedBox(height: 16),
+                Text(
+                  algorithm == 'random'
+                      ? 'Finding random group...'
+                      : 'Finding best group...',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  try {
+    var result = await MoodleDatabase.autoAssignUserToGroup(
+      groupingId: groupingId,
+      algorithm: algorithm,
+      forceReassign: false,
+    );
+
+    if (!result.ok &&
+        result.error != null &&
+        result.error!.contains('already in group')) {
+      if (mounted) {
+        Navigator.of(context).pop();
+
+        final shouldReassign = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Already in a Group'),
+            content: const Text(
+              'You are already in a group. Do you want to leave your current group and join a new one?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('Reassign'),
+              ),
+            ],
+          ),
+        );
+
+        if (shouldReassign == true) {
+          if (mounted) {
+            showDialog(
+              context: context,
+              barrierDismissible: false,
+              builder: (context) => Center(
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const CircularProgressIndicator(),
+                        const SizedBox(height: 16),
+                        Text(
+                          algorithm == 'random'
+                              ? 'Reassigning to random group...'
+                              : 'Reassigning to best group...',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }
+
+          result = await MoodleDatabase.autoAssignUserToGroup(
+            groupingId: groupingId,
+            algorithm: algorithm,
+            forceReassign: true,
+          );
+
+          if (mounted) {
+            Navigator.of(context).pop();
+
+            if (result.ok && result.data != null) {
+              final groupName = result.data!['group_name'] ?? 'Unknown';
+
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Successfully joined $groupName!'),
+                  backgroundColor: Colors.green,
+                  duration: const Duration(seconds: 3),
+                ),
+              );
+
+              _fetchAvailableGroups();
+              _fetchFriendsGroups();
+            } else {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Failed to join group: ${result.error}'),
+                  backgroundColor: Colors.red,
+                  duration: const Duration(seconds: 3),
+                ),
+              );
+            }
+          }
+        }
+      }
+      return;
+    }
+
+    if (mounted) {
+      Navigator.of(context).pop();
+
+      if (result.ok && result.data != null) {
+        final groupName = result.data!['group_name'] ?? 'Unknown';
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Successfully joined $groupName!'),
+            backgroundColor: Colors.green,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+
+        _fetchAvailableGroups();
+        _fetchFriendsGroups();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to join group: ${result.error}'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    }
+  } catch (e) {
+    dev.log('Error in assign: $e', name: 'UserGroupsPage');
+    if (mounted) {
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+      );
+    }
+  }
+}
 
   Widget _buildHeader(MoodleResult<Map<String, dynamic>>? assignmentResult) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -214,20 +413,6 @@ class _UserGroupsPageState extends State<UserGroupsPage>
       padding: const EdgeInsets.all(16.0),
       child: Column(
         children: [
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: _createGroup,
-              icon: const Icon(Icons.add_circle_outline),
-              label: const Text('Create Your Own Group'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: colorScheme.primary,
-                foregroundColor: colorScheme.onPrimary,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
@@ -302,7 +487,7 @@ class _UserGroupsPageState extends State<UserGroupsPage>
           children: [
             Expanded(
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 child: _buildGroupsList(groups),
               ),
             ),
@@ -315,7 +500,6 @@ class _UserGroupsPageState extends State<UserGroupsPage>
   }
 
   Widget _buildFriendsGroupsTab() {
-    // need to implement friends
     return FutureBuilder<MoodleResult<List<Map<String, dynamic>>>>(
       future: _friendsGroupsFuture,
       builder: (context, snapshot) {
@@ -349,9 +533,108 @@ class _UserGroupsPageState extends State<UserGroupsPage>
           );
         }
 
-        return _buildGroupsList(groups);
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: _buildGroupsList(groups),
+        );
       },
     );
+  }
+
+  Future<void> _pushToMoodle() async {
+    try {
+      final groupingResult = await _groupingFuture;
+
+      if (!groupingResult.ok || groupingResult.data == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('No grouping found for this assignment'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return;
+      }
+
+      final groupingId = groupingResult.data!['grouping_id'];
+      if (groupingId == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Invalid grouping ID'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return;
+      }
+
+      if (mounted) {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => const Center(
+            child: Card(
+              child: Padding(
+                padding: EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 16),
+                    Text('Pushing groups to Moodle...'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      final result = await MoodleDatabase.pushGroupingToMoodle(
+        groupingId: groupingId,
+        assignmentId: widget.assignmentId,
+      );
+
+      if (mounted) {
+        Navigator.of(context).pop();
+
+        if (result.ok && result.data != null) {
+          final groupsSynced = result.data!['groups_synced'] ?? 0;
+          final membersSynced = result.data!['members_synced'] ?? 0;
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Successfully pushed $groupsSynced groups with $membersSynced members to Moodle!',
+              ),
+              backgroundColor: Colors.green,
+              duration: const Duration(seconds: 4),
+            ),
+          );
+
+          _fetchAvailableGroups();
+          _fetchFriendsGroups();
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to push to Moodle: ${result.error}'),
+              backgroundColor: Colors.red,
+              duration: const Duration(seconds: 4),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      dev.log('Error pushing to Moodle: $e', name: 'UserGroupsPage');
+      if (mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
   }
 
   @override
@@ -387,6 +670,22 @@ class _UserGroupsPageState extends State<UserGroupsPage>
             ),
           ),
         ],
+      ),
+      floatingActionButton: FutureBuilder<MoodleResult<Map<String, dynamic>>>(
+        future: _assignmentFuture,
+        builder: (context, snapshot) {
+          final assignment = snapshot.data?.data;
+          final isTeacher = assignment?['is_teacher'] == true;
+
+          if (!isTeacher) return const SizedBox.shrink();
+
+          return FloatingActionButton.extended(
+            onPressed: _pushToMoodle,
+            icon: const Icon(Icons.cloud_upload),
+            label: const Text('Push to Moodle'),
+            backgroundColor: colorScheme.primary,
+          );
+        },
       ),
     );
   }

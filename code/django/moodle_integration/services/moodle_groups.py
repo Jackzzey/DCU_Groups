@@ -112,7 +112,7 @@ def add_group_members(group_id: int, user_ids: list[int]) -> bool:
     
     logger.debug("Adding group %s to group %s", user_id, group_id)
     try:
-        resp = requests.get(url, data=params, timeout=10)
+        resp = requests.post(url, data=params, timeout=10)
         resp.raise_for_status()
         data = resp.json()
         logger.debug("Adding Group members response %s", data)
@@ -142,7 +142,7 @@ def create_group(course_id: int, group_name: str, description: str = "") -> int 
     
     logger.debug("Create group %s in course %s", group_name, course_id)
     try:
-        resp = requests.get(url, data=params, timeout=10)
+        resp = requests.post(url, data=params, timeout=10)
         resp.raise_for_status()
         data = resp.json()
         logger.debug("Creating Grouping response %s", data)

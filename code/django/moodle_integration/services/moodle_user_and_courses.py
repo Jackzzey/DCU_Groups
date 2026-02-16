@@ -87,6 +87,28 @@ def get_users_courses(user_id: int) -> list[dict]:
         logger.error("Invalid JSON in courses response for user %s: %s", user_id, e)
         return []
     
+def get_course_enrollment_count(course_id: int) -> int:
+    url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
+    params = {
+        "wstoken": MOODLE_TOKEN,
+        "wsfunction": "core_enrol_get_enrolled_users",
+        "courseid": course_id,
+        "moodlewsrestformat": "json",
+    }
+
+    try:
+        resp = requests.post(url, params=params, timeout=15)
+        resp.raise_for_status()
+        data = resp.json()
+
+        if isinstance(data, list):
+            return len(data)
+
+        return 0
+
+    except Exception as e:
+        logger.error("Failed to fetch enrolled users: %s", e)
+        return 0
 
 def get_is_teacher(user_id: int, course_id: int) -> bool:
     url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
@@ -115,3 +137,35 @@ def get_is_teacher(user_id: int, course_id: int) -> bool:
     except ValueError as e:
         logger.error("Invalid JSON in capabilities courses response for user %s: %s", user_id, e)
         return False
+
+def get_enrolled_students(course_id: int) -> list[dict]:
+    """
+    Get all enrolled students in a course.
+    Uses core_enrol_get_enrolled_users web service.
+    Returns list of user dictionaries with id, firstname, lastname, email.
+    """
+    url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
+    params = {
+        "wstoken": MOODLE_TOKEN,
+        "wsfunction": "core_enrol_get_enrolled_users",
+        "courseid": course_id,
+        "moodlewsrestformat": "json",
+    }
+
+    logger.debug("Fetching enrolled students for course %s", course_id)
+    try:
+        resp = requests.get(url, params=params, timeout=10)
+        resp.raise_for_status()
+        data = resp.json()
+        logger.debug("Enrolled students response for course %s: %d users", course_id, len(data) if isinstance(data, list) else 0)
+        if isinstance(data, list):
+            return data
+        elif isinstance(data, dict):
+            return [data]
+        return []
+    except requests.RequestException as e:
+        logger.error("Failed to fetch enrolled students for course %s: %s", course_id, e)
+        return []
+    except ValueError as e:
+        logger.error("Invalid JSON in enrolled students response for course %s: %s", course_id, e)
+        return []
