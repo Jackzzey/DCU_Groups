@@ -40,6 +40,10 @@ class Group(models.Model):
     def __str__(self):
         return self.name
 
+    def get_available_capacity(self) -> int:
+        current_count = self.memberships.count()
+        return max(0, self.member_limit - current_count)
+
 
 class GroupChat(models.Model):
     group = models.OneToOneField(Group, on_delete=models.CASCADE, related_name="chat")
@@ -130,6 +134,10 @@ class Grouping(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    is_initialized = models.BooleanField(default=False)
+    course_id = models.IntegerField(null=True, blank=True)
+    initialized_at = models.DateTimeField(null=True, blank=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         indexes = [

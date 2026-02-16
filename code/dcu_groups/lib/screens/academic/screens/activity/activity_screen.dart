@@ -25,7 +25,6 @@ class ActivityScreen extends StatefulWidget {
 class _ActivityScreenState extends State<ActivityScreen> {
   late Future<MoodleResult<Map<String, dynamic>>> _assignmentFuture;
   late Future<MoodleResult<List<Map<String, dynamic>>>> _groupsFuture;
-  late Future<MoodleResult<List<Map<String, dynamic>>>> _moodleGroupsFuture;
 
   @override
   void initState() {
@@ -57,10 +56,6 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
   void _fetchGroups() {
     setState(() {
-      _moodleGroupsFuture = MoodleDatabase.getAssignmentGroups(
-        courseId: widget.courseId,
-        assignmentId: widget.assignmentId,
-      );
       _groupsFuture = MoodleDatabase.createOrFetchServerGroups(
         courseId: widget.courseId,
         assignmentId: widget.assignmentId,

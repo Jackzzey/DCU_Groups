@@ -116,6 +116,41 @@ class GroupDatabaseService {
   Future<List<group_models.Group>> getSuggestedGroups() =>
       _getGroupsByPath('/api/users/me/groups/suggested/', 'getSuggestedGroups');
 
+  Future<List<group_models.Group>> discoverGroups({
+    String? search,
+    List<int>? categoryIds,
+  }) async {
+    final result = await _wrap(() async {
+      final queryParams = <String, String>{};
+
+      if (search != null && search.isNotEmpty) {
+        queryParams['search'] = search;
+      }
+
+      if (categoryIds != null && categoryIds.isNotEmpty) {
+        queryParams['categories'] = categoryIds.join(',');
+      }
+
+      final uri = Uri(
+        path: '/api/groups/discover/',
+        queryParameters: queryParams.isEmpty ? null : queryParams,
+      ).toString();
+
+      final response = await server.get<List<dynamic>>(
+        uri,
+        headers: await _getHeaders(),
+        base: BaseUrl.server,
+      );
+
+      final data = response.data;
+      if (response.ok && data != null) {
+        return data.map((j) => group_models.Group.fromJson(j)).toList();
+      }
+      return null;
+    }, logLabel: 'discoverGroups');
+    return result ?? [];
+  }
+
   Future<List<group_models.Group>> _getGroupsByPath(
     String path,
     String label,
@@ -288,6 +323,14 @@ class GroupDatabase {
 
   static Future<List<group_models.Group>> getSuggestedGroups() =>
       _service.getSuggestedGroups();
+
+  static Future<List<group_models.Group>> discoverGroups({
+    String? search,
+    List<int>? categoryIds,
+  }) => _service.discoverGroups(
+    search: search,
+    categoryIds: categoryIds,
+  );
 
   static Future<group_models.Group?> createGroup({
     required String name,

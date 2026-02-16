@@ -101,7 +101,6 @@ class _SelectCourseAssignmentPageState
         padding: const EdgeInsets.all(16),
         child: ListView(
           children: [
-            /// COURSE
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -114,7 +113,7 @@ class _SelectCourseAssignmentPageState
                     loadingCourses
                         ? const CircularProgressIndicator()
                         : DropdownButtonFormField<int>(
-                            value: selectedCourseId,
+                            initialValue: selectedCourseId,
                             items: courses.map((c) {
                               return DropdownMenuItem<int>(
                                 value: c['id'],
@@ -155,7 +154,6 @@ class _SelectCourseAssignmentPageState
               ),
             ),
 
-            /// ASSIGNMENT
             if (!outsideCourse)
               Card(
                 margin: const EdgeInsets.only(top: 16),
@@ -173,7 +171,7 @@ class _SelectCourseAssignmentPageState
                       loadingAssignments
                           ? const CircularProgressIndicator()
                           : DropdownButtonFormField<int>(
-                              value: selectedAssignmentId,
+                              initialValue: selectedAssignmentId,
                               items: assignments.map((a) {
                                 return DropdownMenuItem<int>(
                                   value: a['id'],
@@ -206,7 +204,6 @@ class _SelectCourseAssignmentPageState
                 ),
               ),
 
-            /// ACTION
             if (!outsideCourse &&
                 !outsideAssignment &&
                 selectedAssignmentId != null)

@@ -16,7 +16,7 @@ class GroupCardPortrait extends StatefulWidget with GroupCard {
 
 class _GroupCardPortraitState extends State<GroupCardPortrait> {
   bool _hovering = false;
-  late Future<GroupRole> _roleFuture;
+  late Future<GroupRole?> _roleFuture;
 
   @override
   void initState() {
@@ -35,13 +35,12 @@ class _GroupCardPortraitState extends State<GroupCardPortrait> {
             hovering: _hovering,
             onTap: () => widget.onCardClick(context),
             onHoverChanged: (value) => setState(() => _hovering = value),
-            child: FutureBuilder<GroupRole>(
+            child: FutureBuilder<GroupRole?>(
               future: _roleFuture,
-              initialData: GroupRole.member,
               builder: (context, snapshot) {
                 return GroupCardPortraitContent(
                   group: widget.group,
-                  role: snapshot.data ?? GroupRole.member,
+                  role: snapshot.data,
                 );
               },
             ),

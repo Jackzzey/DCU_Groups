@@ -15,15 +15,16 @@ extension GroupRoleExtension on GroupRole {
     }
   }
 
-  static GroupRole fromString(String? role) {
+  static GroupRole? fromString(String? role) {
     switch (role) {
       case 'Leader':
         return GroupRole.owner;
       case 'Administrator':
         return GroupRole.admin;
       case 'Member':
-      default:
         return GroupRole.member;
+      default:
+        return null;
     }
   }
 }
@@ -315,5 +316,234 @@ class Message {
     dev.log('Message fromJson: ${msg.senderName}: ${msg.content}',
         name: 'GroupModel');
     return msg;
+  }
+}
+
+class CalendarEvent {
+  final int? id;
+  final int groupId;
+  final String title;
+  final String description;
+  final DateTime startTime;
+  final DateTime endTime;
+  final String? createdById;
+  final String? createdByName;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  CalendarEvent({
+    this.id,
+    required this.groupId,
+    required this.title,
+    this.description = '',
+    required this.startTime,
+    required this.endTime,
+    this.createdById,
+    this.createdByName,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  })  : createdAt = createdAt ?? DateTime.now(),
+        updatedAt = updatedAt ?? DateTime.now();
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'group': groupId,
+      'title': title,
+      'description': description,
+      'start_time': startTime.toIso8601String(),
+      'end_time': endTime.toIso8601String(),
+      'created_by': createdById,
+      'created_by_name': createdByName,
+      'created_at': createdAt.toIso8601String(),
+      'updated_at': updatedAt.toIso8601String(),
+    };
+  }
+
+  factory CalendarEvent.fromJson(Map<String, dynamic> json) {
+    return CalendarEvent(
+      id: json['id'] as int?,
+      groupId: json['group'] as int? ?? 0,
+      title: json['title']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      startTime: json['start_time'] != null
+          ? DateTime.parse(json['start_time'])
+          : DateTime.now(),
+      endTime: json['end_time'] != null
+          ? DateTime.parse(json['end_time'])
+          : DateTime.now().add(const Duration(hours: 1)),
+      createdById: json['created_by_id']?.toString(),
+      createdByName: json['created_by_name']?.toString(),
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at'])
+          : DateTime.now(),
+      updatedAt: json['updated_at'] != null
+          ? DateTime.parse(json['updated_at'])
+          : DateTime.now(),
+    );
+  }
+
+  CalendarEvent copyWith({
+    int? id,
+    int? groupId,
+    String? title,
+    String? description,
+    DateTime? startTime,
+    DateTime? endTime,
+    String? createdById,
+    String? createdByName,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) {
+    return CalendarEvent(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      startTime: startTime ?? this.startTime,
+      endTime: endTime ?? this.endTime,
+      createdById: createdById ?? this.createdById,
+      createdByName: createdByName ?? this.createdByName,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+}
+enum RequestStatus {
+  pending,
+  approved,
+  rejected;
+
+  String toJson() {
+    return name;
+  }
+
+  static RequestStatus fromJson(String value) {
+    return RequestStatus.values.firstWhere(
+      (e) => e.name == value,
+      orElse: () => RequestStatus.pending,
+    );
+  }
+}
+
+class GroupJoinRequest {
+  final int? id;
+  final String userId;
+  final String userName;
+  final int groupId;
+  final String groupName;
+  final RequestStatus status;
+  final String message;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  GroupJoinRequest({
+    this.id,
+    required this.userId,
+    this.userName = '',
+    required this.groupId,
+    this.groupName = '',
+    this.status = RequestStatus.pending,
+    this.message = '',
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  })  : createdAt = createdAt ?? DateTime.now(),
+        updatedAt = updatedAt ?? DateTime.now();
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'user': userId,
+      'user_name': userName,
+      'group': groupId,
+      'group_name': groupName,
+      'status': status.toJson(),
+      'message': message,
+      'created_at': createdAt.toIso8601String(),
+      'updated_at': updatedAt.toIso8601String(),
+    };
+  }
+
+  factory GroupJoinRequest.fromJson(Map<String, dynamic> json) {
+    return GroupJoinRequest(
+      id: json['id'] as int?,
+      userId: json['user_id']?.toString() ?? '',
+      userName: json['user_name']?.toString() ?? '',
+      groupId: json['group'] as int? ?? 0,
+      groupName: json['group_name']?.toString() ?? '',
+      status: RequestStatus.fromJson(json['status']?.toString() ?? 'pending'),
+      message: json['message']?.toString() ?? '',
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at'])
+          : DateTime.now(),
+      updatedAt: json['updated_at'] != null
+          ? DateTime.parse(json['updated_at'])
+          : DateTime.now(),
+    );
+  }
+}
+
+class GroupInvitation {
+  final int? id;
+  final String fromUserId;
+  final String fromUserName;
+  final String toUserId;
+  final String toUserName;
+  final int groupId;
+  final String groupName;
+  final RequestStatus status;
+  final String message;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  GroupInvitation({
+    this.id,
+    required this.fromUserId,
+    this.fromUserName = '',
+    required this.toUserId,
+    this.toUserName = '',
+    required this.groupId,
+    this.groupName = '',
+    this.status = RequestStatus.pending,
+    this.message = '',
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  })  : createdAt = createdAt ?? DateTime.now(),
+        updatedAt = updatedAt ?? DateTime.now();
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'from_user': fromUserId,
+      'from_user_name': fromUserName,
+      'to_user': toUserId,
+      'to_user_name': toUserName,
+      'group': groupId,
+      'group_name': groupName,
+      'status': status.toJson(),
+      'message': message,
+      'created_at': createdAt.toIso8601String(),
+      'updated_at': updatedAt.toIso8601String(),
+    };
+  }
+
+  factory GroupInvitation.fromJson(Map<String, dynamic> json) {
+    return GroupInvitation(
+      id: json['id'] as int?,
+      fromUserId: json['from_user_id']?.toString() ?? '',
+      fromUserName: json['from_user_name']?.toString() ?? '',
+      toUserId: json['to_user_id']?.toString() ?? '',
+      toUserName: json['to_user_name']?.toString() ?? '',
+      groupId: json['group'] as int? ?? 0,
+      groupName: json['group_name']?.toString() ?? '',
+      status: RequestStatus.fromJson(json['status']?.toString() ?? 'pending'),
+      message: json['message']?.toString() ?? '',
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at'])
+          : DateTime.now(),
+      updatedAt: json['updated_at'] != null
+          ? DateTime.parse(json['updated_at'])
+          : DateTime.now(),
+    );
   }
 }

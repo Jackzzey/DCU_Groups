@@ -29,14 +29,6 @@ class MembersTab extends StatelessWidget {
                 color: colorScheme.onSurface,
               ),
             ),
-            if (onAddMember != null) ...[
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: onAddMember,
-                icon: const Icon(Icons.person_add),
-                label: const Text('Invite Members'),
-              ),
-            ],
           ],
         ),
       );

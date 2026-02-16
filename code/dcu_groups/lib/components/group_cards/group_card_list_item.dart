@@ -18,7 +18,7 @@ class GroupCardListItem extends StatefulWidget with GroupCard {
 
 class _GroupCardListItemState extends State<GroupCardListItem> {
   bool _hovering = false;
-  late Future<GroupRole> _roleFuture;
+  late Future<GroupRole?> _roleFuture;
 
   @override
   void initState() {
@@ -132,6 +132,45 @@ class _GroupCardListItemState extends State<GroupCardListItem> {
                                                   color: Colors.grey,
                                                 ),
                                               ),
+                                              if (widget
+                                                  .group
+                                                  .categories
+                                                  .isNotEmpty) ...[
+                                                const SizedBox(height: 6),
+                                                Wrap(
+                                                  spacing: 4,
+                                                  runSpacing: 4,
+                                                  children: widget.group.categories.take(2).map((
+                                                    category,
+                                                  ) {
+                                                    return Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 6,
+                                                            vertical: 2,
+                                                          ),
+                                                      decoration: BoxDecoration(
+                                                        color: colorScheme
+                                                            .primaryContainer,
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              4,
+                                                            ),
+                                                      ),
+                                                      child: Text(
+                                                        category.name,
+                                                        style: TextStyle(
+                                                          fontSize: 10,
+                                                          color: colorScheme
+                                                              .onPrimaryContainer,
+                                                          fontWeight:
+                                                              FontWeight.w500,
+                                                        ),
+                                                      ),
+                                                    );
+                                                  }).toList(),
+                                                ),
+                                              ],
                                             ],
                                           ),
                                         ),
@@ -143,13 +182,10 @@ class _GroupCardListItemState extends State<GroupCardListItem> {
                                         padding: EdgeInsets.all(
                                           cardConstraints.maxHeight * 0.1,
                                         ),
-                                        child: FutureBuilder<GroupRole>(
+                                        child: FutureBuilder<GroupRole?>(
                                           future: _roleFuture,
-                                          initialData: GroupRole.member,
                                           builder: (context, snapshot) {
-                                            final role =
-                                                snapshot.data ??
-                                                GroupRole.member;
+                                            final role = snapshot.data;
                                             return Column(
                                               mainAxisAlignment:
                                                   MainAxisAlignment.center,
@@ -157,20 +193,22 @@ class _GroupCardListItemState extends State<GroupCardListItem> {
                                                   CrossAxisAlignment.end,
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
-                                                Flexible(
-                                                  child: FittedBox(
-                                                    fit: BoxFit.scaleDown,
-                                                    child: GroupRoleBadge(
-                                                      role: role,
+                                                if (role != null)
+                                                  Flexible(
+                                                    child: FittedBox(
+                                                      fit: BoxFit.scaleDown,
+                                                      child: GroupRoleBadge(
+                                                        role: role,
+                                                      ),
                                                     ),
                                                   ),
-                                                ),
-                                                SizedBox(
-                                                  height:
-                                                      cardConstraints
-                                                          .maxHeight *
-                                                      0.05,
-                                                ),
+                                                if (role != null)
+                                                  SizedBox(
+                                                    height:
+                                                        cardConstraints
+                                                            .maxHeight *
+                                                        0.05,
+                                                  ),
                                                 Flexible(
                                                   child: CardActions(
                                                     currentSize: widget
@@ -181,8 +219,7 @@ class _GroupCardListItemState extends State<GroupCardListItem> {
                                                         .group
                                                         .memberLimit,
                                                     groupId: widget.group.id!,
-                                                    inGroup:
-                                                        snapshot.data != null,
+                                                    inGroup: role != null,
                                                   ),
                                                 ),
                                               ],
@@ -191,42 +228,57 @@ class _GroupCardListItemState extends State<GroupCardListItem> {
                                         ),
                                       ),
                                     ),
-                                    Padding(
-                                      padding: const EdgeInsets.all(12),
-                                      child: Container(
-                                        width: cardConstraints.maxHeight / 2,
-                                        height: cardConstraints.maxHeight / 2,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          gradient: LinearGradient(
-                                            begin: Alignment.topLeft,
-                                            end: Alignment.bottomRight,
-                                            colors: [
-                                              Colors.white.withAlpha(40),
-                                              Colors.white.withAlpha(10),
-                                            ],
-                                          ),
-                                          border: Border.all(
-                                            color: Colors.white.withAlpha(80),
-                                            width: 1,
-                                          ),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Colors.black.withAlpha(20),
-                                              blurRadius: 4,
-                                              offset: const Offset(0, 2),
+                                    FutureBuilder<GroupRole?>(
+                                      future: _roleFuture,
+                                      builder: (context, snapshot) {
+                                        final role = snapshot.data;
+                                        if (role != null) {
+                                          return Padding(
+                                            padding: const EdgeInsets.all(12),
+                                            child: Container(
+                                              width:
+                                                  cardConstraints.maxHeight / 2,
+                                              height:
+                                                  cardConstraints.maxHeight / 2,
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                gradient: LinearGradient(
+                                                  begin: Alignment.topLeft,
+                                                  end: Alignment.bottomRight,
+                                                  colors: [
+                                                    Colors.white.withAlpha(40),
+                                                    Colors.white.withAlpha(10),
+                                                  ],
+                                                ),
+                                                border: Border.all(
+                                                  color: Colors.white.withAlpha(
+                                                    80,
+                                                  ),
+                                                  width: 1,
+                                                ),
+                                                boxShadow: [
+                                                  BoxShadow(
+                                                    color: Colors.black
+                                                        .withAlpha(20),
+                                                    blurRadius: 4,
+                                                    offset: const Offset(0, 2),
+                                                  ),
+                                                ],
+                                              ),
+                                              child: Center(
+                                                child: Icon(
+                                                  Icons
+                                                      .arrow_forward_ios_rounded,
+                                                  size: 14,
+                                                  color: colorScheme.onSurface
+                                                      .withAlpha(220),
+                                                ),
+                                              ),
                                             ),
-                                          ],
-                                        ),
-                                        child: Center(
-                                          child: Icon(
-                                            Icons.arrow_forward_ios_rounded,
-                                            size: 14,
-                                            color: colorScheme.onSurface
-                                                .withAlpha(220),
-                                          ),
-                                        ),
-                                      ),
+                                          );
+                                        }
+                                        return SizedBox.shrink();
+                                      },
                                     ),
                                   ],
                                 ),
