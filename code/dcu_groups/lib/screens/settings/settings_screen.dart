@@ -33,8 +33,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _loadSettings() async {
-    _settings = await Settings.load();
-    setState(() {});
+    try {
+      _settings = await Settings.load();
+    } catch (_) {
+      _settings = Settings(
+        colorIndex: 0,
+        language: Languages.english,
+        isAnonymous: false,
+        animationsDisabled: false,
+      );
+    }
+    if (mounted) setState(() {});
   }
 
   @override

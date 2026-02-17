@@ -121,8 +121,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           ),
         ),
         onChanged: (value) {
-          // Debounce search
           Future.delayed(const Duration(milliseconds: 500), () {
+            if (!mounted) return;
             if (_searchController.text == value) {
               _searchGroups();
             }
