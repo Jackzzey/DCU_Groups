@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from django_app.models import GroupJoinRequest, GroupInvitation, Group, Membership, User
 from django_app.serializers import GroupJoinRequestSerializer, GroupInvitationSerializer
 from django.db.models import Q
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import ValidationError, PermissionDenied
 from django.db import transaction
 
 class GroupJoinRequestViewSet(viewsets.ModelViewSet):
@@ -120,13 +120,13 @@ class GroupInvitationViewSet(viewsets.ModelViewSet):
         to_user = serializer.validated_data['to_user']
 
         if not Membership.objects.filter(user=self.request.user, group=group).exists():
-            raise PermissionError("You must be a member of the group to invite others")
+            raise PermissionDenied("You must be a member of the group to invite others")
 
         if Membership.objects.filter(user=to_user, group=group).exists():
-            raise PermissionError("User is already a member of this group")
+            raise PermissionDenied("User is already a member of this group")
 
         if group.memberships.count() >= group.member_limit:
-            raise PermissionError("Group is full")
+            raise PermissionDenied("Group is full")
 
         serializer.save(from_user=self.request.user)
 

@@ -8,7 +8,7 @@ import 'dart:ui' as _i11;
 
 import 'package:dcu_groups/services/auth/auth.dart' as _i12;
 import 'package:dcu_groups/services/auth/user_notifier.dart' as _i9;
-import 'package:dcu_groups/services/db/models/user.dart' as _i10;
+import 'package:dcu_groups/services/db/models/models.dart' as _i10;
 import 'package:dcu_groups/services/server/response.dart' as _i5;
 import 'package:dcu_groups/services/server/server.dart' as _i8;
 import 'package:firebase_auth/firebase_auth.dart' as _i4;
@@ -82,9 +82,14 @@ class _FakeUser_8 extends _i1.SmartFake implements _i4.User {
     : super(parent, parentInvocation);
 }
 
-class _FakeApiResponse_9<T1> extends _i1.SmartFake
+class _FakeDuration_9 extends _i1.SmartFake implements Duration {
+  _FakeDuration_9(Object parent, Invocation parentInvocation)
+    : super(parent, parentInvocation);
+}
+
+class _FakeApiResponse_10<T1> extends _i1.SmartFake
     implements _i5.ApiResponse<T1> {
-  _FakeApiResponse_9(Object parent, Invocation parentInvocation)
+  _FakeApiResponse_10(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
@@ -1039,6 +1044,18 @@ class MockUserCredential extends _i1.Mock implements _i4.UserCredential {}
 /// See the documentation for Mockito's code generation for more information.
 class MockServer extends _i1.Mock implements _i8.Server {
   @override
+  Duration get timeout =>
+      (super.noSuchMethod(
+            Invocation.getter(#timeout),
+            returnValue: _FakeDuration_9(this, Invocation.getter(#timeout)),
+            returnValueForMissingStub: _FakeDuration_9(
+              this,
+              Invocation.getter(#timeout),
+            ),
+          )
+          as Duration);
+
+  @override
   _i6.Future<_i5.ApiResponse<T>> get<T>(
     String? endpoint, {
     Map<String, String>? headers,
@@ -1052,7 +1069,7 @@ class MockServer extends _i1.Mock implements _i8.Server {
               {#headers: headers, #fromJson: fromJson, #base: base},
             ),
             returnValue: _i6.Future<_i5.ApiResponse<T>>.value(
-              _FakeApiResponse_9<T>(
+              _FakeApiResponse_10<T>(
                 this,
                 Invocation.method(
                   #get,
@@ -1062,7 +1079,7 @@ class MockServer extends _i1.Mock implements _i8.Server {
               ),
             ),
             returnValueForMissingStub: _i6.Future<_i5.ApiResponse<T>>.value(
-              _FakeApiResponse_9<T>(
+              _FakeApiResponse_10<T>(
                 this,
                 Invocation.method(
                   #get,
@@ -1089,7 +1106,7 @@ class MockServer extends _i1.Mock implements _i8.Server {
               {#headers: headers, #fromJson: fromJson, #base: base},
             ),
             returnValue: _i6.Future<_i5.ApiResponse<T>>.value(
-              _FakeApiResponse_9<T>(
+              _FakeApiResponse_10<T>(
                 this,
                 Invocation.method(
                   #post,
@@ -1099,7 +1116,7 @@ class MockServer extends _i1.Mock implements _i8.Server {
               ),
             ),
             returnValueForMissingStub: _i6.Future<_i5.ApiResponse<T>>.value(
-              _FakeApiResponse_9<T>(
+              _FakeApiResponse_10<T>(
                 this,
                 Invocation.method(
                   #post,
@@ -1126,7 +1143,7 @@ class MockServer extends _i1.Mock implements _i8.Server {
               {#headers: headers, #fromJson: fromJson, #base: base},
             ),
             returnValue: _i6.Future<_i5.ApiResponse<T>>.value(
-              _FakeApiResponse_9<T>(
+              _FakeApiResponse_10<T>(
                 this,
                 Invocation.method(
                   #put,
@@ -1136,7 +1153,7 @@ class MockServer extends _i1.Mock implements _i8.Server {
               ),
             ),
             returnValueForMissingStub: _i6.Future<_i5.ApiResponse<T>>.value(
-              _FakeApiResponse_9<T>(
+              _FakeApiResponse_10<T>(
                 this,
                 Invocation.method(
                   #put,
@@ -1163,7 +1180,7 @@ class MockServer extends _i1.Mock implements _i8.Server {
               {#headers: headers, #fromJson: fromJson, #base: base},
             ),
             returnValue: _i6.Future<_i5.ApiResponse<T>>.value(
-              _FakeApiResponse_9<T>(
+              _FakeApiResponse_10<T>(
                 this,
                 Invocation.method(
                   #patch,
@@ -1173,7 +1190,7 @@ class MockServer extends _i1.Mock implements _i8.Server {
               ),
             ),
             returnValueForMissingStub: _i6.Future<_i5.ApiResponse<T>>.value(
-              _FakeApiResponse_9<T>(
+              _FakeApiResponse_10<T>(
                 this,
                 Invocation.method(
                   #patch,
@@ -1199,7 +1216,7 @@ class MockServer extends _i1.Mock implements _i8.Server {
               {#headers: headers, #fromJson: fromJson, #base: base},
             ),
             returnValue: _i6.Future<_i5.ApiResponse<T>>.value(
-              _FakeApiResponse_9<T>(
+              _FakeApiResponse_10<T>(
                 this,
                 Invocation.method(
                   #delete,
@@ -1209,7 +1226,7 @@ class MockServer extends _i1.Mock implements _i8.Server {
               ),
             ),
             returnValueForMissingStub: _i6.Future<_i5.ApiResponse<T>>.value(
-              _FakeApiResponse_9<T>(
+              _FakeApiResponse_10<T>(
                 this,
                 Invocation.method(
                   #delete,
@@ -1246,20 +1263,69 @@ class MockUserNotifier extends _i1.Mock implements _i9.UserNotifier {
     String? displayName,
     int? age,
     String? pronouns,
-    _i10.AcademicProfile? academic,
+    String? bio,
+    Object? moodleId = const Object(),
+    String? degree,
+    Object? year = const Object(),
+    List<_i10.Category>? interests,
+    List<_i10.Friend>? friends,
     _i10.StudyProfile? study,
     _i10.GroupRoleProfile? groupDynamic,
-    String? bio,
   }) => super.noSuchMethod(
     Invocation.method(#update, [], {
       #displayName: displayName,
       #age: age,
       #pronouns: pronouns,
-      #academic: academic,
+      #bio: bio,
+      #moodleId: moodleId,
+      #degree: degree,
+      #year: year,
+      #interests: interests,
+      #friends: friends,
       #study: study,
       #groupDynamic: groupDynamic,
-      #bio: bio,
     }),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void updateAcademicInfo({int? moodleId, String? degree, int? year}) =>
+      super.noSuchMethod(
+        Invocation.method(#updateAcademicInfo, [], {
+          #moodleId: moodleId,
+          #degree: degree,
+          #year: year,
+        }),
+        returnValueForMissingStub: null,
+      );
+
+  @override
+  void addInterest(_i10.Category? category) => super.noSuchMethod(
+    Invocation.method(#addInterest, [category]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void removeInterest(int? categoryId) => super.noSuchMethod(
+    Invocation.method(#removeInterest, [categoryId]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void addFriend(_i10.Friend? friend) => super.noSuchMethod(
+    Invocation.method(#addFriend, [friend]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void removeFriend(String? friendUid) => super.noSuchMethod(
+    Invocation.method(#removeFriend, [friendUid]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void clearUser() => super.noSuchMethod(
+    Invocation.method(#clearUser, []),
     returnValueForMissingStub: null,
   );
 

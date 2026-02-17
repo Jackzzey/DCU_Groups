@@ -7,7 +7,7 @@ import 'package:dcu_groups/services/auth/auth.dart';
 import 'package:dcu_groups/services/auth/user_notifier.dart';
 import 'package:dcu_groups/services/server/server.dart';
 import 'package:dcu_groups/services/server/response.dart';
-import 'package:dcu_groups/services/db/models/user.dart' as user_model;
+import 'package:dcu_groups/services/db/models/models_user.dart' as user_model;
 
 @GenerateNiceMocks([
   MockSpec<FirebaseAuth>(),
@@ -73,7 +73,7 @@ void main() {
     test('1. uses provided token and returns UserModel', () async {
       when(
         mockServer.get<Map<String, dynamic>>(
-          '/api/users/me',
+          '/api/users/me/',
           headers: argThat(
             containsPair('Authorization', 'Bearer passed-token'),
             named: 'headers',
@@ -145,7 +145,7 @@ void main() {
     test('1. clears both firebase and server user state', () async {
       await authService.signOut();
       verify(mockAuth.signOut()).called(1);
-      verify(mockNotifier.setUser(null)).called(1);
+      verify(mockNotifier.clearUser()).called(1);
     });
   });
 }

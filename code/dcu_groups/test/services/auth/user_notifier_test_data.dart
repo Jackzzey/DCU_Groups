@@ -1,20 +1,4 @@
-import 'package:dcu_groups/services/db/models/user.dart';
-
-AcademicProfile createMockAcademicProfile({
-  int? moodleId,
-  String? degree,
-  int? year,
-  List<Course>? courses,
-}) {
-  return AcademicProfile(
-    moodleId: moodleId ?? 101,
-    degree: degree ?? 'Enterprise Computing',
-    year: year ?? 3,
-    courses:
-        courses ??
-        [const Course(code: 'CA304', name: 'Networks', semester: 'S1')],
-  );
-}
+import 'package:dcu_groups/services/db/models/models_user.dart';
 
 StudyProfile createMockStudyProfile({StudyStyle? style, double? focus}) {
   return StudyProfile(
@@ -46,7 +30,11 @@ UserModel createTestUser({
   String? name,
   int? age,
   String? bio,
-  AcademicProfile? academic,
+  int? moodleId,
+  String? degree,
+  int? year,
+  List<Category>? interests,
+  List<Friend>? friends,
   StudyProfile? study,
   GroupRoleProfile? groupDynamic,
 }) {
@@ -56,7 +44,11 @@ UserModel createTestUser({
     age: age ?? 20,
     bio: bio ?? 'Default test bio for DCU Groups.',
     pronouns: 'He/Him',
-    academic: academic ?? createMockAcademicProfile(),
+    moodleId: moodleId ?? 101,
+    degree: degree ?? 'Enterprise Computing',
+    year: year ?? 3,
+    interests: interests ?? [],
+    friends: friends ?? [],
     study: study ?? createMockStudyProfile(),
     groupDynamic: groupDynamic ?? createMockGroupRoleProfile(),
     createdAt: DateTime(2024, 1, 1),

@@ -28,7 +28,16 @@ class GroupCalendarEventSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at", "updated_at"]
 
     def validate(self, data):
-        if data["end_time"] <= data["start_time"]:
+        start_time = data.get("start_time")
+        end_time = data.get("end_time")
+
+        if self.instance:
+            if start_time is None:
+                start_time = self.instance.start_time
+            if end_time is None:
+                end_time = self.instance.end_time
+
+        if start_time and end_time and end_time <= start_time:
             raise serializers.ValidationError(
                 "End time must be after start time."
             )
