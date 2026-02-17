@@ -30,6 +30,8 @@ from django_app.services.group_assignment_service import (
     assign_user_to_group,
     push_grouping_to_moodle,
     sync_grouping_to_moodle,
+    force_group_all_users,
+    auto_group_past_deadline_groupings,
 )
 
 from moodle_integration.services.moodle_user_and_courses import(
@@ -894,6 +896,48 @@ class GroupingViewSet(viewsets.ModelViewSet):
             assignment_id=assignment_id,
             grouping_name=grouping_name
         )
+
+        if result['success']:
+            return Response(result, status=status.HTTP_200_OK)
+        else:
+            return Response(result, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="force-group-all",
+        permission_classes=[permissions.IsAuthenticated]
+    )
+    def force_group_all(self, request, pk=None):
+        grouping = self.get_object()
+        course_id = request.data.get('course_id', grouping.course_id)
+        algorithm = request.data.get('algorithm', 'simple')
+
+        if not course_id:
+            return Response(
+                {'error': 'course_id is required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        result = force_group_all_users(
+            grouping_id=grouping.id,
+            course_id=course_id,
+            algorithm=algorithm,
+        )
+
+        if result['success']:
+            return Response(result, status=status.HTTP_200_OK)
+        else:
+            return Response(result, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="check-auto-group",
+        permission_classes=[permissions.IsAuthenticated]
+    )
+    def check_and_auto_group(self, request):
+        result = auto_group_past_deadline_groupings()
 
         if result['success']:
             return Response(result, status=status.HTTP_200_OK)
