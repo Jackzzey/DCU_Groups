@@ -52,7 +52,16 @@ final router = GoRouter(
         GoRoute(
           path: '/teacher-setup',
           builder: (context, state) {
-            return TeacherGroupSetupPage();
+            final courseId = int.tryParse(
+              state.uri.queryParameters['courseId'] ?? '',
+            );
+            final assignmentId = int.tryParse(
+              state.uri.queryParameters['assignmentId'] ?? '',
+            );
+            return TeacherGroupSetupPage(
+              courseId: courseId,
+              assignmentId: assignmentId,
+            );
           },
         ),
       ],

@@ -42,6 +42,8 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
   bool _isLoadingSettings = false;
   bool _isSaving = false;
   bool _showSelectionForm = false;
+  bool _isTeacher = false;
+  bool _checkingTeacher = false;
 
   @override
   void initState() {
@@ -58,6 +60,27 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
         _fetchGroupingSettings(_selectedAssignmentId!);
       }
     }
+  }
+
+  Future<void> _checkTeacher(int courseId) async {
+    setState(() => _checkingTeacher = true);
+
+    bool isTeacher = false;
+
+    try {
+      final result = await MoodleDatabase.isTeacherForCourse(courseId);
+
+      if (result.ok && result.data != null) {
+        isTeacher = result.data!['is_teacher'] == true;
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
+
+    setState(() {
+      _isTeacher = isTeacher;
+      _checkingTeacher = false;
+    });
   }
 
   Future<void> _fetchCourses() async {
@@ -139,33 +162,33 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
       final result = await MoodleDatabase.getGroupingSettings(
         assignmentId: assignmentId,
       );
-      
+
       if (result.ok && result.data != null) {
         final data = result.data!;
         setState(() {
           _groupingId = data['grouping_id'] as int?;
-          
+
           if (data['settings'] != null) {
             final settings = data['settings'] as Map<String, dynamic>;
             _maxGroupSize = settings['max_group_size'] ?? 5;
             _minGroupSize = settings['min_group_size'] ?? 2;
-            
+
             if (settings['enrollment_deadline'] != null) {
               _enrollmentDeadline = DateTime.tryParse(
                 settings['enrollment_deadline'] as String,
               );
             }
-            
-            _autoGroupAfterEnrollment = 
+
+            _autoGroupAfterEnrollment =
                 settings['auto_group_after_enrollment'] ?? true;
             _lateJoinerPolicy = settings['late_joiner_policy'] ?? 'fill_gaps';
-            _professionalNetworking = 
+            _professionalNetworking =
                 settings['professional_networking'] ?? false;
-            _heterogeneousGrouping = 
+            _heterogeneousGrouping =
                 settings['heterogeneous_grouping'] ?? false;
             _allowRecollaboration = settings['allow_recollaboration'] ?? true;
           }
-          
+
           _isLoadingSettings = false;
         });
       } else {
@@ -182,18 +205,21 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
   }
 
   void _proceedToSettings() {
+    if (!_isTeacher) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Only teachers can access group settings'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     if (_selectedCourseId != null && _selectedAssignmentId != null) {
       _fetchGroupingSettings(_selectedAssignmentId!);
       setState(() {
         _showSelectionForm = false;
       });
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select both a course and an assignment'),
-          backgroundColor: Colors.orange,
-        ),
-      );
     }
   }
 
@@ -271,10 +297,7 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
       dev.log('Error saving settings: $e', name: 'TeacherGroupSetupPage');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: Colors.red,
-          ),
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
         );
       }
     }
@@ -372,10 +395,9 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
         children: [
           Text(
             'Select Course and Assignment',
-            style: Theme.of(context)
-                .textTheme
-                .titleLarge
-                ?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 24),
           _isLoadingCourses
@@ -386,7 +408,7 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
                     border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.school),
                   ),
-                  value: _selectedCourseId,
+                  initialValue: _selectedCourseId,
                   items: _courses.map((course) {
                     return DropdownMenuItem<int>(
                       value: course['id'] as int,
@@ -401,7 +423,9 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
                     if (value != null) {
                       setState(() {
                         _selectedCourseId = value;
+                        _isTeacher = false;
                       });
+                      _checkTeacher(value);
                       _fetchAssignments(value);
                     }
                   },
@@ -415,7 +439,7 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
                     border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.assignment),
                   ),
-                  value: _selectedAssignmentId,
+                  initialValue: _selectedAssignmentId,
                   items: _assignments.map((assignment) {
                     return DropdownMenuItem<int>(
                       value: assignment['id'] as int,
@@ -436,14 +460,15 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
             height: 48,
             child: ElevatedButton(
               onPressed:
-                  _selectedCourseId != null && _selectedAssignmentId != null
-                      ? _proceedToSettings
-                      : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: colorScheme.primary,
-                foregroundColor: colorScheme.onPrimary,
-              ),
-              child: const Text('Continue to Settings'),
+                  (_selectedCourseId != null &&
+                      _selectedAssignmentId != null &&
+                      _isTeacher &&
+                      !_checkingTeacher)
+                  ? _proceedToSettings
+                  : null,
+              child: _checkingTeacher
+                  ? const CircularProgressIndicator()
+                  : const Text('Continue to Settings'),
             ),
           ),
         ],
@@ -463,171 +488,162 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
           child: _showSelectionForm
               ? _buildSelectionForm()
               : _isLoadingSettings
-                  ? const Center(child: CircularProgressIndicator())
-                  : Form(
-                      key: _formKey,
-                      child: ListView(
-                        padding: const EdgeInsets.all(16.0),
-                        children: [
-                          Text(
-                            'Group Size Limits',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
+              ? const Center(child: CircularProgressIndicator())
+              : Form(
+                  key: _formKey,
+                  child: ListView(
+                    padding: const EdgeInsets.all(16.0),
+                    children: [
+                      Text(
+                        'Group Size Limits',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _buildNumberField(
+                        label: 'Maximum Group Size',
+                        initialValue: _maxGroupSize,
+                        onChanged: (value) => _maxGroupSize = value,
+                        min: 2,
+                        max: 20,
+                      ),
+                      const SizedBox(height: 16),
+                      _buildNumberField(
+                        label: 'Minimum Group Size',
+                        initialValue: _minGroupSize,
+                        onChanged: (value) => _minGroupSize = value,
+                        min: 1,
+                        max: 10,
+                      ),
+                      const SizedBox(height: 24),
+                      const Divider(),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Enrollment Settings',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      ListTile(
+                        title: const Text('Enrollment Deadline'),
+                        subtitle: Text(
+                          _enrollmentDeadline != null
+                              ? 'Due: ${_enrollmentDeadline!.toString().substring(0, 16)}'
+                              : 'No deadline set',
+                        ),
+                        trailing: const Icon(Icons.calendar_today),
+                        onTap: _selectDeadline,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          side: BorderSide(color: colorScheme.outline),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _buildSwitchTile(
+                        title: 'Auto-Group After Deadline',
+                        subtitle:
+                            'Automatically assign remaining students when deadline passes',
+                        value: _autoGroupAfterEnrollment,
+                        onChanged: (value) {
+                          setState(() {
+                            _autoGroupAfterEnrollment = value;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      DropdownButtonFormField<String>(
+                        decoration: const InputDecoration(
+                          labelText: 'Late Joiner Policy',
+                          border: OutlineInputBorder(),
+                        ),
+                        initialValue: _lateJoinerPolicy,
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'fill_gaps',
+                            child: Text('Fill Gaps'),
                           ),
-                          const SizedBox(height: 16),
-                          _buildNumberField(
-                            label: 'Maximum Group Size',
-                            initialValue: _maxGroupSize,
-                            onChanged: (value) => _maxGroupSize = value,
-                            min: 2,
-                            max: 20,
-                          ),
-                          const SizedBox(height: 16),
-                          _buildNumberField(
-                            label: 'Minimum Group Size',
-                            initialValue: _minGroupSize,
-                            onChanged: (value) => _minGroupSize = value,
-                            min: 1,
-                            max: 10,
-                          ),
-                          const SizedBox(height: 24),
-                          const Divider(),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Enrollment Settings',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                          ),
-                          const SizedBox(height: 16),
-                          ListTile(
-                            title: const Text('Enrollment Deadline'),
-                            subtitle: Text(
-                              _enrollmentDeadline != null
-                                  ? 'Due: ${_enrollmentDeadline!.toString().substring(0, 16)}'
-                                  : 'No deadline set',
-                            ),
-                            trailing: const Icon(Icons.calendar_today),
-                            onTap: _selectDeadline,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              side: BorderSide(color: colorScheme.outline),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          _buildSwitchTile(
-                            title: 'Auto-Group After Deadline',
-                            subtitle:
-                                'Automatically assign remaining students when deadline passes',
-                            value: _autoGroupAfterEnrollment,
-                            onChanged: (value) {
-                              setState(() {
-                                _autoGroupAfterEnrollment = value;
-                              });
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          DropdownButtonFormField<String>(
-                            decoration: const InputDecoration(
-                              labelText: 'Late Joiner Policy',
-                              border: OutlineInputBorder(),
-                            ),
-                            value: _lateJoinerPolicy,
-                            items: const [
-                              DropdownMenuItem(
-                                value: 'fill_gaps',
-                                child: Text('Fill Gaps'),
-                              ),
-                              DropdownMenuItem(
-                                value: 'overflow',
-                                child: Text('Overflow'),
-                              ),
-                            ],
-                            onChanged: (value) {
-                              if (value != null) {
-                                setState(() {
-                                  _lateJoinerPolicy = value;
-                                });
-                              }
-                            },
-                          ),
-                          const SizedBox(height: 24),
-                          const Divider(),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Algorithm Features',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                          ),
-                          const SizedBox(height: 8),
-                          _buildSwitchTile(
-                            title: 'Social Mixing',
-                            subtitle:
-                                'Encourage professional networking by mixing students',
-                            value: _professionalNetworking,
-                            onChanged: (value) {
-                              setState(() {
-                                _professionalNetworking = value;
-                              });
-                            },
-                          ),
-                          _buildSwitchTile(
-                            title: 'Diversify Groups',
-                            subtitle:
-                                'Create heterogeneous groups based on student attributes',
-                            value: _heterogeneousGrouping,
-                            onChanged: (value) {
-                              setState(() {
-                                _heterogeneousGrouping = value;
-                              });
-                            },
-                          ),
-                          _buildSwitchTile(
-                            title: 'Allow Re-collaboration',
-                            subtitle:
-                                'Students can work together in multiple assignments',
-                            value: _allowRecollaboration,
-                            onChanged: (value) {
-                              setState(() {
-                                _allowRecollaboration = value;
-                              });
-                            },
-                          ),
-                          const SizedBox(height: 32),
-                          SizedBox(
-                            height: 48,
-                            child: ElevatedButton(
-                              onPressed: _isSaving ? null : _saveSettings,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: colorScheme.primary,
-                                foregroundColor: colorScheme.onPrimary,
-                              ),
-                              child: _isSaving
-                                  ? const SizedBox(
-                                      height: 24,
-                                      width: 24,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : const Text('Save Settings'),
-                            ),
+                          DropdownMenuItem(
+                            value: 'overflow',
+                            child: Text('Overflow'),
                           ),
                         ],
+                        onChanged: (value) {
+                          if (value != null) {
+                            setState(() {
+                              _lateJoinerPolicy = value;
+                            });
+                          }
+                        },
                       ),
-                    ),
+                      const SizedBox(height: 24),
+                      const Divider(),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Algorithm Features',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      _buildSwitchTile(
+                        title: 'Social Mixing',
+                        subtitle:
+                            'Encourage professional networking by mixing students',
+                        value: _professionalNetworking,
+                        onChanged: (value) {
+                          setState(() {
+                            _professionalNetworking = value;
+                          });
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: 'Diversify Groups',
+                        subtitle:
+                            'Create heterogeneous groups based on student attributes',
+                        value: _heterogeneousGrouping,
+                        onChanged: (value) {
+                          setState(() {
+                            _heterogeneousGrouping = value;
+                          });
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: 'Allow Re-collaboration',
+                        subtitle:
+                            'Students can work together in multiple assignments',
+                        value: _allowRecollaboration,
+                        onChanged: (value) {
+                          setState(() {
+                            _allowRecollaboration = value;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 32),
+                      SizedBox(
+                        height: 48,
+                        child: ElevatedButton(
+                          onPressed: _isSaving ? null : _saveSettings,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: colorScheme.primary,
+                            foregroundColor: colorScheme.onPrimary,
+                          ),
+                          child: _isSaving
+                              ? const SizedBox(
+                                  height: 24,
+                                  width: 24,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Text('Save Settings'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
         ),
       ),
     );
