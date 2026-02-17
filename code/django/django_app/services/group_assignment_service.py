@@ -437,3 +437,113 @@ def sync_grouping_to_moodle(grouping_id: int) -> dict:
         grouping_id=grouping_id,
         assignment_id=None
     )
+
+
+def force_group_all_users(grouping_id: int, course_id: int, algorithm: str = 'simple') -> dict:
+    from moodle_integration.services.moodle_user_and_courses import get_enrolled_students
+
+    try:
+        grouping = Grouping.objects.select_related('settings').get(id=grouping_id)
+
+        if not hasattr(grouping, 'settings'):
+            return {'success': False, 'error': 'Grouping settings not found'}
+
+        enrolled = get_enrolled_students(course_id)
+        if not enrolled:
+            return {'success': False, 'error': 'No enrolled students found'}
+
+        users_assigned = 0
+        users_skipped = 0
+        errors = []
+
+        for student in enrolled:
+            moodle_id = student.get('id')
+            if not moodle_id:
+                continue
+
+            try:
+                user = User.objects.get(moodle_id=moodle_id)
+            except User.DoesNotExist:
+                logger.info(f"[force_group_all] Skipping Moodle user {moodle_id} - not in Django DB")
+                users_skipped += 1
+                continue
+
+            existing = Membership.objects.filter(
+                user=user,
+                group__in=grouping.groups.all()
+            ).exists()
+
+            if existing:
+                users_skipped += 1
+                continue
+
+            find_result = find_best_group_for_user(
+                user_id=user.firebase_uid,
+                grouping_id=grouping_id,
+                algorithm=algorithm,
+            )
+
+            if not find_result['success']:
+                errors.append(f"User {moodle_id}: {find_result.get('error')}")
+                continue
+
+            group = Group.objects.get(id=find_result['group_id'])
+            assign_result = assign_user_to_group(
+                user=user,
+                group=group,
+                grouping=grouping,
+                remove_existing=False,
+            )
+
+            if assign_result['success']:
+                users_assigned += 1
+            else:
+                errors.append(f"User {moodle_id}: {assign_result.get('error')}")
+
+        return {
+            'success': True,
+            'users_assigned': users_assigned,
+            'users_skipped': users_skipped,
+            'errors': errors,
+        }
+
+    except Grouping.DoesNotExist:
+        return {'success': False, 'error': 'Grouping not found'}
+    except Exception as e:
+        logger.error(f"Error in force_group_all_users: {e}", exc_info=True)
+        return {'success': False, 'error': str(e)}
+
+
+def auto_group_past_deadline_groupings() -> dict:
+    now = timezone.now()
+
+    past_deadline_settings = GroupingSettings.objects.filter(
+        auto_group_after_enrollment=True,
+        enrollment_deadline__lte=now,
+    ).select_related('grouping')
+
+    results = []
+
+    for settings in past_deadline_settings:
+        grouping = settings.grouping
+        if not grouping.course_id:
+            results.append({
+                'grouping_id': grouping.id,
+                'success': False,
+                'error': 'No course_id set on grouping',
+            })
+            continue
+
+        result = force_group_all_users(
+            grouping_id=grouping.id,
+            course_id=grouping.course_id,
+            algorithm='simple',
+        )
+        result['grouping_id'] = grouping.id
+        results.append(result)
+
+    return {
+        'success': True,
+        'groupings_processed': len(results),
+        'results': results,
+    }

@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:dcu_groups/services/moodle_integration/moodle_db.dart';
 import 'package:dcu_groups/services/db/models/models.dart';
 import 'package:dcu_groups/components/group_cards/group_card_list_item.dart';
+import 'package:dcu_groups/components/teacher_action_buttons.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 class ActivityScreen extends StatefulWidget {
   final int courseId;
@@ -25,18 +27,29 @@ class ActivityScreen extends StatefulWidget {
 class _ActivityScreenState extends State<ActivityScreen> {
   late Future<MoodleResult<Map<String, dynamic>>> _assignmentFuture;
   late Future<MoodleResult<List<Map<String, dynamic>>>> _groupsFuture;
+  late Future<MoodleResult<Map<String, dynamic>>> _groupingFuture;
 
   @override
   void initState() {
     super.initState();
     _fetchAssignment();
     _fetchGroups();
+    _fetchGrouping();
     Auth.serverUserNotifier.addListener(_onUserChanged);
   }
 
   void _onUserChanged() {
     _fetchAssignment();
     _fetchGroups();
+    _fetchGrouping();
+  }
+
+  void _fetchGrouping() {
+    setState(() {
+      _groupingFuture = MoodleDatabase.getGroupingByAssignment(
+        assignmentId: widget.assignmentId,
+      );
+    });
   }
 
   @override
@@ -148,17 +161,33 @@ class _ActivityScreenState extends State<ActivityScreen> {
           ),
           child: SafeArea(
             bottom: false,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  color: colorScheme.primary,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-                const SizedBox(width: 4),
-                content,
-              ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back),
+                        color: colorScheme.primary,
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                      const SizedBox(width: 4),
+                      content,
+                    ],
+                  ),
+                  TeacherActionButtons(
+                    courseId: widget.courseId,
+                    assignmentId: widget.assignmentId,
+                    groupingFuture: _groupingFuture,
+                    onComplete: () {
+                      _fetchGroups();
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -168,6 +197,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
   Widget _buildDetails(Map<String, dynamic> assignment) {
     final colorScheme = Theme.of(context).colorScheme;
+    final dueDate = DateTime.fromMillisecondsSinceEpoch(
+      (assignment['duedate'] ?? 0) * 1000,
+    );
+    final formattedDate = DateFormat('MMM dd, yyyy - HH:mm').format(dueDate);
 
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -183,19 +216,40 @@ class _ActivityScreenState extends State<ActivityScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            'Due Date: ${DateTime.fromMillisecondsSinceEpoch((assignment['duedate'] ?? 0) * 1000)}',
-            style: TextStyle(
-              fontSize: 14,
-              color: colorScheme.onSurface.withAlpha(204),
-            ),
+          Row(
+            children: [
+              Icon(
+                Icons.calendar_today,
+                size: 16,
+                color: colorScheme.onSurface.withAlpha(204),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Due: $formattedDate',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: colorScheme.onSurface.withAlpha(204),
+                ),
+              ),
+            ],
           ),
-          Text(
-            'Grade: ${assignment['grade'] ?? 'N/A'}',
-            style: TextStyle(
-              fontSize: 14,
-              color: colorScheme.onSurface.withAlpha(204),
-            ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Icon(
+                Icons.grade,
+                size: 16,
+                color: colorScheme.onSurface.withAlpha(204),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Grade: ${assignment['grade'] ?? 'N/A'}',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: colorScheme.onSurface.withAlpha(204),
+                ),
+              ),
+            ],
           ),
           if (assignment['intro'] != null && assignment['intro'].isNotEmpty)
             Padding(
@@ -210,6 +264,134 @@ class _ActivityScreenState extends State<ActivityScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  Widget _buildYourGroup() {
+    final colorScheme = Theme.of(context).colorScheme;
+    return FutureBuilder<MoodleResult<List<Map<String, dynamic>>>>(
+      future: _groupsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          );
+        }
+
+        final groups = snapshot.data?.data ?? [];
+        final currentUid = Auth.serverUser?.firebaseUid;
+
+        Map<String, dynamic>? myGroup;
+        if (currentUid != null) {
+          for (final group in groups) {
+            final members = group['members'] as List<dynamic>? ?? [];
+            for (final m in members) {
+              if (m['user_id']?.toString() == currentUid) {
+                myGroup = group;
+                break;
+              }
+            }
+            if (myGroup != null) break;
+          }
+        }
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.person,
+                    size: 20,
+                    color: colorScheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Your Group',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                          letterSpacing: 0.5,
+                        ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (myGroup != null)
+                InkWell(
+                  onTap: () {
+                    GoRouter.of(context).push('/group/${myGroup!['id']}');
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: colorScheme.primaryContainer.withAlpha(77),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.group, color: colorScheme.primary),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                myGroup['name'] ?? 'Unnamed Group',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: colorScheme.onSurface,
+                                ),
+                              ),
+                              Text(
+                                '${(myGroup['members'] as List<dynamic>? ?? []).length} members',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: colorScheme.onSurface.withAlpha(179),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          Icons.arrow_forward_ios,
+                          size: 16,
+                          color: colorScheme.onSurface.withAlpha(128),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest.withAlpha(77),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    'Not in a group yet',
+                    style: TextStyle(
+                      color: colorScheme.onSurface.withAlpha(179),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -297,13 +479,15 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   children: [
                     _buildDetails(assignment),
                     const Divider(),
-                    Expanded(
-                      flex: 1,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 120),
                       child: _buildAttachments(
                         assignment['introattachments'] ??
                             assignment['activityattachments'],
                       ),
                     ),
+                    const Divider(),
+                    _buildYourGroup(),
                     const Divider(),
                     Padding(
                       padding: const EdgeInsets.symmetric(

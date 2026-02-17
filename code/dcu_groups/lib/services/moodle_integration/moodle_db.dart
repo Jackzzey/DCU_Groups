@@ -458,6 +458,36 @@ class MoodleDatabaseService {
       return response.ok;
     }, name: 'MoodleDatabase:removeGroupFromGrouping');
   }
+
+  Future<MoodleResult<Map<String, dynamic>>> forceGroupAll({
+    required int groupingId,
+    int? courseId,
+    String algorithm = 'simple',
+  }) async {
+    return _wrap<Map<String, dynamic>>(() async {
+      final payload = <String, dynamic>{'algorithm': algorithm};
+      if (courseId != null) {
+        payload['course_id'] = courseId;
+      }
+
+      final response = await server.post(
+        "/api/groupings/$groupingId/force-group-all/",
+        payload,
+        headers: await _getHeaders(),
+        base: BaseUrl.server,
+      );
+
+      final data = response.data;
+      if (!response.ok || data == null) {
+        throw Exception(
+          response.message ?? 'Failed to force group all users',
+        );
+      }
+
+      if (data is Map<String, dynamic>) return data;
+      return {};
+    }, name: 'MoodleDatabase:forceGroupAll');
+  }
 }
 
 class MoodleDatabase {
@@ -612,6 +642,18 @@ class MoodleDatabase {
     return _instance.removeGroupFromGrouping(
       groupingId: groupingId,
       groupId: groupId,
+    );
+  }
+
+  static Future<MoodleResult<Map<String, dynamic>>> forceGroupAll({
+    required int groupingId,
+    int? courseId,
+    String algorithm = 'simple',
+  }) async {
+    return _instance.forceGroupAll(
+      groupingId: groupingId,
+      courseId: courseId,
+      algorithm: algorithm,
     );
   }
 }
