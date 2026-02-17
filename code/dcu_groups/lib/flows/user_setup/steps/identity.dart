@@ -1,4 +1,4 @@
-import 'package:dcu_groups/services/db/models/user.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 import 'package:dcu_groups/flows/user_setup/user_notifier.dart';
 import 'package:flutter/material.dart';
 

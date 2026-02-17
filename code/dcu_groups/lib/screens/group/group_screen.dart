@@ -1,10 +1,9 @@
 import 'package:dcu_groups/components/async_image.dart';
-import 'package:dcu_groups/services/db/db.dart';
-import 'package:dcu_groups/services/db/models/group.dart';
+import 'package:dcu_groups/services/db/db_group.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:dcu_groups/screens/group/tabs/barrel.dart';
-import 'package:flutter_chat_core/flutter_chat_core.dart';
 
 class GroupScreen extends StatefulWidget {
   final String groupId;
@@ -16,8 +15,10 @@ class GroupScreen extends StatefulWidget {
 
 enum GroupTab {
   chat(label: 'Chat', icon: Icons.message),
+  calendar(label: 'Calendar', icon: Icons.calendar_today),
   details(label: 'Details', icon: Icons.info_outline_rounded),
   members(label: 'Members', icon: Icons.people_outline_rounded),
+  requests(label: 'Requests', icon: Icons.person_add_outlined),
   settings(label: 'Settings', icon: Icons.settings_outlined);
 
   final String label;
@@ -46,7 +47,7 @@ class _GroupScreenState extends State<GroupScreen> {
 
     try {
       final groupId = int.parse(widget.groupId);
-      final group = await GroupDatabase.instance.getGroup(groupId);
+      final group = await GroupDatabase.getGroup(groupId);
 
       if (mounted) {
         setState(() {
@@ -100,7 +101,16 @@ class _GroupScreenState extends State<GroupScreen> {
     }
 
     final group = _group!;
+    final isAcademic = group.type == GroupType.academic;
 
+    final tabs = [
+      GroupTab.chat,
+      GroupTab.calendar,
+      GroupTab.details,
+      GroupTab.members,
+      if (!isAcademic) GroupTab.requests,
+      if (!isAcademic) GroupTab.settings,
+    ];
     return Scaffold(
       backgroundColor: colorScheme.surface,
       body: Column(
@@ -329,20 +339,6 @@ class _GroupScreenState extends State<GroupScreen> {
                             children: [
                               _buildActionButton(
                                 context,
-                                icon: Icons.calendar_today_rounded,
-                                label: 'Calendar',
-                                onPressed: () {},
-                              ),
-                              const SizedBox(width: 8),
-                              _buildActionButton(
-                                context,
-                                icon: Icons.message_rounded,
-                                label: 'Chat',
-                                onPressed: () {},
-                              ),
-                              const SizedBox(width: 8),
-                              _buildActionButton(
-                                context,
                                 icon: Icons.share_rounded,
                                 label: 'Share',
                                 onPressed: () {},
@@ -370,28 +366,15 @@ class _GroupScreenState extends State<GroupScreen> {
             ),
             child: Center(
               child: SegmentedButton<GroupTab>(
-                segments: [
-                  ButtonSegment(
-                    value: GroupTab.chat,
-                    label: Text('Chat'),
-                    icon: Icon(Icons.message, size: 18),
-                  ),
-                  ButtonSegment(
-                    value: GroupTab.details,
-                    label: Text('Details'),
-                    icon: Icon(Icons.info_outline_rounded, size: 18),
-                  ),
-                  ButtonSegment(
-                    value: GroupTab.members,
-                    label: Text('Members'),
-                    icon: Icon(Icons.people_outline_rounded, size: 18),
-                  ),
-                  ButtonSegment(
-                    value: GroupTab.settings,
-                    label: Text('Settings'),
-                    icon: Icon(Icons.settings_outlined, size: 18),
-                  ),
-                ],
+                segments: tabs
+                    .map(
+                      (tab) => ButtonSegment(
+                        value: tab,
+                        label: Text(tab.label),
+                        icon: Icon(tab.icon, size: 18),
+                      ),
+                    )
+                    .toList(),
                 selected: {_currentTab},
                 onSelectionChanged: (Set<GroupTab> newSelection) {
                   setState(() {
@@ -459,6 +442,7 @@ class _GroupScreenState extends State<GroupScreen> {
   }
 
   void _handleInviteMember() {}
+
   Widget _buildActionButton(
     BuildContext context, {
     required IconData icon,
@@ -498,11 +482,13 @@ class _GroupScreenState extends State<GroupScreen> {
   Widget _buildTabContent(Group group) {
     return switch (_currentTab) {
       GroupTab.chat => ChatTab(group: group, controller: _chatController),
+      GroupTab.calendar => CalendarTab(group: group),
       GroupTab.details => DetailsTab(group: group),
       GroupTab.members => MembersTab(
         group: group,
         onAddMember: _handleInviteMember,
       ),
+      GroupTab.requests => RequestsTab(group: group),
       GroupTab.settings => SettingsTab(
         group: group,
         onGroupUpdated: _loadGroup,

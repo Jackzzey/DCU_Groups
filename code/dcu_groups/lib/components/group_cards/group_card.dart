@@ -1,5 +1,5 @@
 import 'package:dcu_groups/services/auth/auth.dart';
-import 'package:dcu_groups/services/db/models/group.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'dart:developer' as dev;
@@ -20,17 +20,17 @@ mixin GroupCard {
     GoRouter.of(context).push('/group/${group.id}');
   }
 
-  Future<GroupRole> getGroupRole() async {
+  Future<GroupRole?> getGroupRole() async {
     dev.log("getGroupRole() called", name: "getGroupRole");
 
     final currentUser = await Auth.fetchServerUser(Auth.user!);
 
     if (currentUser == null) {
       dev.log(
-        "No server user found - defaulting to member",
+        "No server user found - not in group",
         name: "getGroupRole",
       );
-      return GroupRole.member;
+      return null;
     }
 
     dev.log(

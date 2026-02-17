@@ -1,4 +1,4 @@
-import 'package:dcu_groups/services/db/models/group.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 import 'package:dcu_groups/flows/group_setup/group_notifier.dart';
 import 'package:flutter/material.dart';
 import 'package:dcu_groups/flows/group_setup/steps/course_selection.dart';
@@ -153,35 +153,56 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
                           ),
                           const SizedBox(height: 24),
 
-                          DropdownButtonFormField<GroupType>(
-                            initialValue:
-                                currentGroup?.type ?? GroupType.regular,
-                            decoration: InputDecoration(
-                              labelText: 'Group Type',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              prefixIcon: Icon(
-                                Icons.category_outlined,
-                                color: colors.primary,
-                              ),
-                            ),
-                            items: GroupType.values
-                                .where((t) => t != GroupType.academic)
-                                .map((type) {
-                                  return DropdownMenuItem(
-                                    value: type,
-                                    child: Text(type.displayName),
-                                  );
-                                })
-                                .toList(),
-                            onChanged: (value) {
-                              if (value != null) {
-                                widget.notifier.update(type: value);
-                              }
+                          Builder(
+                            builder: (context) {
+                              final currentType =
+                                  currentGroup?.type ?? GroupType.regular;
+                              final isLockedType =
+                                  currentType == GroupType.academic;
+
+                              return DropdownButtonFormField<GroupType>(
+                                initialValue: isLockedType ? null : currentType,
+                                decoration: InputDecoration(
+                                  labelText: 'Group Type',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  prefixIcon: Icon(
+                                    Icons.category_outlined,
+                                    color: colors.primary,
+                                  ),
+                                ),
+                                items: isLockedType
+                                    ? [
+                                        DropdownMenuItem(
+                                          value: currentType,
+                                          child: Text(currentType.displayName),
+                                        ),
+                                      ]
+                                    : GroupType.values
+                                          .where((t) => t != GroupType.academic)
+                                          .map((type) {
+                                            return DropdownMenuItem(
+                                              value: type,
+                                              child: Text(type.displayName),
+                                            );
+                                          })
+                                          .toList(),
+                                onChanged: isLockedType
+                                    ? null
+                                    : (value) {
+                                        if (value != null) {
+                                          widget.notifier.update(type: value);
+                                        }
+                                      },
+                                disabledHint: isLockedType
+                                    ? Text(currentType.displayName)
+                                    : null,
+                                style: TextStyle(color: colors.onSurface),
+                              );
                             },
-                            style: TextStyle(color: colors.onSurface),
                           ),
+
                           const SizedBox(height: 24),
 
                           InkWell(
@@ -262,8 +283,9 @@ class _GroupDetailsStepState extends State<GroupDetailsStep> {
                               helperText: 'Default: 50',
                             ),
                             validator: (v) {
-                              if (v == null || v.trim().isEmpty)
+                              if (v == null || v.trim().isEmpty) {
                                 return 'Required';
+                              }
                               final num = int.tryParse(v);
                               if (num == null) return 'Invalid number';
                               if (num < 2) return 'Min 2';
@@ -453,7 +475,7 @@ class _CategoryPickerDialogState extends State<_CategoryPickerDialog> {
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: _currentSelection.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
                   itemBuilder: (context, index) {
                     final cat = _currentSelection[index];
                     return Chip(

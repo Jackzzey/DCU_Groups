@@ -1,11 +1,6 @@
-import firebase_admin
-from firebase_admin import credentials
-
-cred = credentials.Certificate("firebase-key.json")
-if not firebase_admin._apps:  # only initialize if no apps exist
-    firebase_admin.initialize_app(cred)
-
 from pathlib import Path
+import os
+from .firebase_config import initialize_firebase
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -16,9 +11,6 @@ env = environ.Env(
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
-
-import os
-
 STATIC_URL = "/static/"
 STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 STATICFILES_DIRS = [
@@ -26,22 +18,24 @@ STATICFILES_DIRS = [
 ]
 os.makedirs(os.path.join(BASE_DIR, "static"), exist_ok=True)
 
-# don't run with debug turned on in production!
+initialize_firebase()
+
 DEBUG = env("DEBUG")
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 MOODLE_SECRET = env("MOODLE_SECRET")
+FLUTTER_HOST = env("FLUTTER_HOST")
 MOODLE_BASE_URL = env("MOODLE_BASE_URL")
 MOODLE_TOKEN = env("MOODLE_TOKEN")
 MOODLE_INTERNAL_ONLY = True
 
 print(f"DEBUG = {DEBUG}")
 
-ALLOWED_HOSTS = ['dcu-groups.eu', 'www.dcu-groups.eu', '37.27.91.96', 'server']
+ALLOWED_HOSTS = ['dcu-groups.eu', 'www.dcu-groups.eu', '37.27.91.96', 'server', 'localhost', '127.0.0.1']
 
 print(f"ALLOWED_HOSTS = {ALLOWED_HOSTS}")
 
-
 INSTALLED_APPS = [
+    "daphne",
     "django_app",
     "moodle_integration",
     "corsheaders",
@@ -53,6 +47,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "drf_yasg",
+    "channels",
 ]
 
 AUTH_USER_MODEL = "django_app.User"
@@ -87,8 +82,17 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = "django_project.wsgi.application"
-print(env.db())
+ASGI_APPLICATION = "django_project.asgi.application"
+
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels.layers.InMemoryChannelLayer"
+    }
+}
+
+print("Configuring database...")
 DATABASES = {"default": env.db()}
+print("Configured database")
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -110,7 +114,6 @@ TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 
-
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
@@ -123,10 +126,10 @@ REST_FRAMEWORK = {
 CORS_ALLOWED_ORIGINS = [
     "https://dcu-groups.eu",
     "https://www.dcu-groups.eu",
-    "https://groups-6627d.web.app",
-    "https://groups-6627d.firebaseapp.com",
+    "http://localhost:8080",
+    "http://localhost:3000",
+    FLUTTER_HOST
 ]
-CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_CREDENTIALS = True
 
 CSRF_TRUSTED_ORIGINS = [
@@ -139,52 +142,14 @@ CSRF_TRUSTED_ORIGINS = [
     "http://server:8082",
     "https://dcu-groups.eu",
     "https://www.dcu-groups.eu",
-    "https://groups-6627d.web.app",
-    "https://groups-6627d.firebaseapp.com",
+    FLUTTER_HOST
 ]
 
 if not DEBUG:
-    # Security settings for production
     SECURE_BROWSER_XSS_FILTER = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = "DENY"
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-
-    SECURE_SSL_REDIRECT = True  # Set to True if using HTTPS
-    SESSION_COOKIE_SECURE = True  # Set to True if using HTTPS
-    CSRF_COOKIE_SECURE = True  # Set to True if using HTTPS
-
-
-class DebugMiddleware:
-    def __init__(self, get_response):
-        self.get_response = get_response
-
-    def __call__(self, request):
-        print(f"\n=== REQUEST DEBUG ===")
-        print(f"Host header: {request.get_host()}")
-        print(f"Path: {request.path}")
-        print(f"ALLOWED_HOSTS contains host: {request.get_host() in ALLOWED_HOSTS}")
-        print(f"Full ALLOWED_HOSTS: {ALLOWED_HOSTS}")
-        print("=====================\n")
-
-        response = self.get_response(request)
-        return response
-
-
-MIDDLEWARE.insert(0, "django_project.settings.DebugMiddleware")
-
-import logging
-
-LOGGING = {
-    "version": 1,
-    "disable_existing_loggers": False,
-    "handlers": {
-        "console": {
-            "class": "logging.StreamHandler",
-        },
-    },
-    "root": {
-        "handlers": ["console"],
-        "level": "DEBUG",
-    },
-}
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True

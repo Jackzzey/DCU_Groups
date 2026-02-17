@@ -7,7 +7,7 @@ import 'dart:async' as _i7;
 
 import 'package:dcu_groups/services/auth/auth.dart' as _i3;
 import 'package:dcu_groups/services/auth/user_notifier.dart' as _i6;
-import 'package:dcu_groups/services/db/models/user.dart' as _i8;
+import 'package:dcu_groups/services/db/models/models.dart' as _i8;
 import 'package:dcu_groups/services/server/response.dart' as _i2;
 import 'package:dcu_groups/services/server/server.dart' as _i5;
 import 'package:firebase_auth/firebase_auth.dart' as _i4;
@@ -28,29 +28,34 @@ import 'package:mockito/mockito.dart' as _i1;
 // ignore_for_file: subtype_of_sealed_class
 // ignore_for_file: invalid_use_of_internal_member
 
-class _FakeApiResponse_0<T1> extends _i1.SmartFake
+class _FakeDuration_0 extends _i1.SmartFake implements Duration {
+  _FakeDuration_0(Object parent, Invocation parentInvocation)
+    : super(parent, parentInvocation);
+}
+
+class _FakeApiResponse_1<T1> extends _i1.SmartFake
     implements _i2.ApiResponse<T1> {
-  _FakeApiResponse_0(Object parent, Invocation parentInvocation)
+  _FakeApiResponse_1(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakePlatformInfo_1 extends _i1.SmartFake implements _i3.PlatformInfo {
-  _FakePlatformInfo_1(Object parent, Invocation parentInvocation)
+class _FakePlatformInfo_2 extends _i1.SmartFake implements _i3.PlatformInfo {
+  _FakePlatformInfo_2(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeFirebaseAuth_2 extends _i1.SmartFake implements _i4.FirebaseAuth {
-  _FakeFirebaseAuth_2(Object parent, Invocation parentInvocation)
+class _FakeFirebaseAuth_3 extends _i1.SmartFake implements _i4.FirebaseAuth {
+  _FakeFirebaseAuth_3(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeServer_3 extends _i1.SmartFake implements _i5.Server {
-  _FakeServer_3(Object parent, Invocation parentInvocation)
+class _FakeServer_4 extends _i1.SmartFake implements _i5.Server {
+  _FakeServer_4(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeUserNotifier_4 extends _i1.SmartFake implements _i6.UserNotifier {
-  _FakeUserNotifier_4(Object parent, Invocation parentInvocation)
+class _FakeUserNotifier_5 extends _i1.SmartFake implements _i6.UserNotifier {
+  _FakeUserNotifier_5(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
@@ -58,6 +63,18 @@ class _FakeUserNotifier_4 extends _i1.SmartFake implements _i6.UserNotifier {
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockServer extends _i1.Mock implements _i5.Server {
+  @override
+  Duration get timeout =>
+      (super.noSuchMethod(
+            Invocation.getter(#timeout),
+            returnValue: _FakeDuration_0(this, Invocation.getter(#timeout)),
+            returnValueForMissingStub: _FakeDuration_0(
+              this,
+              Invocation.getter(#timeout),
+            ),
+          )
+          as Duration);
+
   @override
   _i7.Future<_i2.ApiResponse<T>> get<T>(
     String? endpoint, {
@@ -72,7 +89,7 @@ class MockServer extends _i1.Mock implements _i5.Server {
               {#headers: headers, #fromJson: fromJson, #base: base},
             ),
             returnValue: _i7.Future<_i2.ApiResponse<T>>.value(
-              _FakeApiResponse_0<T>(
+              _FakeApiResponse_1<T>(
                 this,
                 Invocation.method(
                   #get,
@@ -82,7 +99,7 @@ class MockServer extends _i1.Mock implements _i5.Server {
               ),
             ),
             returnValueForMissingStub: _i7.Future<_i2.ApiResponse<T>>.value(
-              _FakeApiResponse_0<T>(
+              _FakeApiResponse_1<T>(
                 this,
                 Invocation.method(
                   #get,
@@ -109,7 +126,7 @@ class MockServer extends _i1.Mock implements _i5.Server {
               {#headers: headers, #fromJson: fromJson, #base: base},
             ),
             returnValue: _i7.Future<_i2.ApiResponse<T>>.value(
-              _FakeApiResponse_0<T>(
+              _FakeApiResponse_1<T>(
                 this,
                 Invocation.method(
                   #post,
@@ -119,7 +136,7 @@ class MockServer extends _i1.Mock implements _i5.Server {
               ),
             ),
             returnValueForMissingStub: _i7.Future<_i2.ApiResponse<T>>.value(
-              _FakeApiResponse_0<T>(
+              _FakeApiResponse_1<T>(
                 this,
                 Invocation.method(
                   #post,
@@ -146,7 +163,7 @@ class MockServer extends _i1.Mock implements _i5.Server {
               {#headers: headers, #fromJson: fromJson, #base: base},
             ),
             returnValue: _i7.Future<_i2.ApiResponse<T>>.value(
-              _FakeApiResponse_0<T>(
+              _FakeApiResponse_1<T>(
                 this,
                 Invocation.method(
                   #put,
@@ -156,7 +173,7 @@ class MockServer extends _i1.Mock implements _i5.Server {
               ),
             ),
             returnValueForMissingStub: _i7.Future<_i2.ApiResponse<T>>.value(
-              _FakeApiResponse_0<T>(
+              _FakeApiResponse_1<T>(
                 this,
                 Invocation.method(
                   #put,
@@ -183,7 +200,7 @@ class MockServer extends _i1.Mock implements _i5.Server {
               {#headers: headers, #fromJson: fromJson, #base: base},
             ),
             returnValue: _i7.Future<_i2.ApiResponse<T>>.value(
-              _FakeApiResponse_0<T>(
+              _FakeApiResponse_1<T>(
                 this,
                 Invocation.method(
                   #patch,
@@ -193,7 +210,7 @@ class MockServer extends _i1.Mock implements _i5.Server {
               ),
             ),
             returnValueForMissingStub: _i7.Future<_i2.ApiResponse<T>>.value(
-              _FakeApiResponse_0<T>(
+              _FakeApiResponse_1<T>(
                 this,
                 Invocation.method(
                   #patch,
@@ -219,7 +236,7 @@ class MockServer extends _i1.Mock implements _i5.Server {
               {#headers: headers, #fromJson: fromJson, #base: base},
             ),
             returnValue: _i7.Future<_i2.ApiResponse<T>>.value(
-              _FakeApiResponse_0<T>(
+              _FakeApiResponse_1<T>(
                 this,
                 Invocation.method(
                   #delete,
@@ -229,7 +246,7 @@ class MockServer extends _i1.Mock implements _i5.Server {
               ),
             ),
             returnValueForMissingStub: _i7.Future<_i2.ApiResponse<T>>.value(
-              _FakeApiResponse_0<T>(
+              _FakeApiResponse_1<T>(
                 this,
                 Invocation.method(
                   #delete,
@@ -250,11 +267,11 @@ class MockAuthService extends _i1.Mock implements _i3.AuthService {
   _i3.PlatformInfo get platform =>
       (super.noSuchMethod(
             Invocation.getter(#platform),
-            returnValue: _FakePlatformInfo_1(
+            returnValue: _FakePlatformInfo_2(
               this,
               Invocation.getter(#platform),
             ),
-            returnValueForMissingStub: _FakePlatformInfo_1(
+            returnValueForMissingStub: _FakePlatformInfo_2(
               this,
               Invocation.getter(#platform),
             ),
@@ -265,11 +282,11 @@ class MockAuthService extends _i1.Mock implements _i3.AuthService {
   _i4.FirebaseAuth get firebaseAuth =>
       (super.noSuchMethod(
             Invocation.getter(#firebaseAuth),
-            returnValue: _FakeFirebaseAuth_2(
+            returnValue: _FakeFirebaseAuth_3(
               this,
               Invocation.getter(#firebaseAuth),
             ),
-            returnValueForMissingStub: _FakeFirebaseAuth_2(
+            returnValueForMissingStub: _FakeFirebaseAuth_3(
               this,
               Invocation.getter(#firebaseAuth),
             ),
@@ -280,8 +297,8 @@ class MockAuthService extends _i1.Mock implements _i3.AuthService {
   _i5.Server get server =>
       (super.noSuchMethod(
             Invocation.getter(#server),
-            returnValue: _FakeServer_3(this, Invocation.getter(#server)),
-            returnValueForMissingStub: _FakeServer_3(
+            returnValue: _FakeServer_4(this, Invocation.getter(#server)),
+            returnValueForMissingStub: _FakeServer_4(
               this,
               Invocation.getter(#server),
             ),
@@ -292,11 +309,11 @@ class MockAuthService extends _i1.Mock implements _i3.AuthService {
   _i6.UserNotifier get serverUserNotifier =>
       (super.noSuchMethod(
             Invocation.getter(#serverUserNotifier),
-            returnValue: _FakeUserNotifier_4(
+            returnValue: _FakeUserNotifier_5(
               this,
               Invocation.getter(#serverUserNotifier),
             ),
-            returnValueForMissingStub: _FakeUserNotifier_4(
+            returnValueForMissingStub: _FakeUserNotifier_5(
               this,
               Invocation.getter(#serverUserNotifier),
             ),

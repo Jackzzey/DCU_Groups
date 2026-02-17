@@ -89,59 +89,49 @@ class ConfirmationStep extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text('Degree: ${user.academic.degree}', style: textStyle),
-                    Text('Year: ${user.academic.year}', style: textStyle),
-                    if (user.academic.courses.isNotEmpty) ...[
-                      const SizedBox(height: 8),
+                    Text('Degree: ${user.degree ?? 'Not set'}', style: textStyle),
+                    Text('Year: ${user.year?.toString() ?? 'Not set'}', style: textStyle),
+                    const SizedBox(height: 16),
+
+                    if (user.study != null) ...[
                       Text(
-                        'Courses:',
-                        style: textStyle?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 4),
-                      ...user.academic.courses.map(
-                        (c) => Text(
-                          '${c.code} - ${c.name} (${c.semester})',
-                          style: textStyle,
+                        'Study Preferences',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                    ],
-                    const SizedBox(height: 16),
-
-                    Text(
-                      'Study Preferences',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Style: ${user.study.style.name[0].toUpperCase()}${user.study.style.name.substring(1)}',
-                      style: textStyle,
-                    ),
-                    buildTraitRow('Focus', user.study.focus),
-                    buildTraitRow('Collaboration', user.study.collaboration),
-                    buildTraitRow('Urgency', user.study.urgency),
-                    if (user.study.availability.days.isNotEmpty)
+                      const SizedBox(height: 8),
                       Text(
-                        'Available: ${user.study.availability.days.map((d) => d.name.substring(0, 3).toUpperCase()).join(', ')}',
+                        'Style: ${user.study!.style.name[0].toUpperCase()}${user.study!.style.name.substring(1)}',
                         style: textStyle,
                       ),
-                    const SizedBox(height: 16),
+                      buildTraitRow('Focus', user.study!.focus),
+                      buildTraitRow('Collaboration', user.study!.collaboration),
+                      buildTraitRow('Urgency', user.study!.urgency),
+                      if (user.study!.availability.days.isNotEmpty)
+                        Text(
+                          'Available: ${user.study!.availability.days.map((d) => d.name.substring(0, 3).toUpperCase()).join(', ')}',
+                          style: textStyle,
+                        ),
+                      const SizedBox(height: 16),
+                    ],
 
-                    Text(
-                      'Group Dynamics',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
+                    if (user.groupDynamic != null) ...[
+                      Text(
+                        'Group Dynamics',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    buildTraitRow('Leadership', user.groupDynamic.leadership),
-                    buildTraitRow(
-                      'Collaboration',
-                      user.groupDynamic.collaboration,
-                    ),
-                    buildTraitRow('Creativity', user.groupDynamic.creativity),
-                    buildTraitRow('Reliability', user.groupDynamic.reliability),
+                      const SizedBox(height: 8),
+                      buildTraitRow('Leadership', user.groupDynamic!.leadership),
+                      buildTraitRow(
+                        'Collaboration',
+                        user.groupDynamic!.collaboration,
+                      ),
+                      buildTraitRow('Creativity', user.groupDynamic!.creativity),
+                      buildTraitRow('Reliability', user.groupDynamic!.reliability),
+                    ],
                   ],
                 ),
               ),

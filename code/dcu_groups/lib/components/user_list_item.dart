@@ -1,5 +1,5 @@
 import 'package:dcu_groups/flows/group_setup/group_notifier.dart';
-import 'package:dcu_groups/services/db/models/group.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 import 'package:flutter/material.dart';
 
 class UserListItem extends StatefulWidget {

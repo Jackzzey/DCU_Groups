@@ -6,6 +6,8 @@ import 'package:dcu_groups/screens/academic/screens/activity/screens/academic_te
 import 'package:dcu_groups/screens/academic/screens/activity/screens/academic_user_group_page.dart';
 import 'package:dcu_groups/screens/academic/screens/course/course_screen.dart';
 import 'package:dcu_groups/screens/dashboard/dashboard_screen.dart';
+import 'package:dcu_groups/screens/discover/discover_screen.dart';
+import 'package:dcu_groups/screens/friends/friends_screen.dart';
 import 'package:dcu_groups/screens/group/group_screen.dart';
 import 'package:dcu_groups/screens/landing/landing_screen.dart';
 import 'package:dcu_groups/screens/login/login_screen.dart';
@@ -32,8 +34,16 @@ final router = GoRouter(
       builder: (context, state) => const DashboardScreen(),
     ),
     GoRoute(
+      path: '/discover',
+      builder: (context, state) => const DiscoverScreen(),
+    ),
+    GoRoute(
       path: '/settings',
       builder: (context, state) => const SettingsScreen(),
+    ),
+    GoRoute(
+      path: '/friends',
+      builder: (context, state) => const FriendsScreen(),
     ),
     GoRoute(
       path: '/academia',

@@ -9,8 +9,8 @@ if (!defined('DEBUG_DEVELOPER')) {
 $return = required_param('return', PARAM_URL);
 $flutter_base_url = 'https://groups-6627d.web.app' . '/#/';
 $flutter_base_url_alt = 'https://groups-6627d.firebaseapp.com' . '/#/';
+$flutter_port = 5243;
 $allowed = [
-    'http://localhost:' . $flutter_port . '/callback',
     'http://localhost:' . $flutter_port . '/#/academia',
     'http://localhost:' . $flutter_port . '/#/user/setup/academic',
     $flutter_base_url . 'academia',

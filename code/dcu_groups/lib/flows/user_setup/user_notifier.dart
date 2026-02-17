@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:dcu_groups/services/db/models/user.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 
 class UserNotifier extends ChangeNotifier {
   UserModel? _user;

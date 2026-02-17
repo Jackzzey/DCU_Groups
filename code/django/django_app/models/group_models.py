@@ -2,23 +2,9 @@ from django.db import models
 from django.core.exceptions import ValidationError
 from django.conf import settings
 from django.core.validators import MinValueValidator, MaxValueValidator
-from .user_models import Course
 from .user_models import User
 from django.core.validators import MinValueValidator
-
-
-class Category(models.Model):
-    name = models.CharField(max_length=100, unique=True)
-    description = models.TextField(blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        verbose_name_plural = "Categories"
-        ordering = ["name"]
-
-    def __str__(self):
-        return self.name
-
+from .category_models import Category
 
 class Group(models.Model):
     TYPE_ACADEMIC = "academic"
@@ -53,6 +39,10 @@ class Group(models.Model):
 
     def __str__(self):
         return self.name
+
+    def get_available_capacity(self) -> int:
+        current_count = self.memberships.count()
+        return max(0, self.member_limit - current_count)
 
 
 class GroupChat(models.Model):
@@ -144,6 +134,10 @@ class Grouping(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    is_initialized = models.BooleanField(default=False)
+    course_id = models.IntegerField(null=True, blank=True)
+    initialized_at = models.DateTimeField(null=True, blank=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         indexes = [

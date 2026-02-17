@@ -5,8 +5,8 @@ from rest_framework.response import Response
 from rest_framework.decorators import action
 from moodle_integration.services import *
 from django.db.models import Q
-from django_app.models import User, Group, Membership
-from ..serializers import UserSerializer, GroupSerializer
+from django_app.models import User, Group, Membership, FriendRequest
+from django_app.serializers import UserSerializer, GroupSerializer
 from django_app.auth.firebase import FirebaseAuthentication
 from requests import RequestException
 
@@ -23,11 +23,11 @@ class IsFirebaseAuthenticatedForCreate(permissions.BasePermission):
         logger.info(f"[Permission] Checking permission for action '{view.action}'")
         logger.info(f"[Permission] request.user: {request.user}")
         if not request.user or not hasattr(request.user, "firebase_uid"):
-            logger.warning("[Permission] No firebase_uid on request.user → Denying")
+            logger.warning("[Permission] No firebase_uid on request.user -> Denying")
             return False
 
         if view.action == "create":
-            logger.info("[Permission] Action is 'create' → Allowing")
+            logger.info("[Permission] Action is 'create' -> Allowing")
             return True
 
         exists = User.objects.filter(firebase_uid=request.user.firebase_uid).exists()
@@ -91,6 +91,7 @@ class UserViewSet(viewsets.ModelViewSet):
                 memberships__user__firebase_uid=user_uid,
                 memberships__role=Membership.ROLE_LEADER,
             )
+            .exclude(type=Group.TYPE_ACADEMIC) 
             .prefetch_related("categories", "memberships__user")
             .distinct()
         )
@@ -101,13 +102,12 @@ class UserViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"], url_path="me/groups/joined")
     def my_groups_joined(self, request):
-        user_uid = getattr(request.user, "firebase_uid", "N/A")
-        groups = (
-            Group.objects.filter(memberships__user__firebase_uid=user_uid)
-            .exclude(memberships__role=Membership.ROLE_LEADER)
-            .prefetch_related("categories", "memberships__user")
-            .distinct()
-        )
+        memberships = Membership.objects.filter(
+            user=request.user,
+            role=Membership.ROLE_MEMBER
+        ).exclude(group__type=Group.TYPE_ACADEMIC).select_related('group')
+        
+        groups = [m.group for m in memberships]
 
         serializer = GroupSerializer(groups, many=True)
         return Response(serializer.data)
@@ -118,6 +118,7 @@ class UserViewSet(viewsets.ModelViewSet):
         user_uid = getattr(request.user, "firebase_uid", "N/A")
         groups = (
             Group.objects.exclude(memberships__user__firebase_uid=user_uid)
+            .exclude(type=Group.TYPE_ACADEMIC)
             .prefetch_related("categories", "memberships__user")
             .distinct()[:10]
         )
@@ -132,7 +133,7 @@ class UserViewSet(viewsets.ModelViewSet):
     def assignment_groups(self, request, course_id=None, assignment_id=None, pk=None):
         user = request.user
         firebase_uid = getattr(user, "firebase_uid", "unknown")
-        moodle_id = getattr(getattr(user, "academic_profile", None), "moodle_id", None)
+        moodle_id = getattr(user, "moodle_id", None)
         if not moodle_id:
             logger.warning(f"User {firebase_uid} has no Moodle ID")
             return Response(
@@ -173,57 +174,37 @@ class UserViewSet(viewsets.ModelViewSet):
             )
 
         return Response({"groups": groups}, status=status.HTTP_200_OK)
-
     @action(
         detail=False,
         methods=["get"],
         url_path=r"me/courses/(?P<course_id>[0-9]+)/assignments/(?P<assignment_id>[0-9]+)/groups/fetch_or_create",
     )
-    def fetch_or_create_from_moodle_groups(
+    def fetch_or_create_server_groups(
         self, request, course_id=None, assignment_id=None, pk=None
     ):
-        user = request.user
-        firebase_uid = getattr(user, "firebase_uid", "unknown")
-        moodle_id = getattr(getattr(user, "academic_profile", None), "moodle_id", None)
-        if not moodle_id:
-            logger.warning(f"User {firebase_uid} has no Moodle ID")
-            return Response(
-                {"detail": "Moodle ID not set for user."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        from django_app.models import Grouping
+        from django_app.serializers import GroupSerializer
+        
         try:
-            moodle_groups = (
-                get_assignment_groups(
-                    course_id=course_id,
-                    assignment_id=assignment_id,
-                    user_id=moodle_id,
-                    is_teacher=request.user.is_staff,
-                )
-                or []
-            )
-
-            if not moodle_groups:
-                return Response(
-                    {"detail": "Groups not found."}, status=status.HTTP_404_NOT_FOUND
-                )
-            synced_groups = self._translate_moodle_to_db(
-                user, moodle_groups, assignment_id
-            )
-            serializer = GroupSerializer(synced_groups, many=True)
-            return Response({"groups": serializer.data}, status=status.HTTP_200_OK)
-        except ValueError as e:
-            logger.warning(f"Assignment not found: {course_id}/{assignment_id}")
-            return Response({"detail": str(e)}, status=status.HTTP_404_NOT_FOUND)
-        except RequestException as e:
-            logger.error(f"Moodle network error for user {firebase_uid}: {e}")
+            grouping = Grouping.objects.select_related("settings").prefetch_related(
+                "groups__memberships__user"
+            ).get(assignment_id=assignment_id)
+            
+            groups = grouping.groups.all()
+            serializer = GroupSerializer(groups, many=True)
+            
+            return Response(serializer.data, status=status.HTTP_200_OK)
+            
+        except Grouping.DoesNotExist:
             return Response(
-                {"detail": "Failed to fetch groups from Moodle."},
-                status=status.HTTP_502_BAD_GATEWAY,
+                {"detail": "No grouping found for this assignment. Teacher needs to configure group settings first."},
+                status=status.HTTP_404_NOT_FOUND,
             )
         except Exception as e:
-            logger.exception(f"Unexpected error: {e}")
+            logger.exception(f"Error fetching server groups: {e}")
             return Response(
-                {"detail": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                {"detail": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
     def _translate_moodle_to_db(self, user, moodle_groups, assignment_id):
@@ -240,20 +221,18 @@ class UserViewSet(viewsets.ModelViewSet):
 
             for member_entry in members_list:
                 user_ids = member_entry.get("userids", [])
-
                 for m_id in user_ids:
                     try:
-                        member_user = User.objects.get(academic_profile__moodle_id=m_id)
+                        member_user = User.objects.get(moodle_id=m_id)
                         Membership.objects.get_or_create(
                             user=member_user,
                             group=group,
                             defaults={"role": Membership.ROLE_MEMBER},
                         )
                     except User.DoesNotExist:
-                        logger.warning(
-                            f"Moodle user {m_id} not found in local DB. Skipping membership."
-                        )
+                        logger.warning(f"Moodle user {m_id} not found in local DB.")
                         continue
+            
             if not group.leader and group.memberships.exists():
                 first_member = group.memberships.order_by("joined_at").first()
                 group.leader = first_member.user
@@ -267,7 +246,7 @@ class UserViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["get"], url_path=r"me/courses/(?P<course_id>[0-9]+)")
     def me_course(self, request, course_id=None):
         user = request.user
-        moodle_id = getattr(getattr(user, "academic_profile", None), "moodle_id", None)
+        moodle_id = getattr(user, "moodle_id", None)
         if not moodle_id:
             logger.warning(f"User {user.firebase_uid} has no Moodle ID")
             return Response(
@@ -305,7 +284,7 @@ class UserViewSet(viewsets.ModelViewSet):
     )
     def me_course_assignments(self, request, course_id=None):
         user = request.user
-        moodle_id = getattr(getattr(user, "academic_profile", None), "moodle_id", None)
+        moodle_id = getattr(user, "moodle_id", None)
         if not moodle_id:
             logger.warning(f"User {user.firebase_uid} has no Moodle ID")
             return Response(
@@ -345,7 +324,7 @@ class UserViewSet(viewsets.ModelViewSet):
     )
     def me_course_assignment(self, request, course_id=None, assignment_id=None):
         user = request.user
-        moodle_id = getattr(getattr(user, "academic_profile", None), "moodle_id", None)
+        moodle_id = getattr(user, "moodle_id", None)
 
         if not moodle_id:
             logger.warning(f"User {user.firebase_uid} has no Moodle ID")
@@ -400,7 +379,7 @@ class UserViewSet(viewsets.ModelViewSet):
     def is_teacher(self, request, course_id=None):
         user = request.user
         
-        moodle_id = getattr(getattr(user, "academic_profile", None), "moodle_id", None)
+        moodle_id = getattr(user, "moodle_id", None)
 
 
 
@@ -435,7 +414,7 @@ class UserViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["get"], url_path="me/courses")
     def me_courses(self, request):
         user = request.user
-        moodle_id = getattr(getattr(user, "academic_profile", None), "moodle_id", None)
+        moodle_id = getattr(user, "moodle_id", None)
         if not moodle_id:
             logger.warning(f"User {user.firebase_uid} has no Moodle ID")
             return Response(
@@ -470,7 +449,7 @@ class UserViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["get"], url_path="me/activities")
     def me_activities(self, request):
         user = request.user
-        moodle_id = getattr(getattr(user, "academic_profile", None), "moodle_id", None)
+        moodle_id = getattr(user, "moodle_id", None)
         if not moodle_id:
             logger.warning(f"User {user.firebase_uid} has no Moodle ID")
             return Response(
@@ -516,7 +495,7 @@ class UserViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["get"], url_path="me/courses/activities")
     def me_courses_activities(self, request):
         user = request.user
-        moodle_id = getattr(getattr(user, "academic_profile", None), "moodle_id", None)
+        moodle_id = getattr(user, "moodle_id", None)
         if not moodle_id:
             logger.warning(f"User {user.firebase_uid} has no Moodle ID")
             return Response(
@@ -577,3 +556,88 @@ class UserViewSet(viewsets.ModelViewSet):
             f"Search returned {users.count() if hasattr(users, 'count') else len(users)} users"
         )
         return Response(list(users))
+    @action(detail=False, methods=["get"], url_path="me/friends")
+    def my_friends(self, request):
+        user = request.user
+        friends = user.friends.all()
+        
+        friends_data = [
+            {
+                "firebase_uid": friend.firebase_uid,
+                "display_name": friend.display_name,
+                "bio": friend.bio,
+                "pronouns": friend.pronouns,
+            }
+            for friend in friends
+        ]
+        
+        return Response(friends_data, status=status.HTTP_200_OK)
+    
+    @action(detail=False, methods=["delete"], url_path="me/friends/(?P<friend_uid>[^/.]+)")
+    def remove_friend(self, request, friend_uid=None):
+        user = request.user
+        
+        try:
+            friend = User.objects.get(firebase_uid=friend_uid)
+        except User.DoesNotExist:
+            return Response(
+                {"detail": "User not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        
+        if not user.friends.filter(firebase_uid=friend_uid).exists():
+            return Response(
+                {"detail": "Not friends with this user"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        user.friends.remove(friend)
+        
+        logger.info(
+            f"User {user.firebase_uid} removed friend {friend_uid}"
+        )
+        
+        return Response(
+            {"detail": "Friend removed successfully"},
+            status=status.HTTP_200_OK
+        )
+    
+    @action(detail=False, methods=["get"], url_path="me/friend-requests/received")
+    def received_friend_requests(self, request):
+        user = request.user
+        requests = FriendRequest.objects.filter(
+            to_user=user,
+            status=FriendRequest.STATUS_PENDING
+        ).select_related('from_user')
+        
+        requests_data = [
+            {
+                "id": req.id,
+                "from_user": req.from_user.firebase_uid,
+                "from_user_display_name": req.from_user.display_name,
+                "created_at": req.created_at,
+            }
+            for req in requests
+        ]
+        
+        return Response(requests_data, status=status.HTTP_200_OK)
+    
+    @action(detail=False, methods=["get"], url_path="me/friend-requests/sent")
+    def sent_friend_requests(self, request):
+        user = request.user
+        requests = FriendRequest.objects.filter(
+            from_user=user,
+            status=FriendRequest.STATUS_PENDING
+        ).select_related('to_user')
+        
+        requests_data = [
+            {
+                "id": req.id,
+                "to_user": req.to_user.firebase_uid,
+                "to_user_display_name": req.to_user.display_name,
+                "created_at": req.created_at,
+            }
+            for req in requests
+        ]
+        
+        return Response(requests_data, status=status.HTTP_200_OK)

@@ -3,7 +3,7 @@ import 'package:dcu_groups/flows/group_setup/steps/group_details.dart';
 import 'package:dcu_groups/flows/group_setup/steps/confirmation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:dcu_groups/services/db/models/group.dart' as group_models;
+import 'package:dcu_groups/services/db/models/models.dart' as group_models;
 import 'package:dcu_groups/services/db/db.dart';
 import 'package:dcu_groups/flows/group_setup/group_notifier.dart';
 import 'dart:developer' as dev;
@@ -57,7 +57,7 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
     setState(() => _isLoading = true);
 
     try {
-      final categories = await GroupDatabase.instance.getCategories();
+      final categories = await DB.groups.getCategories();
 
       if (mounted) {
         setState(() {
@@ -148,7 +148,7 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
   }
 
   Future<void> _createNewGroup(group_models.Group draft) async {
-    final createdGroup = await GroupDatabase.instance.createGroup(
+    final createdGroup = await DB.groups.createGroup(
       name: draft.name,
       type: draft.type,
       categories: draft.categories,
@@ -163,7 +163,7 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
     _groupNotifier.setGroup(createdGroup);
 
     for (final user in _groupNotifier.tempSelectedUsers) {
-      final success = await GroupDatabase.instance.addMemberToGroup(
+      final success = await DB.groups.addMemberToGroup(
         groupId: createdGroup.id!,
         userId: user.firebaseUid,
       );
@@ -195,7 +195,7 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
   }
 
   Future<void> _updateExistingGroup(group_models.Group draft) async {
-    final updatedGroup = await GroupDatabase.instance.updateGroup(
+    final updatedGroup = await DB.groups.updateGroup(
       groupId: draft.id!,
       name: draft.name,
       type: draft.type,
@@ -215,7 +215,7 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
 
     for (final user in _groupNotifier.tempSelectedUsers) {
       if (!currentMemberIds.contains(user.firebaseUid)) {
-        final success = await GroupDatabase.instance.addMemberToGroup(
+        final success = await DB.groups.addMemberToGroup(
           groupId: draft.id!,
           userId: user.firebaseUid,
         );
@@ -239,7 +239,7 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
 
     for (final member in draft.members) {
       if (!newMemberIds.contains(member.userId) && !member.isLeader) {
-        await GroupDatabase.instance.removeMemberFromGroup(
+        await DB.groups.removeMemberFromGroup(
           groupId: draft.id!,
           userId: member.userId,
         );
@@ -249,7 +249,7 @@ class _GroupSetupFlowState extends State<GroupSetupFlow> {
 
     dev.log('Update complete: ${updatedGroup.name}', name: 'GroupSetup');
 
-    final refreshedGroup = await GroupDatabase.instance.getGroup(draft.id!);
+    final refreshedGroup = await DB.groups.getGroup(draft.id!);
     
     if (refreshedGroup != null) {
       await _resetFlow(refreshedGroup);

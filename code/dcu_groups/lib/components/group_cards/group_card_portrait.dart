@@ -1,5 +1,5 @@
 import 'package:dcu_groups/components/async_image.dart';
-import 'package:dcu_groups/services/db/models/group.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 import 'package:dcu_groups/components/group_cards/card_actions.dart';
 import 'package:dcu_groups/components/group_cards/group_card.dart';
 import 'package:dcu_groups/components/group_cards/group_role_badge.dart';
@@ -16,7 +16,7 @@ class GroupCardPortrait extends StatefulWidget with GroupCard {
 
 class _GroupCardPortraitState extends State<GroupCardPortrait> {
   bool _hovering = false;
-  late Future<GroupRole> _roleFuture;
+  late Future<GroupRole?> _roleFuture;
 
   @override
   void initState() {
@@ -35,13 +35,12 @@ class _GroupCardPortraitState extends State<GroupCardPortrait> {
             hovering: _hovering,
             onTap: () => widget.onCardClick(context),
             onHoverChanged: (value) => setState(() => _hovering = value),
-            child: FutureBuilder<GroupRole>(
+            child: FutureBuilder<GroupRole?>(
               future: _roleFuture,
-              initialData: GroupRole.member,
               builder: (context, snapshot) {
                 return GroupCardPortraitContent(
                   group: widget.group,
-                  role: snapshot.data ?? GroupRole.member,
+                  role: snapshot.data,
                 );
               },
             ),

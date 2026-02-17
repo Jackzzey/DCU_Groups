@@ -1,3 +1,4 @@
+import 'package:dcu_groups/screens/discover/discover_screen.dart';
 import 'package:dcu_groups/screens/types/screen_info.dart';
 import 'package:dcu_groups/screens/barrel.dart';
 import 'package:flutter/widgets.dart';
@@ -8,6 +9,8 @@ class Nav {
   static final List<ScreenInfo> screens = [
     DashboardScreen.info,
     AcademicScreen.info,
+    DiscoverScreen.info,
+    FriendsScreen.info,
     SettingsScreen.info,
   ];
   static String getCurrentPath(BuildContext context) {

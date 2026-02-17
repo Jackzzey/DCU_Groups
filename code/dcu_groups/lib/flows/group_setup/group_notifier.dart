@@ -1,15 +1,14 @@
-import 'package:dcu_groups/services/db/models/group.dart' as group_models;
-import 'package:dcu_groups/services/db/models/user.dart';
+import 'package:dcu_groups/services/db/models/models.dart' as group_models;
 import 'package:flutter/foundation.dart';
 
 class GroupNotifier extends ChangeNotifier {
   group_models.Group? _group;
-  final List<UserSearch> _tempSelectedUsers = [];
+  final List<group_models.UserSearch> _tempSelectedUsers = [];
 
   GroupNotifier(this._group);
 
   group_models.Group? get group => _group;
-  List<UserSearch> get tempSelectedUsers =>
+  List<group_models.UserSearch> get tempSelectedUsers =>
       List.unmodifiable(_tempSelectedUsers);
 
   void setGroup(group_models.Group g) {
@@ -17,14 +16,14 @@ class GroupNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
-  void addTempMember(UserSearch user) {
+  void addTempMember(group_models.UserSearch user) {
     if (!_tempSelectedUsers.any((u) => u.firebaseUid == user.firebaseUid)) {
       _tempSelectedUsers.add(user);
       notifyListeners();
     }
   }
 
-  void removeTempMember(UserSearch user) {
+  void removeTempMember(group_models.UserSearch user) {
     _tempSelectedUsers.removeWhere((u) => u.firebaseUid == user.firebaseUid);
     notifyListeners();
   }
@@ -42,8 +41,8 @@ class GroupNotifier extends ChangeNotifier {
     int? moodleGroupingId,
     int? moodleId,
     int? leaderId,
-    Course? course,
-    Assignment? assignment,
+    group_models.Course? course,
+    group_models.Assignment? assignment,
     int? moodleCourseId,
     int? moodleAssignmentId,
   }) {
@@ -57,7 +56,7 @@ class GroupNotifier extends ChangeNotifier {
       memberLimit: memberLimit ?? _group!.memberLimit,
       moodleGroupingId: moodleGroupingId ?? _group!.moodleGroupingId,
       moodleId: moodleId ?? _group!.moodleId,
-      leaderId: leaderId ?? _group!.leaderId,
+      leaderId: leaderId.toString() ?? _group!.leaderId,
       members: _group!.members,
       memberCount: _group!.memberCount,
       createdAt: _group!.createdAt,
