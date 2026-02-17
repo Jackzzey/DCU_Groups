@@ -20,10 +20,10 @@ class AcademicScreen extends StatefulWidget implements NavScreen {
   final String title = "Academia";
 
   static ScreenInfo get info => const ScreenInfo(
-        routeName: '/academia',
-        navLabel: 'Academia',
-        navIcon: Icons.school,
-      );
+    routeName: '/academia',
+    navLabel: 'Academia',
+    navIcon: Icons.school,
+  );
 
   @override
   State<AcademicScreen> createState() => _AcademicScreenState();
@@ -249,8 +249,14 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
       alignment: Alignment.topCenter,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          double listWidth;
+          if (constraints.maxWidth < 600) {
+            listWidth = constraints.maxWidth;
+          } else {
+            listWidth = constraints.maxWidth / 2;
+          }
           return VerticalFadeListView(
-            width: constraints.maxWidth / 2,
+            width: listWidth,
             height: constraints.maxHeight,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             children: courses.map((course) {
