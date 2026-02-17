@@ -95,10 +95,9 @@ final router = GoRouter(
           path: 'assignment/:assignmentId',
           name: 'assignment',
           builder: (context, state) {
-            final courseId = int.parse(state.pathParameters['courseId']!);
-            final assignmentId = int.parse(
-              state.pathParameters['assignmentId']!,
-            );
+            final courseId = int.tryParse(state.pathParameters['courseId'] ?? '');
+            final assignmentId = int.tryParse(state.pathParameters['assignmentId'] ?? '');
+            if (courseId == null || assignmentId == null) throw Exception('invalid route parameters');
             return ActivityScreen(
               courseId: courseId,
               assignmentId: assignmentId,
@@ -109,10 +108,9 @@ final router = GoRouter(
               path: 'user-groups',
               name: 'user-groups',
               builder: (context, state) {
-                final courseId = int.parse(state.pathParameters['courseId']!);
-                final assignmentId = int.parse(
-                  state.pathParameters['assignmentId']!,
-                );
+                final courseId = int.tryParse(state.pathParameters['courseId'] ?? '');
+                final assignmentId = int.tryParse(state.pathParameters['assignmentId'] ?? '');
+                if (courseId == null || assignmentId == null) throw Exception('invalid route parameters');
                 return UserGroupsPage(
                   courseId: courseId,
                   assignmentId: assignmentId,

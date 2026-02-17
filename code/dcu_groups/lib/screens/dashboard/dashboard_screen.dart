@@ -141,6 +141,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       );
                     }
 
+                    if (snapshot.hasError) {
+                      return emptyState(
+                        context,
+                        icon: Icons.error_outline,
+                        title: "Could not load groups",
+                        message: "Pull to refresh or try again later.",
+                        action: FilledButton.icon(
+                          onPressed: _loadGroups,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text("Retry"),
+                        ),
+                      );
+                    }
+
                     final groups = snapshot.data ?? [];
 
                     if (groups.isEmpty) {
@@ -209,6 +223,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       );
                     }
 
+                    if (snapshot.hasError) {
+                      return emptyState(
+                        context,
+                        icon: Icons.error_outline,
+                        title: "Could not load groups",
+                        message: "Pull to refresh or try again later.",
+                        action: FilledButton.icon(
+                          onPressed: _loadGroups,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text("Retry"),
+                        ),
+                      );
+                    }
+
                     final groups = snapshot.data ?? [];
 
                     if (groups.isEmpty) {
@@ -263,6 +291,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(
                       child: CircularProgressIndicator(),
+                    );
+                  }
+
+                  if (snapshot.hasError) {
+                    return emptyState(
+                      context,
+                      icon: Icons.error_outline,
+                      title: "Could not load suggestions",
+                      message: "Pull to refresh or try again later.",
+                      action: FilledButton.icon(
+                        onPressed: _loadGroups,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text("Retry"),
+                      ),
                     );
                   }
 

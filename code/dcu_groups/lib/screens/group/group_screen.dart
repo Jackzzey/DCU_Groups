@@ -1,7 +1,10 @@
 import 'package:dcu_groups/components/async_image.dart';
+import 'package:dcu_groups/flows/group_setup/group_setup_flow.dart';
 import 'package:dcu_groups/services/db/db_group.dart';
+import 'package:dcu_groups/services/db/db.dart';
 import 'package:dcu_groups/services/db/models/models.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:dcu_groups/screens/group/tabs/barrel.dart';
 
@@ -157,11 +160,11 @@ class _GroupScreenState extends State<GroupScreen> {
                           onSelected: (value) {
                             switch (value) {
                               case 'edit':
-                                break;
+                                _handleEditGroup();
                               case 'notifications':
                                 break;
                               case 'leave':
-                                break;
+                                _handleLeaveGroup();
                             }
                           },
                           itemBuilder: (context) => [
@@ -341,7 +344,7 @@ class _GroupScreenState extends State<GroupScreen> {
                                 context,
                                 icon: Icons.share_rounded,
                                 label: 'Share',
-                                onPressed: () {},
+                                onPressed: _handleShare,
                               ),
                             ],
                           ),
@@ -408,7 +411,7 @@ class _GroupScreenState extends State<GroupScreen> {
       ),
       floatingActionButton: _currentTab == GroupTab.members
           ? FloatingActionButton.extended(
-              onPressed: () {},
+              onPressed: _handleInviteMember,
               icon: const Icon(Icons.person_add),
               label: const Text('Add Member'),
               backgroundColor: colorScheme.primaryContainer,
@@ -441,7 +444,76 @@ class _GroupScreenState extends State<GroupScreen> {
     );
   }
 
-  void _handleInviteMember() {}
+  Future<void> _handleLeaveGroup() async {
+    final group = _group;
+    if (group?.id == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Leave Group'),
+        content: const Text('Are you sure you want to leave this group?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Leave'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      final success = await GroupDatabase.leaveGroup(group!.id!);
+      if (mounted) {
+        if (success) {
+          context.pop();
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Failed to leave group')),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _handleEditGroup() async {
+    final group = _group;
+    if (group == null) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (ctx) => GroupSetupFlow(group: group, onComplete: _loadGroup),
+      ),
+    );
+  }
+
+  Future<void> _handleInviteMember() async {
+    final groupId = _group?.id;
+    if (groupId == null) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => _AddMemberSheet(
+        groupId: groupId,
+        onMemberAdded: _loadGroup,
+      ),
+    );
+  }
+
+  Future<void> _handleShare() async {
+    final group = _group;
+    if (group == null) return;
+    final link = 'dcu-groups.eu/group/${group.id}';
+    await Clipboard.setData(ClipboardData(text: link));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Group link copied to clipboard')),
+      );
+    }
+  }
 
   Widget _buildActionButton(
     BuildContext context, {
@@ -494,5 +566,137 @@ class _GroupScreenState extends State<GroupScreen> {
         onGroupUpdated: _loadGroup,
       ),
     };
+  }
+}
+
+class _AddMemberSheet extends StatefulWidget {
+  final int groupId;
+  final VoidCallback onMemberAdded;
+
+  const _AddMemberSheet({required this.groupId, required this.onMemberAdded});
+
+  @override
+  State<_AddMemberSheet> createState() => _AddMemberSheetState();
+}
+
+class _AddMemberSheetState extends State<_AddMemberSheet> {
+  final TextEditingController _controller = TextEditingController();
+  List<UserSearch> _results = [];
+  bool _isSearching = false;
+  String? _addingUid;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search(String query) async {
+    if (query.trim().isEmpty) {
+      setState(() => _results = []);
+      return;
+    }
+    setState(() => _isSearching = true);
+    try {
+      final raw = await DB.users.searchUsers(query.trim());
+      if (mounted) {
+        setState(() {
+          _results = raw.map((j) => UserSearch.fromJson(j)).toList();
+          _isSearching = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isSearching = false);
+    }
+  }
+
+  Future<void> _addMember(UserSearch user) async {
+    setState(() => _addingUid = user.firebaseUid);
+    final success = await GroupDatabase.addMemberToGroup(
+      groupId: widget.groupId,
+      userId: user.firebaseUid,
+    );
+    if (mounted) {
+      setState(() => _addingUid = null);
+      if (success) {
+        widget.onMemberAdded();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${user.displayName} added to group')),
+        );
+        setState(() => _results.removeWhere((u) => u.firebaseUid == user.firebaseUid));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to add member')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+        left: 16,
+        right: 16,
+        top: 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('Add Member', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: 'Search by name...',
+              prefixIcon: const Icon(Icons.search),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onChanged: _search,
+          ),
+          const SizedBox(height: 8),
+          if (_isSearching)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: CircularProgressIndicator(),
+            )
+          else
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 300),
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: _results.length,
+                itemBuilder: (context, index) {
+                  final user = _results[index];
+                  return ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: colorScheme.primaryContainer,
+                      child: Text(
+                        user.displayName.isNotEmpty ? user.displayName[0].toUpperCase() : '?',
+                        style: TextStyle(color: colorScheme.onPrimaryContainer),
+                      ),
+                    ),
+                    title: Text(user.displayName),
+                    trailing: _addingUid == user.firebaseUid
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : IconButton(
+                            icon: const Icon(Icons.person_add),
+                            onPressed: () => _addMember(user),
+                          ),
+                  );
+                },
+              ),
+            ),
+          const SizedBox(height: 16),
+        ],
+      ),
+    );
   }
 }

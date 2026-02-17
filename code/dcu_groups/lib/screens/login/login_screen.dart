@@ -19,6 +19,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   _onGoogleSignIn(BuildContext context) async {
     final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     setState(() => _isLoading = true);
     try {
       await Auth.signIn();
@@ -31,6 +32,9 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } catch (e) {
       debugPrint("Sign-in error: $e");
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Sign-in failed. Please try again.')),
+      );
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

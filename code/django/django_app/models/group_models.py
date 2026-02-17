@@ -118,7 +118,7 @@ class GroupRoleProfile(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return f"{self.user} role profile"
+        return f"RoleProfile {self.pk}"
 
 class Grouping(models.Model):
     assignment_id = models.IntegerField(

@@ -13,9 +13,15 @@ enum BaseUrl {
   String get url {
     switch (this) {
       case BaseUrl.server:
-        return "http://localhost:8082";
+        return const String.fromEnvironment(
+          'SERVER_URL',
+          defaultValue: 'http://localhost:8082',
+        );
       case BaseUrl.moodle:
-        return "http://localhost:8080";
+        return const String.fromEnvironment(
+          'MOODLE_URL',
+          defaultValue: 'http://localhost:8080',
+        );
     }
   }
 }
@@ -31,7 +37,7 @@ class Server {
   static final Server _instance = Server._internal(getPlatformClient());
 
   static Server get instance => _instance;
-  final timeout = const Duration(seconds: 2);
+  final timeout = const Duration(seconds: 15);
 
   Uri _resolveUrl(String endpoint, BaseUrl? base) {
     final baseUrl = (base ?? BaseUrl.moodle).url;
