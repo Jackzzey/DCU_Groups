@@ -28,11 +28,7 @@ MOODLE_BASE_URL = env("MOODLE_BASE_URL")
 MOODLE_TOKEN = env("MOODLE_TOKEN")
 MOODLE_INTERNAL_ONLY = True
 
-print(f"DEBUG = {DEBUG}")
-
 ALLOWED_HOSTS = ['dcu-groups.eu', 'www.dcu-groups.eu', '37.27.91.96', 'server', 'localhost', '127.0.0.1']
-
-print(f"ALLOWED_HOSTS = {ALLOWED_HOSTS}")
 
 INSTALLED_APPS = [
     "daphne",
@@ -84,15 +80,24 @@ TEMPLATES = [
 WSGI_APPLICATION = "django_project.wsgi.application"
 ASGI_APPLICATION = "django_project.asgi.application"
 
-CHANNEL_LAYERS = {
-    "default": {
-        "BACKEND": "channels.layers.InMemoryChannelLayer"
+_REDIS_URL = env('REDIS_URL', default='')
+if _REDIS_URL:
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {
+                "hosts": [_REDIS_URL],
+            },
+        }
     }
-}
+else:
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer"
+        }
+    }
 
-print("Configuring database...")
 DATABASES = {"default": env.db()}
-print("Configured database")
 
 AUTH_PASSWORD_VALIDATORS = [
     {

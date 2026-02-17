@@ -36,7 +36,11 @@ class _ChatTabState extends State<ChatTab> {
 
     await _loadHistoricalMessages();
 
-    final token = await Auth.getIdToken() ?? '';
+    final token = await Auth.getIdToken();
+    if (token == null) {
+      dev.log('No auth token cannot connect to chat', name: 'ChatTab');
+      return;
+    }
     _chatService.connect(widget.group.id!, token);
 
     _chatService.messageStream.listen((message) {
