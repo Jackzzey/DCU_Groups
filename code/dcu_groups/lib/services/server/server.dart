@@ -13,7 +13,7 @@ enum BaseUrl {
   String get url {
     switch (this) {
       case BaseUrl.server:
-        return 'https://dcu-groups.eu/';
+        return 'https://dcu-groups.eu';
       case BaseUrl.moodle:
         return 'https://dcu-groups.eu/moodle';
     }
