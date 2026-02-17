@@ -15,12 +15,12 @@ enum BaseUrl {
       case BaseUrl.server:
         return const String.fromEnvironment(
           'SERVER_URL',
-          defaultValue: 'http://localhost:8082',
+          defaultValue: 'https://dcu-groups.eu/',
         );
       case BaseUrl.moodle:
         return const String.fromEnvironment(
           'MOODLE_URL',
-          defaultValue: 'http://localhost:8080',
+          defaultValue: 'https://dcu-groups.eu/moodle',
         );
     }
   }
