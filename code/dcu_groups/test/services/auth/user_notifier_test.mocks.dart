@@ -6,7 +6,7 @@
 import 'dart:ui' as _i4;
 
 import 'package:dcu_groups/services/auth/user_notifier.dart' as _i2;
-import 'package:dcu_groups/services/db/models/user.dart' as _i3;
+import 'package:dcu_groups/services/db/models/models.dart' as _i3;
 import 'package:mockito/mockito.dart' as _i1;
 
 // ignore_for_file: type=lint
@@ -48,20 +48,69 @@ class MockServerUserNotifier extends _i1.Mock implements _i2.UserNotifier {
     String? displayName,
     int? age,
     String? pronouns,
-    _i3.AcademicProfile? academic,
+    String? bio,
+    Object? moodleId = const Object(),
+    String? degree,
+    Object? year = const Object(),
+    List<_i3.Category>? interests,
+    List<_i3.Friend>? friends,
     _i3.StudyProfile? study,
     _i3.GroupRoleProfile? groupDynamic,
-    String? bio,
   }) => super.noSuchMethod(
     Invocation.method(#update, [], {
       #displayName: displayName,
       #age: age,
       #pronouns: pronouns,
-      #academic: academic,
+      #bio: bio,
+      #moodleId: moodleId,
+      #degree: degree,
+      #year: year,
+      #interests: interests,
+      #friends: friends,
       #study: study,
       #groupDynamic: groupDynamic,
-      #bio: bio,
     }),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void updateAcademicInfo({int? moodleId, String? degree, int? year}) =>
+      super.noSuchMethod(
+        Invocation.method(#updateAcademicInfo, [], {
+          #moodleId: moodleId,
+          #degree: degree,
+          #year: year,
+        }),
+        returnValueForMissingStub: null,
+      );
+
+  @override
+  void addInterest(_i3.Category? category) => super.noSuchMethod(
+    Invocation.method(#addInterest, [category]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void removeInterest(int? categoryId) => super.noSuchMethod(
+    Invocation.method(#removeInterest, [categoryId]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void addFriend(_i3.Friend? friend) => super.noSuchMethod(
+    Invocation.method(#addFriend, [friend]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void removeFriend(String? friendUid) => super.noSuchMethod(
+    Invocation.method(#removeFriend, [friendUid]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void clearUser() => super.noSuchMethod(
+    Invocation.method(#clearUser, []),
     returnValueForMissingStub: null,
   );
 

@@ -322,7 +322,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             'has_more': chat.messages.count() > (offset + limit)
         }, status=status.HTTP_200_OK)
 
-    @action(detail=True, methods=["post"], url_path="chat/messages")
+    @action(detail=True, methods=["post"], url_path="chat/messages/send")
     def send_chat_message(self, request, pk=None):
         group = self.get_object()
         content = request.data.get('content')

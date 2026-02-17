@@ -1,6 +1,7 @@
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.exceptions import PermissionDenied
 from django_app.models import GroupCalendarEvent, Membership
 from django_app.serializers import GroupCalendarEventSerializer
 from datetime import datetime
@@ -30,7 +31,7 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
         if not Membership.objects.filter(
             user=self.request.user, group=group
         ).exists():
-            raise PermissionError("You must be a member of this group to create events.")
+            raise PermissionDenied("You must be a member of this group to create events.")
 
         serializer.save(created_by=self.request.user)
 
@@ -41,7 +42,7 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
                 user=self.request.user, group=event.group
             ).first()
             if not membership or membership.role not in ["Leader", "Administrator"]:
-                raise PermissionError("Only event creator or group leaders can update events.")
+                raise PermissionDenied("Only event creator or group leaders can update events.")
 
         serializer.save()
 
@@ -51,6 +52,6 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
                 user=self.request.user, group=instance.group
             ).first()
             if not membership or membership.role not in ["Leader", "Administrator"]:
-                raise PermissionError("Only event creator or group leaders can delete events.")
+                raise PermissionDenied("Only event creator or group leaders can delete events.")
 
         instance.delete()

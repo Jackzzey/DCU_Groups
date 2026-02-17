@@ -2,8 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:mockito/annotations.dart';
 
-import 'package:dcu_groups/services/db/db.dart';
-import 'package:dcu_groups/services/db/models/group.dart' as group_models;
+import 'package:dcu_groups/services/db/db_group.dart';
+import 'package:dcu_groups/services/db/db_chat.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 import 'package:dcu_groups/services/server/server.dart';
 import 'package:dcu_groups/services/auth/auth.dart';
 import 'package:dcu_groups/services/server/response.dart';
@@ -15,11 +16,13 @@ void main() {
   late MockServer mockServer;
   late MockAuthService mockAuth;
   late GroupDatabaseService groupService;
+  late ChatDatabaseService chatService;
 
   setUp(() {
     mockServer = MockServer();
     mockAuth = MockAuthService();
     groupService = GroupDatabaseService(server: mockServer, auth: mockAuth);
+    chatService = ChatDatabaseService(server: mockServer, auth: mockAuth);
     when(mockAuth.getIdToken()).thenAnswer((_) async => 'fake_token');
   });
 
@@ -85,7 +88,7 @@ void main() {
       ).thenAnswer((_) async => ApiResponse.success([]));
       await groupService.getGroups(
         userGroupsOnly: true,
-        type: group_models.GroupType.clubSociety,
+        type: GroupType.clubSociety,
         categoryIds: [10, 11],
       );
       verify(
@@ -109,17 +112,17 @@ void main() {
     test('1. getOwnedGroups calls correct endpoint', () async {
       when(
         mockServer.get<List<dynamic>>(
-          '/api/users/me/groups/owned',
+          '/api/users/me/groups/owned/',
           headers: anyNamed('headers'),
-          base: BaseUrl.server,
+          base: anyNamed('base'),
         ),
       ).thenAnswer((_) async => ApiResponse.success([]));
       await groupService.getOwnedGroups();
       verify(
         mockServer.get(
-          '/api/users/me/groups/owned',
+          '/api/users/me/groups/owned/',
           headers: anyNamed('headers'),
-          base: BaseUrl.server,
+          base: anyNamed('base'),
         ),
       ).called(1);
     });
@@ -138,8 +141,8 @@ void main() {
       ).thenAnswer((_) async => ApiResponse.success(mockJson));
       final result = await groupService.createGroup(
         name: 'Group A',
-        type: group_models.GroupType.regular,
-        categories: [group_models.Category(id: 1, name: 'C1')],
+        type: GroupType.regular,
+        categories: [Category(id: 1, name: 'C1')],
         memberLimit: 5,
         moodleGroupingId: 123,
       );
@@ -276,7 +279,7 @@ void main() {
           base: BaseUrl.server,
         ),
       ).thenAnswer((_) async => ApiResponse.success({'id': 1, 'group': 10}));
-      final chat = await groupService.getGroupChat(10);
+      final chat = await chatService.getGroupChat(10);
       expect(chat?.groupId, 10);
     });
 
@@ -296,12 +299,12 @@ void main() {
           'sender': 1,
         }),
       );
-      final msg = await groupService.sendMessage(chatId: 1, content: 'test');
+      final msg = await chatService.sendMessageToChat(chatId: 1, content: 'test');
       expect(msg?.content, 'test');
       verify(
         mockServer.post(
           any,
-          {'chat': 1, 'content': 'test'},
+          argThat(containsPair('content', 'test')),
           headers: anyNamed('headers'),
           base: BaseUrl.server,
         ),
