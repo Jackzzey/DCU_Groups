@@ -51,8 +51,6 @@ def main():
             password=password,
             display_name=username,
             moodle_id=None,
-            degree="",
-            year=None,
             study_profile=study,
             group_role_profile=group_role,
             firebase_uid=f"admin_{username}"

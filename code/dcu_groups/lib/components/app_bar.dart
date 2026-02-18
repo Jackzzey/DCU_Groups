@@ -74,11 +74,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
                     ),
                     tooltip: 'Profile: ${serverUser.displayName}',
                     onPressed: () async {
-                      await Profile.show(
-                        context,
-                        name: serverUser.displayName,
-                        email: Auth.user?.email ?? "None provided",
-                      );
+                      await Profile.show(context);
                     },
                   ),
                 ],

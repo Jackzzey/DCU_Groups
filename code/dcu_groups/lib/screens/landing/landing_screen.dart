@@ -189,22 +189,10 @@ class _HeroSectionState extends State<HeroSection>
           textAlign: isMobile ? TextAlign.center : TextAlign.left,
         ),
         const SizedBox(height: 40),
-        Wrap(
-          alignment: isMobile ? WrapAlignment.center : WrapAlignment.start,
-          spacing: 16,
-          runSpacing: 16,
-          children: [
-            _AnimatedButton(
-              onPressed: () => context.go('/login'),
-              isPrimary: true,
-              label: "Get Started",
-            ),
-            _AnimatedButton(
-              onPressed: () => context.go('/manual'),
-              isPrimary: false,
-              label: "Learn More",
-            ),
-          ],
+        _AnimatedButton(
+          onPressed: () => context.go('/login'),
+          isPrimary: true,
+          label: "Get Started",
         ),
       ],
     );
@@ -544,7 +532,7 @@ class HowItWorksContent extends StatelessWidget {
                 number: 3,
                 title: "Collaborate & succeed",
                 description:
-                    "Work together and get your project finshed on time",
+                    "Work together and get your project finished on time",
               ),
             ],
           ),
