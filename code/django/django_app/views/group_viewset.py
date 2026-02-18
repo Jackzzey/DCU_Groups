@@ -141,6 +141,11 @@ class GroupViewSet(viewsets.ModelViewSet):
             if category_ids:
                 queryset = queryset.filter(categories__id__in=category_ids).distinct()
 
+        group_type = request.query_params.get('type')
+        valid_types = {Group.TYPE_REGULAR, Group.TYPE_CLUB_SOCIETY}
+        if group_type and group_type in valid_types:
+            queryset = queryset.filter(type=group_type)
+
         queryset = queryset.order_by('-created_at')
 
         serializer = self.get_serializer(queryset, many=True)
