@@ -186,6 +186,7 @@ class TeacherActionButtons extends StatelessWidget {
       final result = await MoodleDatabase.pushGroupingToMoodle(
         groupingId: groupingId,
         assignmentId: assignmentId,
+        courseId: groupingResult.data!['course_id'] as int?,
       );
 
       if (context.mounted) {

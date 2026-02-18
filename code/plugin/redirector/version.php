@@ -2,6 +2,6 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_redirector';
-$plugin->version   = 2026021506;
+$plugin->version   = 2026021808;
 $plugin->requires  = 2021051700;
 $plugin->release = 'v0.0.1';
