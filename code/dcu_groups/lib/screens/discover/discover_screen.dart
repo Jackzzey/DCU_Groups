@@ -207,12 +207,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (_allCategories.isNotEmpty) ...[
-                _buildCategoryButton(),
-                const SizedBox(width: 8),
-              ],
+              if (_allCategories.isNotEmpty) _buildCategoryButton(),
               if (_hasActiveFilters)
                 TextButton(
                   onPressed: _clearFilters,

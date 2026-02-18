@@ -357,7 +357,10 @@ class _GroupScreenState extends State<GroupScreen> {
             ),
           ),
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: isCompact ? 8 : 16,
+            ),
             decoration: BoxDecoration(
               color: colorScheme.surface,
               border: Border(
@@ -373,7 +376,7 @@ class _GroupScreenState extends State<GroupScreen> {
                     .map(
                       (tab) => ButtonSegment(
                         value: tab,
-                        label: Text(tab.label),
+                        label: isCompact ? null : Text(tab.label),
                         icon: Icon(tab.icon, size: 18),
                       ),
                     )

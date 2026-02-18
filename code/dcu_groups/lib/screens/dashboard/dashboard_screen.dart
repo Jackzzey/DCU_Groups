@@ -393,7 +393,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          flex: 2,
+          flex: 3,
           child: _buildOwnedGroupsSection(context),
         ),
         Expanded(
