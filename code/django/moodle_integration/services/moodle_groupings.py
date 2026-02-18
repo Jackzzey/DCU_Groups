@@ -69,6 +69,30 @@ def get_grouping(grouping_id: int) -> list[dict]:
         logger.error("Invalid JSON in grouping response %s: %s", grouping_id, e)
         return []
 
+def get_or_create_grouping(course_id: int, name: str) -> int | None:
+    url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
+    get_params = {
+        "wstoken": MOODLE_TOKEN,
+        "wsfunction": "core_group_get_course_groupings",
+        "moodlewsrestformat": "json",
+        "courseid": course_id
+    }
+    
+    try:
+        resp = requests.get(url, params=get_params, timeout=10)
+        groupings = resp.json()
+        
+        if isinstance(groupings, list):
+            for g in groupings:
+                if g['name'] == name:
+                    logger.info("Grouping '%s' already exists (ID: %s)", name, g['id'])
+                    return g['id']
+                    
+    except Exception as e:
+        logger.error("Error checking existing groupings: %s", e)
+
+    return create_grouping(course_id, name)
+
 def create_grouping(course_id: int, name: str, description: str = "") -> int | None:
     url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
     params = {
@@ -80,6 +104,7 @@ def create_grouping(course_id: int, name: str, description: str = "") -> int | N
         "groupings[0][name]": name,
         "groupings[0][description]": description,
         "groupings[0][descriptionformat]": 1,
+        "groupings[0][idnumber]": "",
     }
 
 
@@ -90,6 +115,9 @@ def create_grouping(course_id: int, name: str, description: str = "") -> int | N
         data = resp.json()
         logger.debug("Creating Grouping response %s", data)
         
+        if isinstance(data, dict) and "exception" in data:
+            logger.error("Moodle Error: %s", data.get("message"))
+            return None
         return data[0]["id"]
     except (requests.RequestException, KeyError, IndexError, ValueError) as e:
         logger.error("Failed to create grouping: %s", e)
@@ -117,35 +145,33 @@ def assign_group_to_grouping(grouping_id: int, group_id: int) -> bool:
         return False
     
 
-def assign_grouping_to_assignment(
-        assignment_id: int,
-        grouping_id: int,
-        groupmode: int = 1
-    ) -> bool:
-    ## ya need mod/assign:manage and moodle/course:managegroups
-
+def update_assignment_grouping(cmid: int, grouping_id: int, group_mode: int = 1) -> dict:
     url = f"{MOODLE_BASE_URL}/webservice/rest/server.php"
-
     params = {
         "wstoken": MOODLE_TOKEN,
-        "wsfunction": "mod_assign_update_assignments",
+        "wsfunction": "local_redirector_update_assign_grouping",
         "moodlewsrestformat": "json",
-
-        "assignments[0][id]": assignment_id,
-        "assignments[0][groupmode]": groupmode,
-        "assignments[0][groupingid]": grouping_id,
     }
-
+    data = {
+        "cmid": cmid,
+        "groupingid": grouping_id,
+        "groupmode": group_mode,
+    }
+    
+    logger.debug("Updating Moodle assignment grouping: %s with data: %s", url, data)
     try:
-        resp = requests.post(url, data=params, timeout=10)
+        resp = requests.post(url, params=params, data=data, timeout=10)
         resp.raise_for_status()
-
-        data = resp.json()
-        return data == []
-
-    except (requests.RequestException, ValueError) as e:
-        logger.error("Failed to assign grouping to assignment: %s", e)
-        return False
+        result = resp.json()
+        
+        if isinstance(result, dict) and result.get("exception"):
+            logger.error("Moodle API Exception: %s", result.get("message"))
+            return {"status": False, "error": result.get("message")}
+            
+        return result
+    except requests.RequestException as e:
+        logger.error("Failed to update grouping for CMID %s: %s", cmid, e)
+        return {"status": False, "error": str(e)}
     
 
 def delete_grouping(grouping_id: int) -> bool:
