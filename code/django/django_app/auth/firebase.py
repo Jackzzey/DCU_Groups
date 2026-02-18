@@ -53,7 +53,7 @@ class FirebaseAuthMiddleware:
         params = parse_qs(query_string)
         token_list = params.get("token", [])
 
-        scope['user'] = None
+        scope['user'] = AnonymousUser()
 
         if token_list:
             id_token = token_list[0]
@@ -65,6 +65,6 @@ class FirebaseAuthMiddleware:
                 if user:
                     scope['user'] = user
             except Exception as e:
-                scope['user'] = None
+                scope['user'] = AnonymousUser()
 
         return await self.app(scope, receive, send)
