@@ -457,7 +457,10 @@ void main() {
           'sender': 1,
         }),
       );
-      final msg = await chatService.sendMessageToChat(chatId: 1, content: 'test');
+      final msg = await chatService.sendMessageToChat(
+        chatId: 1,
+        content: 'test',
+      );
       expect(msg?.content, 'test');
       verify(
         mockServer.post(

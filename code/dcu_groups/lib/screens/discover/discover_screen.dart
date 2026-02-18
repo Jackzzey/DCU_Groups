@@ -111,9 +111,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   },
                 )
               : null,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         ),
         onChanged: (value) {
           Future.delayed(const Duration(milliseconds: 500), () {
@@ -245,9 +243,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   Widget _buildGroupsList() {
     if (_isLoading) {
-      return const Expanded(
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const Expanded(child: Center(child: CircularProgressIndicator()));
     }
 
     if (_groups.isEmpty) {
@@ -261,14 +257,16 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 Icon(
                   Icons.search_off,
                   size: 64,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant.withAlpha(125),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurfaceVariant.withAlpha(125),
                 ),
                 const SizedBox(height: 16),
                 Text(
                   'No groups found',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
                 Text(

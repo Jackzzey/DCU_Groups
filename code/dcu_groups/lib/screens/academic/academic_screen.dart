@@ -21,10 +21,10 @@ class AcademicScreen extends StatefulWidget implements NavScreen {
   final String title = "Academia";
 
   static ScreenInfo get info => const ScreenInfo(
-        routeName: '/academia',
-        navLabel: 'Academia',
-        navIcon: Icons.school,
-      );
+    routeName: '/academia',
+    navLabel: 'Academia',
+    navIcon: Icons.school,
+  );
 
   @override
   State<AcademicScreen> createState() => _AcademicScreenState();
