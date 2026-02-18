@@ -6,6 +6,7 @@ import 'package:dcu_groups/services/moodle_integration/moodle_result.dart';
 import 'package:flutter/material.dart';
 import 'package:dcu_groups/services/moodle_integration/moodle_db.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 class CourseScreen extends StatefulWidget {
   final int courseId;
@@ -246,19 +247,40 @@ class _CourseScreenState extends State<CourseScreen> {
                               color: colorScheme.onSurface.withAlpha(204),
                             ),
                           ),
-                          Text(
-                            'Start Date: ${DateTime.fromMillisecondsSinceEpoch((course['startdate'] ?? 0) * 1000)}',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: colorScheme.onSurface.withAlpha(204),
-                            ),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.calendar_today,
+                                size: 16,
+                                color: colorScheme.onSurface.withAlpha(204),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Start: ${DateFormat('MMM dd, yyyy').format(DateTime.fromMillisecondsSinceEpoch((course['startdate'] ?? 0) * 1000))}',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: colorScheme.onSurface.withAlpha(204),
+                                ),
+                              ),
+                            ],
                           ),
-                          Text(
-                            'End Date: ${DateTime.fromMillisecondsSinceEpoch((course['enddate'] ?? 0) * 1000)}',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: colorScheme.onSurface.withAlpha(204),
-                            ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.event,
+                                size: 16,
+                                color: colorScheme.onSurface.withAlpha(204),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'End: ${DateFormat('MMM dd, yyyy').format(DateTime.fromMillisecondsSinceEpoch((course['enddate'] ?? 0) * 1000))}',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: colorScheme.onSurface.withAlpha(204),
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 16),
                         ],
