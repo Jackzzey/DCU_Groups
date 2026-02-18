@@ -34,11 +34,12 @@ class ChatConsumer(AsyncWebsocketConsumer):
         logger.info(f"Connection accepted: User {self.user.id} joined {self.room_group_name}")
     
     async def disconnect(self, close_code):
-        logger.info(f"Disconnecting: User {self.user} from Chat {self.chat_id} with code {close_code}")
-        await self.channel_layer.group_discard(
-            self.room_group_name,
-            self.channel_name
-        )
+        logger.info(f"Disconnecting: User {getattr(self, 'user', None)} from Chat {getattr(self, 'chat_id', None)} with code {close_code}")
+        if hasattr(self, 'room_group_name'):
+            await self.channel_layer.group_discard(
+                self.room_group_name,
+                self.channel_name
+            )
     
     async def receive(self, text_data):
         logger.debug(f"Raw data received from {self.user.id}: {text_data}")
