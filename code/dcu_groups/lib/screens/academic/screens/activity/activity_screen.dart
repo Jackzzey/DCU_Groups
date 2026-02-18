@@ -196,6 +196,18 @@ class _ActivityScreenState extends State<ActivityScreen> {
     );
   }
 
+  String _stripHtml(String html) {
+    return html
+        .replaceAll(RegExp(r'<[^>]*>'), '')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll('&nbsp;', ' ')
+        .trim();
+  }
+
   Widget _buildDetails(Map<String, dynamic> assignment) {
     final colorScheme = Theme.of(context).colorScheme;
     final dueDate = DateTime.fromMillisecondsSinceEpoch(
@@ -256,7 +268,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                assignment['intro'],
+                _stripHtml(assignment['intro']),
                 style: TextStyle(
                   fontSize: 14,
                   color: colorScheme.onSurface.withAlpha(179),

@@ -273,6 +273,34 @@ class GroupViewSetTests(TestCase):
         names = [g["name"] for g in response.data]
         self.assertIn("Filtered Group", names)
 
+    def test_discover_groups_filter_by_regular_type(self):
+        self.client.force_authenticate(user=self.non_member)
+        Group.objects.create(name="Regular Group", type=Group.TYPE_REGULAR, leader=self.leader)
+        Group.objects.create(name="Club Group", type=Group.TYPE_CLUB_SOCIETY, leader=self.leader)
+        response = self.client.get(reverse("groups-discover"), {"type": "regular"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        names = [g["name"] for g in response.data]
+        self.assertIn("Regular Group", names)
+        self.assertNotIn("Club Group", names)
+
+    def test_discover_groups_filter_by_club_society_type(self):
+        self.client.force_authenticate(user=self.non_member)
+        Group.objects.create(name="Regular Group 2", type=Group.TYPE_REGULAR, leader=self.leader)
+        Group.objects.create(name="Club Group 2", type=Group.TYPE_CLUB_SOCIETY, leader=self.leader)
+        response = self.client.get(reverse("groups-discover"), {"type": "club_society"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        names = [g["name"] for g in response.data]
+        self.assertIn("Club Group 2", names)
+        self.assertNotIn("Regular Group 2", names)
+
+    def test_discover_groups_type_filter_ignores_academic(self):
+        self.client.force_authenticate(user=self.non_member)
+        Group.objects.create(name="Academic Sneaky", type=Group.TYPE_ACADEMIC, leader=self.leader)
+        response = self.client.get(reverse("groups-discover"), {"type": "academic"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        names = [g["name"] for g in response.data]
+        self.assertNotIn("Academic Sneaky", names)
+
 class GroupMemberManagementTests(TestCase):
     def setUp(self):
         self.client = APIClient()

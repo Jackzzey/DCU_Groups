@@ -5,6 +5,17 @@ import 'package:dcu_groups/components/group_cards/group_card.dart';
 import 'package:dcu_groups/components/group_cards/group_role_badge.dart';
 import 'package:flutter/material.dart';
 
+String _unescapeHtml(String text) {
+  return text
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&apos;', "'")
+      .replaceAll('&nbsp;', ' ');
+}
+
 class GroupCardListItem extends StatefulWidget with GroupCard {
   @override
   final Group group;
@@ -118,7 +129,7 @@ class _GroupCardListItemState extends State<GroupCardListItem> {
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Text(
-                                                widget.group.name,
+                                                _unescapeHtml(widget.group.name),
                                                 style: const TextStyle(
                                                   fontSize: 16,
                                                   fontWeight: FontWeight.bold,

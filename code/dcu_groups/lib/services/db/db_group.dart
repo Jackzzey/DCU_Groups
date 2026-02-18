@@ -119,6 +119,7 @@ class GroupDatabaseService {
   Future<List<group_models.Group>> discoverGroups({
     String? search,
     List<int>? categoryIds,
+    group_models.GroupType? groupType,
   }) async {
     final result = await _wrap(() async {
       final queryParams = <String, String>{};
@@ -129,6 +130,10 @@ class GroupDatabaseService {
 
       if (categoryIds != null && categoryIds.isNotEmpty) {
         queryParams['categories'] = categoryIds.join(',');
+      }
+
+      if (groupType != null) {
+        queryParams['type'] = groupType.toJson();
       }
 
       final uri = Uri(
@@ -327,9 +332,11 @@ class GroupDatabase {
   static Future<List<group_models.Group>> discoverGroups({
     String? search,
     List<int>? categoryIds,
+    group_models.GroupType? groupType,
   }) => _service.discoverGroups(
     search: search,
     categoryIds: categoryIds,
+    groupType: groupType,
   );
 
   static Future<group_models.Group?> createGroup({

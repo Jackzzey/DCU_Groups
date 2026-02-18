@@ -270,6 +270,164 @@ void main() {
     });
   });
 
+  group('discoverGroups', () {
+    test('1. returns mapped list on success', () async {
+      when(
+        mockServer.get<List<dynamic>>(
+          any,
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).thenAnswer((_) async => ApiResponse.success([
+        {'id': 1, 'name': 'Study Group', 'type': 'academic', 'member_limit': 10},
+      ]));
+      final result = await groupService.discoverGroups();
+      expect(result.length, 1);
+      expect(result.first.name, 'Study Group');
+      expect(result.first.type, GroupType.academic);
+    });
+
+    test('2. returns empty list on failure', () async {
+      when(
+        mockServer.get<List<dynamic>>(
+          any,
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).thenAnswer((_) async => ApiResponse.error(statusCode: 500));
+      final result = await groupService.discoverGroups();
+      expect(result, isEmpty);
+    });
+
+    test('3. returns empty list on exception', () async {
+      when(
+        mockServer.get<List<dynamic>>(
+          any,
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).thenThrow(Exception('Network error'));
+      final result = await groupService.discoverGroups();
+      expect(result, isEmpty);
+    });
+
+    test('4. passes search query param', () async {
+      when(
+        mockServer.get<List<dynamic>>(
+          any,
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).thenAnswer((_) async => ApiResponse.success([]));
+      await groupService.discoverGroups(search: 'flutter');
+      verify(
+        mockServer.get(
+          argThat(contains('search=flutter')),
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).called(1);
+    });
+
+    test('5. passes categories as comma-separated query param', () async {
+      when(
+        mockServer.get<List<dynamic>>(
+          any,
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).thenAnswer((_) async => ApiResponse.success([]));
+      await groupService.discoverGroups(categoryIds: [3, 7]);
+      verify(
+        mockServer.get(
+          argThat(contains('categories=3%2C7')),
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).called(1);
+    });
+
+    test('6. passes group type query param', () async {
+      when(
+        mockServer.get<List<dynamic>>(
+          any,
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).thenAnswer((_) async => ApiResponse.success([]));
+      await groupService.discoverGroups(groupType: GroupType.clubSociety);
+      verify(
+        mockServer.get(
+          argThat(contains('type=club_society')),
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).called(1);
+    });
+
+    test('7. calls /api/groups/discover/ endpoint', () async {
+      when(
+        mockServer.get<List<dynamic>>(
+          any,
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).thenAnswer((_) async => ApiResponse.success([]));
+      await groupService.discoverGroups();
+      verify(
+        mockServer.get(
+          argThat(contains('/api/groups/discover/')),
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).called(1);
+    });
+
+    test('8. no query params when no filters provided', () async {
+      when(
+        mockServer.get<List<dynamic>>(
+          any,
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).thenAnswer((_) async => ApiResponse.success([]));
+      await groupService.discoverGroups();
+      verify(
+        mockServer.get(
+          argThat(isNot(contains('?'))),
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).called(1);
+    });
+
+    test('9. combines search, categories, and type params', () async {
+      when(
+        mockServer.get<List<dynamic>>(
+          any,
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).thenAnswer((_) async => ApiResponse.success([]));
+      await groupService.discoverGroups(
+        search: 'maths',
+        categoryIds: [2],
+        groupType: GroupType.academic,
+      );
+      verify(
+        mockServer.get(
+          argThat(allOf(
+            contains('search=maths'),
+            contains('categories=2'),
+            contains('type=academic'),
+          )),
+          headers: anyNamed('headers'),
+          base: BaseUrl.server,
+        ),
+      ).called(1);
+    });
+  });
+
   group('Chat & Messaging', () {
     test('1. getGroupChat returns model', () async {
       when(
