@@ -1,21 +1,21 @@
-from django.urls import path, include, re_path
+from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from django.http import JsonResponse
-from django_app.views import *
-from django_app.consumers import *
+from .views.student_sync import sync_students_view
+from .views import UserViewSet, GroupViewSet, MessageViewSet, CategoryViewSet
 
-
+"""
+This registers resk endpoints using the django REST framework's DefaultRouter.
+Exposes CRUD endpoints for users, groups, categories and messages.
+Includes utility endpoints /test /student sync
+/test for api health checks
+/student-sync for synchronisings student from moodle
+"""
 router = DefaultRouter()
 router.register(r"users", UserViewSet, basename="user")
 router.register(r"groups", GroupViewSet, basename="groups")
-router.register(r"groupings", GroupingViewSet, basename="groupings")
 router.register(r"categories", CategoryViewSet, basename="category")
 router.register(r"messages", MessageViewSet, basename="messages")
-router.register(r'friend-requests', FriendRequestViewSet, basename='friend-request')
-router.register(r'calendar-events', CalendarEventViewSet, basename='calendar-event')
-router.register(r'group-join-requests', GroupJoinRequestViewSet, basename='group-join-request')
-router.register(r'group-invitations', GroupInvitationViewSet, basename='group-invitation')
-
 
 def test_api(request):
     return JsonResponse({"message": "API is working!"})
@@ -24,8 +24,5 @@ def test_api(request):
 urlpatterns = [
     path("", include(router.urls)),
     path("test/", test_api),
-]
-
-websocket_urlpatterns = [
-    re_path(r'ws/chat/(?P<chat_id>\w+)/$', ChatConsumer.as_asgi()),
+    path("student-sync/", sync_students_view, name="student_sync_endpoint"),
 ]
