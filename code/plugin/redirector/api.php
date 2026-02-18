@@ -4,8 +4,6 @@ require_once __DIR__ . '/classes/api_client.php';
 
 $allowed_hosts = [
     'http://localhost:5243',
-    'http://revtrov-pc.tailcdc80.ts.net:5243',
-    'http://lenny.tailcd756f.ts.net:5243',
     'https://groups-6627d.web.app',
     'https://groups-6627d.firebaseapp.com',
 ];
