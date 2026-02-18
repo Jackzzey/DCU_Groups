@@ -7,9 +7,7 @@ from .views import UserViewSet, GroupViewSet, MessageViewSet, CategoryViewSet
 """
 This registers resk endpoints using the django REST framework's DefaultRouter.
 Exposes CRUD endpoints for users, groups, categories and messages.
-Includes utility endpoints /test /student sync
-/test for api health checks
-/student-sync for synchronisings student from moodle
+Includes utility endpoints /test /student
 """
 router = DefaultRouter()
 router.register(r"users", UserViewSet, basename="user")
