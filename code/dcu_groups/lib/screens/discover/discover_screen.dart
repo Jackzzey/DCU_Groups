@@ -64,11 +64,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     try {
       final groups = await GroupDatabase.instance.discoverGroups(
         search: _searchController.text.trim().isEmpty
-          ? null
-          : _searchController.text.trim(),
-        categoryIds: _selectedCategoryIds.isEmpty
-          ? null
-          : _selectedCategoryIds,
+            ? null
+            : _searchController.text.trim(),
+        categoryIds: _selectedCategoryIds.isEmpty ? null : _selectedCategoryIds,
         groupType: _selectedGroupType,
       );
 
@@ -196,7 +194,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     if (_isLoadingCategories) {
       return const Padding(
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+        child: SizedBox(
+          height: 20,
+          width: 20,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
       );
     }
 
@@ -224,7 +226,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             child: SegmentedButton<GroupType?>(
               segments: const [
                 ButtonSegment(value: null, label: Text('All')),
-                ButtonSegment(value: GroupType.clubSociety, label: Text('Clubs')),
+                ButtonSegment(
+                  value: GroupType.clubSociety,
+                  label: Text('Clubs'),
+                ),
                 ButtonSegment(value: GroupType.regular, label: Text('Regular')),
               ],
               selected: {_selectedGroupType},
@@ -301,12 +306,29 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   Widget build(BuildContext context) {
     return ResponsiveScaffold(
       title: widget.title,
-      body: Column(
-        children: [
-          _buildSearchBar(),
-          _buildFilters(),
-          _buildGroupsList(),
-        ],
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final orientation = MediaQuery.of(context).orientation;
+          final isPortraitMobile =
+              orientation == Orientation.portrait && constraints.maxWidth < 600;
+
+          Widget content = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [_buildSearchBar(), _buildFilters(), _buildGroupsList()],
+          );
+
+          if (!isPortraitMobile) {
+            content = Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 700),
+                child: content,
+              ),
+            );
+          }
+
+          return content;
+        },
       ),
       showFab: false,
     );

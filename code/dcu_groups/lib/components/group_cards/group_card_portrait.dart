@@ -118,7 +118,7 @@ class GroupCardPortraitContent extends StatelessWidget {
       children: [
         Positioned.fill(
           child: AsyncImage(
-            url: "https://picsum.photos/200/300?group=${group.id}",
+            url: "https://picsum.photos/seed/${group.id}/200/300",
           ),
         ),
         Positioned(
@@ -130,7 +130,12 @@ class GroupCardPortraitContent extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (role != null) Flexible(child: GroupRoleBadge(role: role!)),
-              CardActions(groupId: group.id!, inGroup: role != null),
+              CardActions(
+                groupId: group.id!,
+                inGroup: role != null,
+                currentSize: group.members.length,
+                maxSize: group.memberLimit,
+              ),
             ],
           ),
         ),

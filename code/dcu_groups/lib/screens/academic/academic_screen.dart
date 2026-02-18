@@ -212,25 +212,37 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
             child: TabBarView(
               children: [
                 _coursesFuture == null
-                    ? _buildSyncPending(colorScheme)
+                    ? _buildMoodleNotLinked(context)
                     : FutureBuilder<MoodleResult<List<Map<String, dynamic>>>>(
                         future: _coursesFuture,
                         builder: (context, snapshot) {
                           if (!snapshot.hasData) {
-                            return const Center(child: CircularProgressIndicator());
+                            return const Center(
+                              child: CircularProgressIndicator(),
+                            );
                           }
-                          return _buildCoursesList(snapshot.data!, context, colorScheme);
+                          return _buildCoursesList(
+                            snapshot.data!,
+                            context,
+                            colorScheme,
+                          );
                         },
                       ),
                 _activitiesFuture == null
-                    ? _buildSyncPending(colorScheme)
+                    ? _buildMoodleNotLinked(context)
                     : FutureBuilder<MoodleResult<List<dynamic>>>(
                         future: _activitiesFuture,
                         builder: (context, snapshot) {
                           if (!snapshot.hasData) {
-                            return const Center(child: CircularProgressIndicator());
+                            return const Center(
+                              child: CircularProgressIndicator(),
+                            );
                           }
-                          return _buildActivitiesList(snapshot.data!, context, colorScheme);
+                          return _buildActivitiesList(
+                            snapshot.data!,
+                            context,
+                            colorScheme,
+                          );
                         },
                       ),
               ],
@@ -241,22 +253,90 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
     );
   }
 
-  Widget _buildSyncPending(ColorScheme colorScheme) {
+  Widget _buildMoodleNotLinked(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 24,
-            height: 24,
-            child: CircularProgressIndicator(strokeWidth: 2, color: colorScheme.primary),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Syncing with Moodle...',
-            style: TextStyle(color: colorScheme.onSurfaceVariant),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.link_off_rounded,
+              size: 64,
+              color: colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Moodle not linked',
+              style: textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Connect your Moodle account in your profile to view courses and activities.',
+              style: textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: () => GoRouter.of(context).push('/user/setup'),
+              icon: const Icon(Icons.settings_rounded, size: 18),
+              label: const Text('Link Moodle Account'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String message,
+    VoidCallback? onRetry,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 56, color: colorScheme.onSurfaceVariant),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              style: textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              style: textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            if (onRetry != null) ...[
+              const SizedBox(height: 24),
+              FilledButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Retry'),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -271,24 +351,34 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
         "Failed to load courses: ${coursesResult.error}",
         name: "_buildCoursesList",
       );
-      return Center(
-        child: Text(
-          'Failed to load courses',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: colorScheme.error),
-        ),
+      return _buildEmptyState(
+        context,
+        icon: Icons.cloud_off_rounded,
+        title: 'Could not load courses',
+        message: 'There was an error fetching your courses. Please try again.',
+        onRetry: _refetchData,
       );
     }
     final courses = coursesResult.data;
     if (courses == null || courses.isEmpty) {
-      return const Center(child: Text('No courses found.'));
+      return _buildEmptyState(
+        context,
+        icon: Icons.school_outlined,
+        title: 'No courses found',
+        message: 'Your Moodle courses will appear here once they are available.',
+      );
     }
     return Align(
       alignment: Alignment.topCenter,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final orientation = MediaQuery.of(context).orientation;
+          final listWidth = orientation == Orientation.portrait
+              ? constraints.maxWidth
+              : constraints.maxWidth / 2;
+
           return VerticalFadeListView(
-            width: constraints.maxWidth / 2,
+            width: listWidth,
             height: constraints.maxHeight,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             children: courses.map((course) {
@@ -320,28 +410,38 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
         "Failed to load activities: ${activitiesResult.error}",
         name: "_buildActivitiesList",
       );
-      return Center(
-        child: Text(
-          'Failed to load activities',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: colorScheme.error),
-        ),
+      return _buildEmptyState(
+        context,
+        icon: Icons.cloud_off_rounded,
+        title: 'Could not load activities',
+        message:
+            'There was an error fetching your activities. Please try again.',
+        onRetry: _refetchData,
       );
     }
     final activities = activitiesResult.data;
     if (activities == null || activities.isEmpty) {
-      return const Center(child: Text('No activities found.'));
+      return _buildEmptyState(
+        context,
+        icon: Icons.assignment_outlined,
+        title: 'No activities found',
+        message: 'Upcoming assignments and activities will appear here.',
+      );
     }
     return Align(
       alignment: Alignment.topCenter,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final orientation = MediaQuery.of(context).orientation;
+          final listWidth = orientation == Orientation.portrait
+              ? constraints.maxWidth
+              : constraints.maxWidth / 2;
+
           return VerticalFadeListView(
-            width: constraints.maxWidth / 2,
+            width: listWidth,
             height: constraints.maxHeight,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             children: activities.map((activity) {
-              debugPrint(activity.toString());
               return ActivityListItem(
                 name: activity['name'] ?? 'Unnamed Activity',
                 course: activity['courseName'] ?? '',

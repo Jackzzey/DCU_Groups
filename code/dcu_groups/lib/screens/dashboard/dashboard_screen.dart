@@ -26,7 +26,8 @@ Widget sectionHeader(BuildContext context, String text) {
   );
 }
 
-Widget emptyState(BuildContext context, {
+Widget emptyState(
+  BuildContext context, {
   required IconData icon,
   required String title,
   required String message,
@@ -42,11 +43,7 @@ Widget emptyState(BuildContext context, {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            icon,
-            size: 64,
-            color: colorScheme.primary.withAlpha(180),
-          ),
+          Icon(icon, size: 64, color: colorScheme.primary.withAlpha(180)),
           const SizedBox(height: 16),
           Text(
             title,
@@ -64,10 +61,7 @@ Widget emptyState(BuildContext context, {
             ),
             textAlign: TextAlign.center,
           ),
-          if (action != null) ...[
-            const SizedBox(height: 24),
-            action,
-          ],
+          if (action != null) ...[const SizedBox(height: 24), action],
         ],
       ),
     ),
@@ -132,13 +126,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
             alignment: Alignment.topLeft,
             child: LayoutBuilder(
               builder: (context, constraints) {
+                final isMobile = MediaQuery.of(context).size.width < 600;
+                final maxButtonHeight = isMobile
+                    ? constraints.maxHeight * (2 / 3)
+                    : constraints.maxHeight * 0.5;
+
                 return FutureBuilder<List<Group>>(
                   future: _leadingGroupsFuture,
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(
-                        child: CircularProgressIndicator(),
-                      );
+                      return const Center(child: CircularProgressIndicator());
                     }
 
                     if (snapshot.hasError) {
@@ -162,9 +159,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         context,
                         icon: Icons.group_add,
                         title: "No groups yet!",
-                        message: "Create your first group to get started and connect with others.",
+                        message:
+                            "Create your first group to get started and connect with others.",
                         action: FilledButton.icon(
-                          onPressed: () => GoRouter.of(context).go("/group/setup"),
+                          onPressed: () =>
+                              GoRouter.of(context).go("/group/setup"),
                           icon: const Icon(Icons.add),
                           label: const Text("Create Group"),
                         ),
@@ -184,10 +183,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         Padding(
                           padding: const EdgeInsets.all(8.0),
                           child: Center(
-                            child: FilledButton.tonalIcon(
-                              onPressed: () => GoRouter.of(context).go("/group/setup"),
-                              icon: const Icon(Icons.add),
-                              label: const Text("Create new"),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: maxButtonHeight,
+                                maxWidth: maxButtonHeight,
+                              ),
+                              child: AspectRatio(
+                                aspectRatio: 1,
+                                child: FilledButton.tonal(
+                                  onPressed: () =>
+                                      GoRouter.of(context).go("/group/setup"),
+                                  style: FilledButton.styleFrom(
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                  ),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        const Icon(Icons.add),
+                                        const SizedBox(height: 4),
+                                        const Text("Create New"),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -210,66 +234,60 @@ class _DashboardScreenState extends State<DashboardScreen> {
       children: [
         sectionHeader(context, "Groups You Have Joined"),
         Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return FutureBuilder<List<Group>>(
-                  future: _joinedGroupsFuture,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(
-                        child: CircularProgressIndicator(),
-                      );
-                    }
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return FutureBuilder<List<Group>>(
+                future: _joinedGroupsFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
 
-                    if (snapshot.hasError) {
-                      return emptyState(
-                        context,
-                        icon: Icons.error_outline,
-                        title: "Could not load groups",
-                        message: "Pull to refresh or try again later.",
-                        action: FilledButton.icon(
-                          onPressed: _loadGroups,
-                          icon: const Icon(Icons.refresh),
-                          label: const Text("Retry"),
-                        ),
-                      );
-                    }
-
-                    final groups = snapshot.data ?? [];
-
-                    if (groups.isEmpty) {
-                      return emptyState(
-                        context,
-                        icon: Icons.people_outline,
-                        title: "No joined groups",
-                        message: "Explore and join groups to connect with others who share your interests!",
-                        action: FilledButton.icon(
-                          onPressed: () => GoRouter.of(context).go("/discover"),
-                          icon: const Icon(Icons.explore),
-                          label: const Text("Discover Groups"),
-                        ),
-                      );
-                    }
-
-                    return VerticalFadeListView(
-                      width: constraints.maxWidth,
-                      height: constraints.maxHeight,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 4,
+                  if (snapshot.hasError) {
+                    return emptyState(
+                      context,
+                      icon: Icons.error_outline,
+                      title: "Could not load groups",
+                      message: "Pull to refresh or try again later.",
+                      action: FilledButton.icon(
+                        onPressed: _loadGroups,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text("Retry"),
                       ),
-                      children: groups
-                          .map(
-                            (group) => GroupCardListItem(group: group),
-                          )
-                          .toList(),
                     );
-                  },
-                );
-              },
-            ),
+                  }
+
+                  final groups = snapshot.data ?? [];
+
+                  if (groups.isEmpty) {
+                    return emptyState(
+                      context,
+                      icon: Icons.people_outline,
+                      title: "No joined groups",
+                      message:
+                          "Explore and join groups to connect with others who share your interests!",
+                      action: FilledButton.icon(
+                        onPressed: () => GoRouter.of(context).go("/discover"),
+                        icon: const Icon(Icons.explore),
+                        label: const Text("Discover Groups"),
+                      ),
+                    );
+                  }
+
+                  return VerticalFadeListView(
+                    width: constraints.maxWidth,
+                    height: constraints.maxHeight,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 4,
+                    ),
+                    children: groups
+                        .map((group) => GroupCardListItem(group: group))
+                        .toList(),
+                  );
+                },
+              );
+            },
           ),
         ),
       ],
@@ -289,9 +307,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 future: _suggestedGroupsFuture,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(
-                      child: CircularProgressIndicator(),
-                    );
+                    return const Center(child: CircularProgressIndicator());
                   }
 
                   if (snapshot.hasError) {
@@ -315,7 +331,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       context,
                       icon: Icons.explore_outlined,
                       title: "No suggestions yet",
-                      message: "Check back later for group suggestions, or explore all groups to find ones you like!",
+                      message:
+                          "Check back later for group suggestions, or explore all groups to find ones you like!",
                       action: FilledButton.icon(
                         onPressed: () => GoRouter.of(context).go("/discover"),
                         icon: const Icon(Icons.search),
@@ -340,9 +357,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             .map(
                               (group) => SizedBox(
                                 width: 150,
-                                child: GroupCardPortrait(
-                                  group: group,
-                                ),
+                                child: GroupCardPortrait(group: group),
                               ),
                             )
                             .toList(),
@@ -363,23 +378,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
       mainAxisAlignment: MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          flex: 2,
-          child: _buildOwnedGroupsSection(context),
-        ),
+        Expanded(flex: 2, child: _buildOwnedGroupsSection(context)),
         Expanded(
           flex: 3,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                flex: 1,
-                child: _buildJoinedGroupsSection(context),
-              ),
-              Expanded(
-                flex: 2,
-                child: _buildSuggestedGroupsSection(context),
-              ),
+              Expanded(flex: 1, child: _buildJoinedGroupsSection(context)),
+              Expanded(flex: 2, child: _buildSuggestedGroupsSection(context)),
             ],
           ),
         ),
@@ -388,23 +394,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildPortraitLayout(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.start,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          flex: 3,
-          child: _buildOwnedGroupsSection(context),
-        ),
-        Expanded(
-          flex: 4,
-          child: _buildJoinedGroupsSection(context),
-        ),
-        Expanded(
-          flex: 2,
-          child: _buildSuggestedGroupsSection(context),
-        ),
-      ],
+    final screenHeight = MediaQuery.of(context).size.height;
+
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: screenHeight * 0.35,
+            child: _buildOwnedGroupsSection(context),
+          ),
+          SizedBox(
+            height: screenHeight * 0.45,
+            child: _buildJoinedGroupsSection(context),
+          ),
+          SizedBox(
+            height: screenHeight * 0.35,
+            child: _buildSuggestedGroupsSection(context),
+          ),
+        ],
+      ),
     );
   }
 
@@ -415,7 +425,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: LayoutBuilder(
         builder: (context, constraints) {
           final isLandscape = constraints.maxWidth > constraints.maxHeight;
-          
+
           return isLandscape
               ? _buildLandscapeLayout(context)
               : _buildPortraitLayout(context);

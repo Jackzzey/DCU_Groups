@@ -44,7 +44,7 @@ class _GroupCardLandscapeState extends State<GroupCardLandscape> {
                     future: _roleFuture,
                     builder: (context, snapshot) {
                       return GroupCardImageHeader(
-                        groupId: widget.group.id!,
+                        group: widget.group,
                         role: snapshot.data,
                       );
                     },
@@ -110,23 +110,22 @@ class _GroupCardContainer extends StatelessWidget {
 }
 
 class GroupCardImageHeader extends StatelessWidget {
-  final int groupId;
+  final Group group;
   final GroupRole? role;
 
   const GroupCardImageHeader({
     super.key,
-    required this.groupId,
+    required this.group,
     required this.role,
   });
 
   @override
   Widget build(BuildContext context) {
-    debugPrint("role: $role");
     return Stack(
       children: [
         Positioned.fill(
           child: AsyncImage(
-            url: "https://picsum.photos/500/200?group=$groupId",
+            url: "https://picsum.photos/seed/${group.id}/500/200",
           ),
         ),
         if (role != null)
@@ -134,7 +133,12 @@ class GroupCardImageHeader extends StatelessWidget {
         Positioned(
           top: 8,
           right: 8,
-          child: CardActions(groupId: groupId, inGroup: role != null),
+          child: CardActions(
+            groupId: group.id!,
+            inGroup: role != null,
+            currentSize: group.members.length,
+            maxSize: group.memberLimit,
+          ),
         ),
       ],
     );
@@ -151,7 +155,6 @@ class GroupCardFooter extends StatelessWidget {
       builder: (context, constraints) {
         final padding = constraints.maxWidth * 0.05;
         final colorScheme = Theme.of(context).colorScheme;
-        const iconSize = 30.0;
         final maxRowWidth = constraints.maxWidth - padding * 2;
 
         return Container(
@@ -224,36 +227,10 @@ class GroupCardFooter extends StatelessWidget {
                               ),
                             ],
                           ),
-                          Container(
-                            width: iconSize,
-                            height: iconSize,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  Colors.white.withAlpha(40),
-                                  Colors.white.withAlpha(10),
-                                ],
-                              ),
-                              border: Border.all(
-                                color: Colors.white.withAlpha(80),
-                                width: 1,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withAlpha(20),
-                                  blurRadius: 4,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Icon(
-                              Icons.arrow_forward_ios_rounded,
-                              size: 14,
-                              color: colorScheme.onSurface.withAlpha(220),
-                            ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 20,
+                            color: colorScheme.onSurface.withValues(alpha: 0.6),
                           ),
                         ],
                       ),
