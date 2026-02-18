@@ -6,10 +6,6 @@ import 'package:dcu_groups/screens/academic/components/moodle_sync_card.dart';
 import 'package:dcu_groups/components/responsive_scaffold.dart';
 import 'package:dcu_groups/screens/interfaces/nav_screen.dart';
 import 'package:dcu_groups/screens/types/screen_info.dart';
-<<<<<<< HEAD
-=======
-import 'package:dcu_groups/services/auth/auth.dart';
->>>>>>> e32441277066619e15fd160499c3c8f389b56f3e
 import 'package:dcu_groups/services/moodle_integration/moodle_db.dart';
 import 'package:dcu_groups/services/moodle_integration/moodle_result.dart';
 import 'package:flutter/material.dart';
@@ -24,10 +20,10 @@ class AcademicScreen extends StatefulWidget implements NavScreen {
   final String title = "Academia";
 
   static ScreenInfo get info => const ScreenInfo(
-        routeName: '/academia',
-        navLabel: 'Academia',
-        navIcon: Icons.school,
-      );
+    routeName: '/academia',
+    navLabel: 'Academia',
+    navIcon: Icons.school,
+  );
 
   @override
   State<AcademicScreen> createState() => _AcademicScreenState();
@@ -154,43 +150,14 @@ class ActivityExplorer extends StatefulWidget {
 }
 
 class _ActivityExplorerState extends State<ActivityExplorer> {
-<<<<<<< HEAD
   late Future<MoodleResult<List<Map<String, dynamic>>>> _coursesFuture;
   late Future<MoodleResult<List<dynamic>>> _activitiesFuture;
-=======
-  Future<MoodleResult<List<Map<String, dynamic>>>>? _coursesFuture;
-  Future<MoodleResult<List<dynamic>>>? _activitiesFuture;
-  int? _previousMoodleId;
->>>>>>> e32441277066619e15fd160499c3c8f389b56f3e
 
   @override
   void initState() {
     super.initState();
-<<<<<<< HEAD
     _coursesFuture = MoodleDatabase.getUserCourses();
     _activitiesFuture = MoodleDatabase.getUserActivities();
-=======
-    _previousMoodleId = Auth.serverUserNotifier.user?.moodleId;
-    Auth.serverUserNotifier.addListener(_onServerUserChanged);
-    if (_previousMoodleId != null) {
-      _coursesFuture = MoodleDatabase.getUserCourses();
-      _activitiesFuture = MoodleDatabase.getUserActivities();
-    }
-  }
-
-  @override
-  void dispose() {
-    Auth.serverUserNotifier.removeListener(_onServerUserChanged);
-    super.dispose();
-  }
-
-  void _onServerUserChanged() {
-    final currentMoodleId = Auth.serverUserNotifier.user?.moodleId;
-    if (currentMoodleId != null && _previousMoodleId == null) {
-      _refetchData();
-    }
-    _previousMoodleId = currentMoodleId;
->>>>>>> e32441277066619e15fd160499c3c8f389b56f3e
   }
 
   void _refetchData() {
@@ -224,7 +191,6 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
           Expanded(
             child: TabBarView(
               children: [
-<<<<<<< HEAD
                 FutureBuilder<MoodleResult<List<Map<String, dynamic>>>>(
                   future: _coursesFuture,
                   builder: (context, snapshot) {
@@ -249,30 +215,6 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
                     );
                   },
                 ),
-=======
-                _coursesFuture == null
-                    ? _buildSyncPending(colorScheme)
-                    : FutureBuilder<MoodleResult<List<Map<String, dynamic>>>>(
-                        future: _coursesFuture,
-                        builder: (context, snapshot) {
-                          if (!snapshot.hasData) {
-                            return const Center(child: CircularProgressIndicator());
-                          }
-                          return _buildCoursesList(snapshot.data!, context, colorScheme);
-                        },
-                      ),
-                _activitiesFuture == null
-                    ? _buildSyncPending(colorScheme)
-                    : FutureBuilder<MoodleResult<List<dynamic>>>(
-                        future: _activitiesFuture,
-                        builder: (context, snapshot) {
-                          if (!snapshot.hasData) {
-                            return const Center(child: CircularProgressIndicator());
-                          }
-                          return _buildActivitiesList(snapshot.data!, context, colorScheme);
-                        },
-                      ),
->>>>>>> e32441277066619e15fd160499c3c8f389b56f3e
               ],
             ),
           ),
@@ -281,29 +223,6 @@ class _ActivityExplorerState extends State<ActivityExplorer> {
     );
   }
 
-<<<<<<< HEAD
-=======
-  Widget _buildSyncPending(ColorScheme colorScheme) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 24,
-            height: 24,
-            child: CircularProgressIndicator(strokeWidth: 2, color: colorScheme.primary),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Syncing with Moodle...',
-            style: TextStyle(color: colorScheme.onSurfaceVariant),
-          ),
-        ],
-      ),
-    );
-  }
-
->>>>>>> e32441277066619e15fd160499c3c8f389b56f3e
   Widget _buildCoursesList(
     MoodleResult<List<Map<String, dynamic>>> coursesResult,
     BuildContext context,

@@ -119,10 +119,6 @@ class GroupDatabaseService {
   Future<List<group_models.Group>> discoverGroups({
     String? search,
     List<int>? categoryIds,
-<<<<<<< HEAD
-=======
-    group_models.GroupType? groupType,
->>>>>>> e32441277066619e15fd160499c3c8f389b56f3e
   }) async {
     final result = await _wrap(() async {
       final queryParams = <String, String>{};
@@ -135,13 +131,6 @@ class GroupDatabaseService {
         queryParams['categories'] = categoryIds.join(',');
       }
 
-<<<<<<< HEAD
-=======
-      if (groupType != null) {
-        queryParams['type'] = groupType.toJson();
-      }
-
->>>>>>> e32441277066619e15fd160499c3c8f389b56f3e
       final uri = Uri(
         path: '/api/groups/discover/',
         queryParameters: queryParams.isEmpty ? null : queryParams,
@@ -338,18 +327,7 @@ class GroupDatabase {
   static Future<List<group_models.Group>> discoverGroups({
     String? search,
     List<int>? categoryIds,
-<<<<<<< HEAD
-  }) => _service.discoverGroups(
-    search: search,
-    categoryIds: categoryIds,
-=======
-    group_models.GroupType? groupType,
-  }) => _service.discoverGroups(
-    search: search,
-    categoryIds: categoryIds,
-    groupType: groupType,
->>>>>>> e32441277066619e15fd160499c3c8f389b56f3e
-  );
+  }) => _service.discoverGroups(search: search, categoryIds: categoryIds);
 
   static Future<group_models.Group?> createGroup({
     required String name,
