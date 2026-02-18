@@ -48,6 +48,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
     setState(() {
       _groupingFuture = MoodleDatabase.getGroupingByAssignment(
         assignmentId: widget.assignmentId,
+        courseId: widget.courseId,
       );
     });
   }

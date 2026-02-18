@@ -11,6 +11,7 @@ from django_app.models import (
 )
 from moodle_integration.services import moodle_groupings
 from moodle_integration.services import moodle_groups
+from moodle_integration.services.moodle_assignments import get_assignment
 
 
 logger = logging.getLogger(__name__)
@@ -108,32 +109,41 @@ def initialize_grouping_with_empty_groups(
             
             name = grouping_name or f"Assignment {assignment_id} Groups"
             
-            moodle_grouping_id = moodle_groupings.create_grouping(
+            moodle_grouping_id = moodle_groupings.get_or_create_grouping(
                 course_id=course_id,
                 name=name,
-                description=f"Grouping for assignment {assignment_id}"
             )
-            
+
             if not moodle_grouping_id:
                 return {
                     'success': False,
-                    'error': 'Failed to create grouping on Moodle'
+                    'error': 'Failed to get or create grouping on Moodle'
                 }
             
             grouping.moodle_id = moodle_grouping_id
             grouping.is_initialized = True
             grouping.initialized_at = timezone.now()
             grouping.save()
-            
-            success = moodle_groupings.assign_grouping_to_assignment(
-                assignment_id=assignment_id,
-                grouping_id=moodle_grouping_id,
-                groupmode=1
-            )
-            
-            if not success:
+
+            try:
+                assignment_data = get_assignment(
+                    course_id=course_id, assignment_id=assignment_id
+                )
+                cmid = assignment_data.get('cmid', assignment_id)
+            except Exception as exc:
                 logger.warning(
-                    f"Failed to assign grouping {moodle_grouping_id} to assignment {assignment_id}"
+                    f"Could not fetch cmid for assignment {assignment_id}: {exc}. Falling back."
+                )
+                cmid = assignment_id
+
+            update_result = moodle_groupings.update_assignment_grouping(
+                cmid=cmid,
+                grouping_id=moodle_grouping_id,
+                group_mode=1
+            )
+            if isinstance(update_result, dict) and not update_result.get('status', True):
+                logger.warning(
+                    f"update_assignment_grouping failure for cmid={cmid}: {update_result}"
                 )
             
             groups_created = []
@@ -188,22 +198,19 @@ def find_best_group_for_user(
 ) -> dict:
     try:
         grouping = Grouping.objects.select_related('settings').get(id=grouping_id)
-        
         if not hasattr(grouping, 'settings'):
             return {
                 'success': False,
                 'error': 'Grouping settings not found'
             }
-        
         settings = grouping.settings
         available_groups = []
-        
         for group in grouping.groups.all():
             if exclude_group_id and group.id == exclude_group_id:
                 continue
-                
-            member_count = group.memberships.count()
-            
+
+            member_count = group.memberships.count() + group.moodle_member_count
+
             if member_count < settings.max_group_size:
                 available_groups.append({
                     'group': group,
@@ -289,8 +296,8 @@ def assign_user_to_group(user, group, grouping, remove_existing=False) -> dict:
             
             settings = grouping.settings if hasattr(grouping, 'settings') else None
             if settings:
-                member_count = group.memberships.count()
-                logger.info(f"[assign_user_to_group] Group {group.id} has {member_count}/{settings.max_group_size} members")
+                member_count = group.memberships.count() + group.moodle_member_count
+                logger.info(f"[assign_user_to_group] Group {group.id} has {member_count}/{settings.max_group_size} members (incl. {group.moodle_member_count} Moodle-only)")
                 if member_count >= settings.max_group_size:
                     logger.warning(f"[assign_user_to_group] Group {group.id} is full")
                     return {
@@ -331,6 +338,67 @@ def assign_user_to_group(user, group, grouping, remove_existing=False) -> dict:
         }
 
 
+def sync_moodle_members_to_groups(grouping_id: int) -> dict:
+    try:
+        grouping = Grouping.objects.select_related('settings').get(id=grouping_id)
+        groups_updated = 0
+        moodle_only_total = 0
+
+        for group in grouping.groups.all():
+            if not group.moodle_id:
+                continue
+
+            moodle_member_data = moodle_groups.get_group_members(group.moodle_id)
+            if not moodle_member_data:
+                continue
+            moodle_user_ids = set()
+            for entry in moodle_member_data:
+                if isinstance(entry, dict):
+                    if 'userids' in entry:
+                        moodle_user_ids.update(entry['userids'])
+                    elif 'id' in entry:
+                        moodle_user_ids.add(entry['id'])
+
+            if not moodle_user_ids:
+                continue
+
+            moodle_only_count = 0
+            for moodle_uid in moodle_user_ids:
+                try:
+                    user = User.objects.get(moodle_id=moodle_uid)
+                    if not Membership.objects.filter(user=user, group=group).exists():
+                        Membership.objects.create(
+                            user=user,
+                            group=group,
+                            role=Membership.ROLE_MEMBER
+                        )
+                        logger.info(
+                            f"[sync_moodle_members] Added Django membership for Moodle user {moodle_uid} to group {group.id}"
+                        )
+                except User.DoesNotExist:
+                    moodle_only_count += 1
+
+            group.moodle_member_count = moodle_only_count
+            group.save(update_fields=['moodle_member_count'])
+            moodle_only_total += moodle_only_count
+            groups_updated += 1
+
+        grouping.last_synced_at = timezone.now()
+        grouping.save(update_fields=['last_synced_at'])
+
+        return {
+            'success': True,
+            'groups_updated': groups_updated,
+            'moodle_only_members': moodle_only_total,
+        }
+
+    except Grouping.DoesNotExist:
+        return {'success': False, 'error': 'Grouping not found'}
+    except Exception as e:
+        logger.error(f"Error syncing Moodle members: {e}", exc_info=True)
+        return {'success': False, 'error': str(e)}
+
+
 def push_grouping_to_moodle(
     grouping_id: int,
     assignment_id: int,
@@ -343,38 +411,61 @@ def push_grouping_to_moodle(
             if not grouping.course_id:
                 return {
                     'success': False,
-                    'error': 'Course ID not set for grouping'
+                    'error': 'Course ID not set for grouping. Save grouping settings with a course first.'
                 }
-            
+
             course_id = grouping.course_id
-            
+            try:
+                assignment_data = get_assignment(
+                    course_id=course_id, assignment_id=assignment_id
+                )
+                cmid = assignment_data.get('cmid', assignment_id)
+            except Exception as exc:
+                logger.warning(
+                    f"Could not fetch assignment cmid for assignment {assignment_id}: {exc}. Falling back to assignment_id."
+                )
+                cmid = assignment_id
+
             if not grouping.moodle_id:
                 name = grouping_name or f"Assignment {assignment_id} Groups"
-                
-                moodle_grouping_id = moodle_groupings.create_grouping(
+                moodle_grouping_id = moodle_groupings.get_or_create_grouping(
                     course_id=course_id,
                     name=name,
-                    description=f"Grouping for assignment {assignment_id}"
                 )
-                
+
                 if not moodle_grouping_id:
                     return {
                         'success': False,
                         'error': 'Failed to create grouping on Moodle'
                     }
-                
+
                 grouping.moodle_id = moodle_grouping_id
-                grouping.save()
-                
-                moodle_groupings.assign_grouping_to_assignment(
-                    assignment_id=assignment_id,
-                    grouping_id=moodle_grouping_id,
-                    groupmode=1
+                grouping.save(update_fields=['moodle_id'])
+            else:
+                moodle_grouping_id = grouping.moodle_id
+
+            update_result = moodle_groupings.update_assignment_grouping(
+                cmid=cmid,
+                grouping_id=moodle_grouping_id,
+                group_mode=1
+            )
+            if isinstance(update_result, dict) and not update_result.get('status', True):
+                logger.warning(
+                    f"update_assignment_grouping returned non-success for cmid={cmid}: {update_result}"
                 )
-            
+
+            existing_moodle_grouping = moodle_groupings.get_grouping(moodle_grouping_id)
+            existing_moodle_group_ids = set()
+            if isinstance(existing_moodle_grouping, list):
+                for g in existing_moodle_grouping:
+                    groups_in_g = g.get('groups', [])
+                    for mg in groups_in_g:
+                        if isinstance(mg, dict) and 'id' in mg:
+                            existing_moodle_group_ids.add(mg['id'])
+
             groups_synced = 0
             members_synced = 0
-            
+
             for group in grouping.groups.all():
                 if not group.moodle_id:
                     moodle_group_id = moodle_groups.create_group(
@@ -382,24 +473,28 @@ def push_grouping_to_moodle(
                         group_name=group.name,
                         description=f"Group for assignment {assignment_id}"
                     )
-                    
+
                     if moodle_group_id:
                         group.moodle_id = moodle_group_id
-                        group.save()
-                        
-                        moodle_groupings.assign_group_to_grouping(
-                            grouping_id=grouping.moodle_id,
-                            group_id=moodle_group_id
-                        )
+                        group.save(update_fields=['moodle_id'])
+
+                        if moodle_group_id not in existing_moodle_group_ids:
+                            moodle_groupings.assign_group_to_grouping(
+                                grouping_id=moodle_grouping_id,
+                                group_id=moodle_group_id
+                            )
                         groups_synced += 1
-                
+                else:
+                    if group.moodle_id not in existing_moodle_group_ids:
+                        moodle_groupings.assign_group_to_grouping(
+                            grouping_id=moodle_grouping_id,
+                            group_id=group.moodle_id
+                        )
+
                 if group.moodle_id:
                     members = group.memberships.select_related('user').all()
-                    user_ids = [
-                        m.user.moodle_id for m in members 
-                        if m.user.moodle_id
-                    ]
-                    
+                    user_ids = [m.user.moodle_id for m in members if m.user.moodle_id]
+
                     if user_ids:
                         success = moodle_groups.add_group_members(
                             group_id=group.moodle_id,
@@ -407,10 +502,12 @@ def push_grouping_to_moodle(
                         )
                         if success:
                             members_synced += len(user_ids)
-            
+
             grouping.last_synced_at = timezone.now()
-            grouping.save()
-            
+            grouping.save(update_fields=['last_synced_at'])
+
+            sync_moodle_members_to_groups(grouping_id)
+
             return {
                 'success': True,
                 'grouping_id': grouping.id,
@@ -418,7 +515,7 @@ def push_grouping_to_moodle(
                 'groups_synced': groups_synced,
                 'members_synced': members_synced
             }
-            
+
     except Grouping.DoesNotExist:
         return {
             'success': False,
