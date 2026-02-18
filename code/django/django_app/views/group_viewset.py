@@ -30,12 +30,14 @@ from django_app.services.group_assignment_service import (
     assign_user_to_group,
     push_grouping_to_moodle,
     sync_grouping_to_moodle,
+    sync_moodle_members_to_groups,
     force_group_all_users,
     auto_group_past_deadline_groupings,
 )
 
 from moodle_integration.services.moodle_user_and_courses import(
-    get_course_enrollment_count
+    get_course_enrollment_count,
+    get_is_teacher,
 )
 import logging
 
@@ -70,13 +72,19 @@ class IsGroupLeader(permissions.BasePermission):
 
 class IsTeacher(permissions.BasePermission):
     def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and hasattr(request.user, "is_teacher")
-            and request.user.is_teacher
-        )
+        if not request.user.is_authenticated or not request.user.moodle_id:
+            return False
+
+        course_id = request.data.get("course_id") or request.query_params.get("course_id")
+        if course_id:
+            return get_is_teacher(request.user.moodle_id, int(course_id))
+
+        return True
 
     def has_object_permission(self, request, view, obj):
+        if not request.user.is_authenticated or not request.user.moodle_id:
+            return False
+
         if isinstance(obj, Grouping):
             grouping = obj
         elif isinstance(obj, GroupingSettings):
@@ -84,7 +92,10 @@ class IsTeacher(permissions.BasePermission):
         else:
             return False
 
-        return request.user.is_authenticated
+        if not grouping.course_id:
+            return False
+
+        return get_is_teacher(request.user.moodle_id, grouping.course_id)
 
 
 class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
@@ -509,12 +520,17 @@ class GroupingViewSet(viewsets.ModelViewSet):
 
         try:
             assignment_id = int(assignment_id)
+            course_id_param = request.query_params.get('course_id')
 
             with transaction.atomic():
                 grouping, created = Grouping.objects.get_or_create(
                     assignment_id=assignment_id,
                     defaults={"is_initialized": False},
                 )
+
+                if course_id_param and not grouping.course_id:
+                    grouping.course_id = int(course_id_param)
+                    grouping.save(update_fields=['course_id'])
 
                 if not hasattr(grouping, "settings"):
                     GroupingSettings.objects.create(grouping=grouping)
@@ -591,7 +607,7 @@ class GroupingViewSet(viewsets.ModelViewSet):
             )
 
 
-    @action(detail=False, methods=["post"], url_path="settings")
+    @action(detail=False, methods=["post"], url_path="settings", permission_classes=[permissions.IsAuthenticated, IsTeacher])
     def save_settings(self, request):
         serializer = GroupingCreateUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -613,6 +629,10 @@ class GroupingViewSet(viewsets.ModelViewSet):
                         assignment_id=assignment_id,
                         defaults={"assignment_id": assignment_id},
                     )
+
+                if course_id and not grouping.course_id:
+                    grouping.course_id = int(course_id)
+                    grouping.save(update_fields=['course_id'])
 
                 if hasattr(grouping, "settings"):
                     settings = grouping.settings
@@ -884,12 +904,17 @@ class GroupingViewSet(viewsets.ModelViewSet):
         grouping = self.get_object()
         assignment_id = request.data.get('assignment_id', grouping.assignment_id)
         grouping_name = request.data.get('grouping_name')
+        course_id = request.data.get('course_id')
 
         if not assignment_id:
             return Response(
                 {'error': 'assignment_id is required'},
                 status=status.HTTP_400_BAD_REQUEST
             )
+
+        if course_id and not grouping.course_id:
+            grouping.course_id = int(course_id)
+            grouping.save(update_fields=['course_id'])
 
         result = push_grouping_to_moodle(
             grouping_id=grouping.id,
@@ -905,8 +930,23 @@ class GroupingViewSet(viewsets.ModelViewSet):
     @action(
         detail=True,
         methods=["post"],
+        url_path="sync-from-moodle",
+        permission_classes=[permissions.IsAuthenticated, IsTeacher]
+    )
+    def sync_from_moodle(self, request, pk=None):
+        grouping = self.get_object()
+        result = sync_moodle_members_to_groups(grouping_id=grouping.id)
+
+        if result['success']:
+            return Response(result, status=status.HTTP_200_OK)
+        else:
+            return Response(result, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(
+        detail=True,
+        methods=["post"],
         url_path="force-group-all",
-        permission_classes=[permissions.IsAuthenticated]
+        permission_classes=[permissions.IsAuthenticated, IsTeacher]
     )
     def force_group_all(self, request, pk=None):
         grouping = self.get_object()

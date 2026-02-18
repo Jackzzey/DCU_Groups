@@ -226,7 +226,7 @@ class MoodleDatabaseService {
   }) {
     return _wrap<List<Map<String, dynamic>>>(() async {
       final response = await server.get(
-        "/api/groupings/assignment/$assignmentId/",
+        "/api/groupings/assignment/$assignmentId/?course_id=$courseId",
         headers: await _getHeaders(),
         base: BaseUrl.server,
       );
@@ -246,10 +246,14 @@ class MoodleDatabaseService {
 
   Future<MoodleResult<Map<String, dynamic>>> getGroupingSettings({
     required int assignmentId,
+    int? courseId,
   }) async {
     return _wrap<Map<String, dynamic>>(() async {
+      final path = courseId != null
+          ? "/api/groupings/assignment/$assignmentId/?course_id=$courseId"
+          : "/api/groupings/assignment/$assignmentId/";
       final response = await server.get(
-        "/api/groupings/assignment/$assignmentId/",
+        path,
         headers: await _getHeaders(),
         base: BaseUrl.server,
       );
@@ -304,12 +308,17 @@ class MoodleDatabaseService {
     required int groupingId,
     required int assignmentId,
     String? groupingName,
+    int? courseId,
   }) async {
     return _wrap<Map<String, dynamic>>(() async {
       final payload = <String, dynamic>{'assignment_id': assignmentId};
 
       if (groupingName != null) {
         payload['grouping_name'] = groupingName;
+      }
+
+      if (courseId != null) {
+        payload['course_id'] = courseId;
       }
 
       final response = await server.post(
@@ -353,10 +362,14 @@ class MoodleDatabaseService {
 
   Future<MoodleResult<Map<String, dynamic>>> getGroupingByAssignment({
     required int assignmentId,
+    int? courseId,
   }) async {
     return _wrap<Map<String, dynamic>>(() async {
+      final path = courseId != null
+          ? "/api/groupings/assignment/$assignmentId/?course_id=$courseId"
+          : "/api/groupings/assignment/$assignmentId/";
       final response = await server.get(
-        "/api/groupings/assignment/$assignmentId/",
+        path,
         headers: await _getHeaders(),
         base: BaseUrl.server,
       );
@@ -563,8 +576,9 @@ class MoodleDatabase {
 
   static Future<MoodleResult<Map<String, dynamic>>> getGroupingSettings({
     required int assignmentId,
+    int? courseId,
   }) async {
-    return _instance.getGroupingSettings(assignmentId: assignmentId);
+    return _instance.getGroupingSettings(assignmentId: assignmentId, courseId: courseId);
   }
 
   static Future<MoodleResult<Map<String, dynamic>>> saveGroupingSettings({
@@ -585,11 +599,13 @@ class MoodleDatabase {
     required int groupingId,
     required int assignmentId,
     String? groupingName,
+    int? courseId,
   }) async {
     return _instance.pushGroupingToMoodle(
       groupingId: groupingId,
       assignmentId: assignmentId,
       groupingName: groupingName,
+      courseId: courseId,
     );
   }
 
@@ -601,8 +617,9 @@ class MoodleDatabase {
 
   static Future<MoodleResult<Map<String, dynamic>>> getGroupingByAssignment({
     required int assignmentId,
+    int? courseId,
   }) async {
-    return _instance.getGroupingByAssignment(assignmentId: assignmentId);
+    return _instance.getGroupingByAssignment(assignmentId: assignmentId, courseId: courseId);
   }
 
   static Future<MoodleResult<List<Map<String, dynamic>>>> getGroupingGroups({

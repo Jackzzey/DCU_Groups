@@ -22,6 +22,10 @@ class Group(models.Model):
     categories = models.ManyToManyField(Category, related_name="groups", blank=True)
     moodle_id = models.IntegerField(null=True, blank=True)
     moodle_grouping_id = models.IntegerField(null=True, blank=True)
+    moodle_member_count = models.IntegerField(
+        default=0,
+        help_text="Count of Moodle-only members not tracked in Django (occupies capacity)"
+    )
     member_limit = models.IntegerField(default=50)
     leader = models.ForeignKey(
         User,
@@ -41,7 +45,7 @@ class Group(models.Model):
         return self.name
 
     def get_available_capacity(self) -> int:
-        current_count = self.memberships.count()
+        current_count = self.memberships.count() + self.moodle_member_count
         return max(0, self.member_limit - current_count)
 
 
