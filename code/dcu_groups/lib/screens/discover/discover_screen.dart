@@ -28,6 +28,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   List<Group> _groups = [];
   List<Category> _allCategories = [];
   List<int> _selectedCategoryIds = [];
+  GroupType? _selectedGroupType;
   bool _isLoading = false;
   bool _isLoadingCategories = true;
 
@@ -68,6 +69,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         categoryIds: _selectedCategoryIds.isEmpty
           ? null
           : _selectedCategoryIds,
+        groupType: _selectedGroupType,
       );
 
       setState(() {
@@ -80,24 +82,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     }
   }
 
-  void _toggleCategory(int categoryId) {
-    setState(() {
-      if (_selectedCategoryIds.contains(categoryId)) {
-        _selectedCategoryIds.remove(categoryId);
-      } else {
-        _selectedCategoryIds.add(categoryId);
-      }
-    });
-    _searchGroups();
-  }
-
   void _clearFilters() {
     setState(() {
       _selectedCategoryIds.clear();
+      _selectedGroupType = null;
       _searchController.clear();
     });
     _searchGroups();
   }
+
+  bool get _hasActiveFilters =>
+      _selectedCategoryIds.isNotEmpty || _selectedGroupType != null;
 
   Widget _buildSearchBar() {
     return Padding(
@@ -133,60 +128,118 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 
-  Widget _buildCategoryFilters() {
+  Future<void> _showCategoryDialog() async {
+    final selected = List<int>.from(_selectedCategoryIds);
+    final confirmed = await showDialog<List<int>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return AlertDialog(
+            title: const Text('Filter by Category'),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: _allCategories.map((cat) {
+                    return CheckboxListTile(
+                      title: Text(cat.name),
+                      value: selected.contains(cat.id),
+                      onChanged: (checked) {
+                        setDialogState(() {
+                          if (checked == true) {
+                            selected.add(cat.id);
+                          } else {
+                            selected.remove(cat.id);
+                          }
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, <int>[]),
+                child: const Text('Clear'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, selected),
+                child: const Text('Apply'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (confirmed != null) {
+      setState(() => _selectedCategoryIds = confirmed);
+      _searchGroups();
+    }
+  }
+
+  Widget _buildCategoryButton() {
+    final label = _selectedCategoryIds.isEmpty
+        ? 'All Categories'
+        : '${_selectedCategoryIds.length} Selected';
+    return OutlinedButton.icon(
+      icon: const Icon(Icons.category_outlined, size: 16),
+      label: Text(label),
+      onPressed: _allCategories.isEmpty ? null : _showCategoryDialog,
+    );
+  }
+
+  Widget _buildFilters() {
     if (_isLoadingCategories) {
       return const Padding(
-        padding: EdgeInsets.all(16),
-        child: Center(child: CircularProgressIndicator()),
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)),
       );
     }
 
-    if (_allCategories.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Text(
-                'Filter by Category',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              if (_selectedCategoryIds.isNotEmpty)
+              if (_allCategories.isNotEmpty) ...[
+                _buildCategoryButton(),
+                const SizedBox(width: 8),
+              ],
+              if (_hasActiveFilters)
                 TextButton(
                   onPressed: _clearFilters,
                   child: const Text('Clear All'),
                 ),
             ],
           ),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            children: _allCategories.map((category) {
-              final isSelected = _selectedCategoryIds.contains(category.id);
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: FilterChip(
-                  label: Text(category.name),
-                  selected: isSelected,
-                  onSelected: (_) => _toggleCategory(category.id),
-                  showCheckmark: true,
-                ),
-              );
-            }).toList(),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SegmentedButton<GroupType?>(
+              segments: const [
+                ButtonSegment(value: null, label: Text('All')),
+                ButtonSegment(value: GroupType.clubSociety, label: Text('Clubs')),
+                ButtonSegment(value: GroupType.regular, label: Text('Regular')),
+              ],
+              selected: {_selectedGroupType},
+              onSelectionChanged: (Set<GroupType?> val) {
+                setState(() => _selectedGroupType = val.first);
+                _searchGroups();
+              },
+              showSelectedIcon: false,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-      ],
+          const SizedBox(height: 8),
+        ],
+      ),
     );
   }
 
@@ -253,7 +306,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       body: Column(
         children: [
           _buildSearchBar(),
-          _buildCategoryFilters(),
+          _buildFilters(),
           _buildGroupsList(),
         ],
       ),
