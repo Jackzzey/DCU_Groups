@@ -28,6 +28,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   List<Group> _groups = [];
   List<Category> _allCategories = [];
   List<int> _selectedCategoryIds = [];
+<<<<<<< HEAD
+=======
+  GroupType? _selectedGroupType;
+>>>>>>> e32441277066619e15fd160499c3c8f389b56f3e
   bool _isLoading = false;
   bool _isLoadingCategories = true;
 
@@ -68,6 +72,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         categoryIds: _selectedCategoryIds.isEmpty
           ? null
           : _selectedCategoryIds,
+<<<<<<< HEAD
+=======
+        groupType: _selectedGroupType,
+>>>>>>> e32441277066619e15fd160499c3c8f389b56f3e
       );
 
       setState(() {
@@ -80,6 +88,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     }
   }
 
+<<<<<<< HEAD
   void _toggleCategory(int categoryId) {
     setState(() {
       if (_selectedCategoryIds.contains(categoryId)) {
@@ -94,11 +103,23 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   void _clearFilters() {
     setState(() {
       _selectedCategoryIds.clear();
+=======
+  void _clearFilters() {
+    setState(() {
+      _selectedCategoryIds.clear();
+      _selectedGroupType = null;
+>>>>>>> e32441277066619e15fd160499c3c8f389b56f3e
       _searchController.clear();
     });
     _searchGroups();
   }
 
+<<<<<<< HEAD
+=======
+  bool get _hasActiveFilters =>
+      _selectedCategoryIds.isNotEmpty || _selectedGroupType != null;
+
+>>>>>>> e32441277066619e15fd160499c3c8f389b56f3e
   Widget _buildSearchBar() {
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -133,6 +154,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 
+<<<<<<< HEAD
   Widget _buildCategoryFilters() {
     if (_isLoadingCategories) {
       return const Padding(
@@ -160,12 +182,101 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 ),
               ),
               if (_selectedCategoryIds.isNotEmpty)
+=======
+  Future<void> _showCategoryDialog() async {
+    final selected = List<int>.from(_selectedCategoryIds);
+    final confirmed = await showDialog<List<int>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return AlertDialog(
+            title: const Text('Filter by Category'),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: _allCategories.map((cat) {
+                    return CheckboxListTile(
+                      title: Text(cat.name),
+                      value: selected.contains(cat.id),
+                      onChanged: (checked) {
+                        setDialogState(() {
+                          if (checked == true) {
+                            selected.add(cat.id);
+                          } else {
+                            selected.remove(cat.id);
+                          }
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, <int>[]),
+                child: const Text('Clear'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, selected),
+                child: const Text('Apply'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (confirmed != null) {
+      setState(() => _selectedCategoryIds = confirmed);
+      _searchGroups();
+    }
+  }
+
+  Widget _buildCategoryButton() {
+    final label = _selectedCategoryIds.isEmpty
+        ? 'All Categories'
+        : '${_selectedCategoryIds.length} Selected';
+    return OutlinedButton.icon(
+      icon: const Icon(Icons.category_outlined, size: 16),
+      label: Text(label),
+      onPressed: _allCategories.isEmpty ? null : _showCategoryDialog,
+    );
+  }
+
+  Widget _buildFilters() {
+    if (_isLoadingCategories) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (_allCategories.isNotEmpty) ...[
+                _buildCategoryButton(),
+                const SizedBox(width: 8),
+              ],
+              if (_hasActiveFilters)
+>>>>>>> e32441277066619e15fd160499c3c8f389b56f3e
                 TextButton(
                   onPressed: _clearFilters,
                   child: const Text('Clear All'),
                 ),
             ],
           ),
+<<<<<<< HEAD
         ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -187,6 +298,28 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         ),
         const SizedBox(height: 8),
       ],
+=======
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SegmentedButton<GroupType?>(
+              segments: const [
+                ButtonSegment(value: null, label: Text('All')),
+                ButtonSegment(value: GroupType.clubSociety, label: Text('Clubs')),
+                ButtonSegment(value: GroupType.regular, label: Text('Regular')),
+              ],
+              selected: {_selectedGroupType},
+              onSelectionChanged: (Set<GroupType?> val) {
+                setState(() => _selectedGroupType = val.first);
+                _searchGroups();
+              },
+              showSelectedIcon: false,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+>>>>>>> e32441277066619e15fd160499c3c8f389b56f3e
     );
   }
 
@@ -253,7 +386,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       body: Column(
         children: [
           _buildSearchBar(),
+<<<<<<< HEAD
           _buildCategoryFilters(),
+=======
+          _buildFilters(),
+>>>>>>> e32441277066619e15fd160499c3c8f389b56f3e
           _buildGroupsList(),
         ],
       ),
