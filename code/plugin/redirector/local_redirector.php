@@ -7,23 +7,53 @@ if (!defined('DEBUG_DEVELOPER')) {
 }
 
 $return = required_param('return', PARAM_URL);
-$flutter_base_url = 'https://groups-6627d.web.app' . '/#/';
-$flutter_base_url_alt = 'https://groups-6627d.firebaseapp.com' . '/#/';
 $flutter_port = 5243;
-$allowed = [
-    'http://localhost:' . $flutter_port . '/#/academia',
-    'http://localhost:' . $flutter_port . '/#/user/setup/academic',
-    $flutter_base_url . 'academia',
-    $flutter_base_url . 'user/setup/academic',
-    $flutter_base_url_alt . 'academia',
-    $flutter_base_url_alt . 'user/setup/academic',
+
+$allowed_hosts = [
+    'localhost',
+    'groups-6627d.web.app',
+    'groups-6627d.firebaseapp.com',
 ];
 
-if (!in_array($return, $allowed, true)) {
-    debugging('Return URL: ' . $return, DEBUG_DEVELOPER);
-    debugging('Allowed URLs: ' . print_r($allowed, true), DEBUG_DEVELOPER);
+$allowed_routes = [
+    '/academia',
+    '/user/setup/academic',
+    '/academia/teacher-setup',
+];
+
+$parsed = parse_url($return);
+
+if (!$parsed || empty($parsed['host'])) {
     throw new moodle_exception('invalidreturnurl', 'error');
 }
+
+$host_valid = in_array($parsed['host'], $allowed_hosts, true);
+
+if ($parsed['host'] === 'localhost') {
+    $host_valid = $host_valid && isset($parsed['port']) && (int)$parsed['port'] === $flutter_port;
+}
+
+$route_valid = false;
+
+if (!empty($parsed['fragment'])) {
+
+    $fragment_route = strtok($parsed['fragment'], '?');
+
+    foreach ($allowed_routes as $route) {
+        if (strpos($fragment_route, $route) === 0) {
+            $route_valid = true;
+            break;
+        }
+    }
+}
+
+
+if (!$host_valid || !$route_valid) {
+    debugging('Return URL: ' . $return, DEBUG_DEVELOPER);
+    throw new moodle_exception('invalidreturnurl', 'error');
+}
+
+
 
 require_login();
 global $USER, $DB;

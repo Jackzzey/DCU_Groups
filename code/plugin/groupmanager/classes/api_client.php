@@ -2,7 +2,7 @@
 namespace block_groupmanager;
 defined('MOODLE_INTERNAL') || die();
 
-// ryans original api tester just rename to block_groupmanager_api_client and change the code back in block_groupmanager to get this
+// ryans original api tester (legacy i think)
 class block_groupmanager_api_client_test {
     public function fetch($url) {
         $context = stream_context_create([
@@ -179,8 +179,7 @@ class api_client {
 
         $url = block_groupmanager_get_default_api_url();
         if (!$url) {
-            debugging("error no url for django");
-            return;
+            return; // Sync URL not set 
         }
 
         $curl = new \curl([
@@ -192,5 +191,79 @@ class api_client {
             'Authorization: Bearer ' . get_config('block_groupmanager', 'api_token'),
         ]);
         $curl->post($url, json_encode($payload));
+    }
+    // js doc
+    /**
+     * Create or patch grouping settings on the Django server for a given
+     * course + assignment.  Calls the internal Moodle API endpoint which is
+     * protected by network-level trust (MOODLE_INTERNAL_ONLY=True in Django).
+     *
+     * @param int   $course_id      Moodle course ID.
+     * @param int   $assignment_id  Moodle assignment (module) ID.
+     * @param array $settings       Associative array of GroupingSettings fields.
+     * @param int|null $grouping_id Existing grouping ID to patch (null = auto-create).
+     * @return array Decoded JSON response from Django.
+     * @throws Exception When the server URL is not configured or the request fails.
+     */
+    public static function save_grouping_settings(
+        int $course_id,
+        int $assignment_id,
+        array $settings,
+        ?int $grouping_id = null
+    ): array {
+        $server_url = get_config('block_groupmanager', 'server_url');
+        if (!$server_url) {
+            throw new \Exception(get_string('error_no_server_url', 'block_groupmanager'));
+        }
+
+        $url = rtrim($server_url, '/') . '/api/block/groupings/settings/';
+
+        $body = [
+            'course_id'     => $course_id,
+            'assignment_id' => $assignment_id,
+            'settings'      => $settings,
+        ];
+        if ($grouping_id !== null) {
+            $body['grouping_id'] = $grouping_id;
+        }
+
+        $json_body = json_encode($body);
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => $json_body,
+            CURLOPT_HTTPHEADER     => [
+                'Content-Type: application/json',
+                'Content-Length: ' . strlen($json_body),
+                'Authorization: Bearer ' . get_config('block_groupmanager', 'api_token'),
+            ],
+            CURLOPT_TIMEOUT        => 15,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => false,
+        ]);
+
+        $raw        = curl_exec($ch);
+        $http_code  = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curl_error = curl_error($ch);
+        curl_close($ch);
+
+        if ($raw === false) {
+            throw new \Exception('Could not reach the server: ' . $curl_error);
+        }
+
+        $data = json_decode($raw, true);
+        if ($data === null) {
+            throw new \Exception(
+                'Invalid JSON response from server (HTTP ' . $http_code . '): ' . substr($raw, 0, 200)
+            );
+        }
+
+        if ($http_code >= 400) {
+            $error = isset($data['error']) ? $data['error'] : 'Server error (HTTP ' . $http_code . ')';
+            throw new \Exception($error);
+        }
+
+        return $data;
     }
 }

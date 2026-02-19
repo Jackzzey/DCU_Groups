@@ -1,5 +1,6 @@
 import 'package:dcu_groups/components/async_image.dart';
 import 'package:dcu_groups/flows/group_setup/group_setup_flow.dart';
+import 'package:dcu_groups/services/auth/auth.dart';
 import 'package:dcu_groups/services/db/db_group.dart';
 import 'package:dcu_groups/services/db/db.dart';
 import 'package:dcu_groups/services/db/models/models.dart';
@@ -35,6 +36,7 @@ class _GroupScreenState extends State<GroupScreen> {
   Group? _group;
   bool _isLoading = true;
   String? _error;
+  bool _isMember = true;
 
   @override
   void initState() {
@@ -46,6 +48,7 @@ class _GroupScreenState extends State<GroupScreen> {
     setState(() {
       _isLoading = true;
       _error = null;
+      _isMember = true;
     });
 
     try {
@@ -53,8 +56,13 @@ class _GroupScreenState extends State<GroupScreen> {
       final group = await GroupDatabase.getGroup(groupId);
 
       if (mounted) {
+        final currentUserId = Auth.serverUser?.firebaseUid;
+        final isMember = group != null &&
+            (currentUserId == null ||
+                group.members.any((m) => m.userId == currentUserId));
         setState(() {
           _group = group;
+          _isMember = isMember;
           _isLoading = false;
         });
       }
@@ -82,7 +90,7 @@ class _GroupScreenState extends State<GroupScreen> {
       );
     }
 
-    if (_error != null || _group == null) {
+    if (_error != null) {
       return Scaffold(
         backgroundColor: colorScheme.surface,
         body: Center(
@@ -91,11 +99,51 @@ class _GroupScreenState extends State<GroupScreen> {
             children: [
               Icon(Icons.error_outline, size: 64, color: colorScheme.error),
               const SizedBox(height: 16),
-              Text(_error ?? 'Group not found'),
+              Text(_error!),
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: () => context.pop(),
                 child: const Text('Go Back'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_group == null || !_isMember) {
+      return Scaffold(
+        backgroundColor: colorScheme.surface,
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.group_off_outlined,
+                size: 72,
+                color: colorScheme.outline,
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'You are not in this group',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Join or request access to view group content.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 28),
+              ElevatedButton.icon(
+                onPressed: () => context.pop(),
+                icon: const Icon(Icons.arrow_back),
+                label: const Text('Go Back'),
               ),
             ],
           ),

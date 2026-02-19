@@ -181,7 +181,16 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
 
             _autoGroupAfterEnrollment =
                 settings['auto_group_after_enrollment'] ?? true;
-            _lateJoinerPolicy = settings['late_joiner_policy'] ?? 'fill_gaps';
+            final rawPolicy = settings['late_joiner_policy'];
+
+            if (rawPolicy == 'fillgaps') {
+              _lateJoinerPolicy = 'fill_gaps';
+            } else if (rawPolicy == 'overflow') {
+              _lateJoinerPolicy = 'overflow';
+            } else {
+              _lateJoinerPolicy = 'fill_gaps';
+            }
+
             _professionalNetworking =
                 settings['professional_networking'] ?? false;
             _heterogeneousGrouping =
@@ -408,15 +417,14 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
                     border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.school),
                   ),
-                  initialValue: _selectedCourseId,
+                  initialValue:
+                      _courses.any((c) => c['id'] == _selectedCourseId)
+                      ? _selectedCourseId
+                      : null,
                   items: _courses.map((course) {
                     return DropdownMenuItem<int>(
                       value: course['id'] as int,
-                      child: Text(
-                        course['fullname'] ??
-                            course['shortname'] ??
-                            'Unknown Course',
-                      ),
+                      child: Text(course['fullname'] ?? 'Unknown Course'),
                     );
                   }).toList(),
                   onChanged: (value) {
@@ -439,7 +447,10 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
                     border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.assignment),
                   ),
-                  initialValue: _selectedAssignmentId,
+                  initialValue:
+                      _assignments.any((a) => a['id'] == _selectedAssignmentId)
+                      ? _selectedAssignmentId
+                      : null,
                   items: _assignments.map((assignment) {
                     return DropdownMenuItem<int>(
                       value: assignment['id'] as int,
@@ -558,7 +569,11 @@ class _TeacherGroupSetupPageState extends State<TeacherGroupSetupPage> {
                           labelText: 'Late Joiner Policy',
                           border: OutlineInputBorder(),
                         ),
-                        initialValue: _lateJoinerPolicy,
+                        initialValue:
+                            (_lateJoinerPolicy == 'fill_gaps' ||
+                                _lateJoinerPolicy == 'overflow')
+                            ? _lateJoinerPolicy
+                            : null,
                         items: const [
                           DropdownMenuItem(
                             value: 'fill_gaps',

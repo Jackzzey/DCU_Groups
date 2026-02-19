@@ -28,7 +28,7 @@ MOODLE_BASE_URL = env("MOODLE_BASE_URL")
 MOODLE_TOKEN = env("MOODLE_TOKEN")
 MOODLE_INTERNAL_ONLY = True
 
-ALLOWED_HOSTS = ['dcu-groups.eu', 'www.dcu-groups.eu', '37.27.91.96', 'server', 'localhost', '127.0.0.1']
+ALLOWED_HOSTS = ['dcu-groups.eu', 'www.dcu-groups.eu', '37.27.91.96', 'server', 'localhost', '127.0.0.1', 'django-server']
 
 INSTALLED_APPS = [
     "daphne",
