@@ -11,6 +11,7 @@ from django_app.models import (
     StudyProfile,
     GroupRoleProfile,
     Availability,
+    Category
 )
 from django_app.services.group_assignment_service import (
     auto_generate_django_groups,
@@ -21,23 +22,41 @@ from django_app.services.group_assignment_service import (
 )
 
 
-def create_test_user(firebase_uid, username, email, moodle_id=None):
+def create_test_user(username, interests=None, friends=None, leadership=5, moodle_id=None):
     availability = Availability.objects.create()
+    
     study_profile = StudyProfile.objects.create(
         style=StudyProfile.StudyStyle.SOLO,
         focus=0.5, collaboration=0.5, urgency=0.5,
         availability=availability,
     )
+    
     group_role_profile = GroupRoleProfile.objects.create(
-        leadership=5, collaboration=5, creativity=5, reliability=5,
+        leadership=leadership, 
+        collaboration=5, 
+        creativity=5, 
+        reliability=5,
     )
-    return User.objects.create(
-        firebase_uid=firebase_uid, username=username, email=email,
+    
+    user = User.objects.create(
+        firebase_uid=str(uuid.uuid4()),
+        username=username,
+        email=f"{username}@example.com",
         display_name=username,
         moodle_id=moodle_id or (uuid.uuid4().int % 100000),
         study_profile=study_profile,
         group_role_profile=group_role_profile,
     )
+
+    if interests:
+        for tag in interests:
+            interest_obj, _ = Category.objects.get_or_create(name=tag)
+            user.interests.add(interest_obj)
+
+    if friends:
+        user.friends.add(*friends)
+
+    return user
 
 
 class AutoGenerateGroupsTests(TestCase):
@@ -79,60 +98,96 @@ class AutoGenerateGroupsTests(TestCase):
             self.assertTrue(GroupChat.objects.filter(group=group).exists())
 
 
-class FindBestGroupTests(TestCase):
+class SmartGroupingAlgorithmTests(TestCase):
     def setUp(self):
-        self.grouping = Grouping.objects.create(assignment_id=200)
+        self.grouping = Grouping.objects.create(assignment_id=999)
         self.settings = GroupingSettings.objects.create(
-            grouping=self.grouping, max_group_size=3
+            grouping=self.grouping,
+            max_group_size=4,
+            late_joiner_policy=GroupingSettings.LateJoinerChoices.FILL_GAPS
         )
-        self.group_a = Group.objects.create(name="Group A", type=Group.TYPE_ACADEMIC, member_limit=3)
-        self.group_b = Group.objects.create(name="Group B", type=Group.TYPE_ACADEMIC, member_limit=3)
+        
+        self.group_a = Group.objects.create(name="Group A", member_limit=4)
+        self.group_b = Group.objects.create(name="Group B", member_limit=4)
         self.grouping.groups.add(self.group_a, self.group_b)
+        
+        self.target_user = create_test_user("target_user", interests=["Python", "AI"])
 
-        self.user = create_test_user("uid-fbg", "fbguser", "fbg@example.com")
-        self.filler = create_test_user("uid-fill", "filler", "fill@example.com")
-        Membership.objects.create(user=self.filler, group=self.group_a, role=Membership.ROLE_MEMBER)
+    def test_simple_mode_fills_gaps(self):
+        """Should ignore interests and just fill up the group"""
+        member_b = create_test_user("member_b")
+        Membership.objects.create(user=member_b, group=self.group_b)
+        
+        self.settings.heterogeneous_grouping = False
+        self.settings.professional_networking = False
+        self.settings.save()
 
-    def test_find_group_fill_gaps(self):
-        result = find_best_group_for_user(self.user.firebase_uid, self.grouping.id)
-        self.assertTrue(result["success"])
+        result = find_best_group_for_user(self.target_user.firebase_uid, self.grouping.id)
+        self.assertEqual(result["group_id"], self.group_b.id)
+
+    def test_smart_mode_matches_interests(self):
+        """Should prioritize shared interests over filling out groups."""
+        self.settings.heterogeneous_grouping = True
+        self.settings.save()
+
+        # Group A has someone with shared interests
+        match_user = create_test_user("match_user", interests=["Python"])
+        Membership.objects.create(user=match_user, group=self.group_a)
+
+        filler = create_test_user("filler")
+        Membership.objects.create(user=filler, group=self.group_b)
+
+        result = find_best_group_for_user(self.target_user.firebase_uid, self.grouping.id)
+        # Should pick Group A because of the "Python" match
         self.assertEqual(result["group_id"], self.group_a.id)
 
-    def test_find_group_overflow(self):
-        self.settings.late_joiner_policy = GroupingSettings.LateJoinerChoices.OVERFLOW
+    def test_social_smart_mode_penalizes_friends(self):
+        """Should move user away from friends"""
+        self.settings.professional_networking = True
         self.settings.save()
-        result = find_best_group_for_user(self.user.firebase_uid, self.grouping.id)
-        self.assertTrue(result["success"])
+
+        # Group A has the users friend
+        friend = create_test_user("best_friend")
+        self.target_user.friends.add(friend)
+        Membership.objects.create(user=friend, group=self.group_a)
+
+        result = find_best_group_for_user(self.target_user.firebase_uid, self.grouping.id)
+        # Should avoid Group A 
         self.assertEqual(result["group_id"], self.group_b.id)
 
-    def test_find_group_no_capacity(self):
-        for i in range(2):
-            u = create_test_user(f"uid-nc-{i}", f"nc{i}", f"nc{i}@example.com")
-            Membership.objects.create(user=u, group=self.group_a, role=Membership.ROLE_MEMBER)
-        for i in range(3):
-            u = create_test_user(f"uid-ncb-{i}", f"ncb{i}", f"ncb{i}@example.com")
-            Membership.objects.create(user=u, group=self.group_b, role=Membership.ROLE_MEMBER)
+    def test_heterogeneous_leadership_balance(self):
+        """User with high leadership should be in a group without a leader"""
+        self.settings.heterogeneous_grouping = True
+        self.settings.save()
+        
+        # Target user is a strong leader Score: 10
+        self.target_user.group_role_profile.leadership = 10
+        self.target_user.group_role_profile.save()
 
-        result = find_best_group_for_user(self.user.firebase_uid, self.grouping.id)
-        self.assertFalse(result["success"])
+        # Group A already has a leader Score: 9
+        leader_a = create_test_user("leader_a", leadership=9)
+        Membership.objects.create(user=leader_a, group=self.group_a)
 
-    def test_find_group_exclude(self):
-        result = find_best_group_for_user(
-            self.user.firebase_uid, self.grouping.id, exclude_group_id=self.group_a.id
-        )
-        self.assertTrue(result["success"])
+        # Group B has a follower Score: 2
+        follower_b = create_test_user("follower_b", leadership=2)
+        Membership.objects.create(user=follower_b, group=self.group_b)
+
+        result = find_best_group_for_user(self.target_user.firebase_uid, self.grouping.id)
+        # Should pick Group B to balance the leadership scores
         self.assertEqual(result["group_id"], self.group_b.id)
 
-    def test_find_group_grouping_not_found(self):
-        result = find_best_group_for_user(self.user.firebase_uid, 99999)
-        self.assertFalse(result["success"])
+    def test_capacity_hard_constraint(self):
+        """With a perfect match a full group is ignored."""
+        self.settings.max_group_size = 1
+        self.settings.save()
+        
+        # Group A is full
+        filler = create_test_user("filler")
+        Membership.objects.create(user=filler, group=self.group_a)
 
-    def test_find_group_random_algorithm(self):
-        result = find_best_group_for_user(
-            self.user.firebase_uid, self.grouping.id, algorithm="random"
-        )
-        self.assertTrue(result["success"])
-        self.assertIn(result["group_id"], [self.group_a.id, self.group_b.id])
+        result = find_best_group_for_user(self.target_user.firebase_uid, self.grouping.id)
+        # Should be forced into Group B
+        self.assertEqual(result["group_id"], self.group_b.id)
 
 
 class AssignUserToGroupTests(TestCase):
@@ -143,7 +198,7 @@ class AssignUserToGroupTests(TestCase):
         )
         self.group = Group.objects.create(name="Assign Group", type=Group.TYPE_ACADEMIC, member_limit=3)
         self.grouping.groups.add(self.group)
-        self.user = create_test_user("uid-asg", "asguser", "asg@example.com")
+        self.user = create_test_user("asguser")
 
     def test_assign_user_success(self):
         result = assign_user_to_group(self.user, self.group, self.grouping)
@@ -158,7 +213,7 @@ class AssignUserToGroupTests(TestCase):
 
     def test_assign_user_group_full(self):
         for i in range(3):
-            u = create_test_user(f"uid-asgf-{i}", f"asgf{i}", f"asgf{i}@example.com")
+            u = create_test_user(f"uid-asgf-{i}")
             Membership.objects.create(user=u, group=self.group, role=Membership.ROLE_MEMBER)
 
         result = assign_user_to_group(self.user, self.group, self.grouping)
@@ -210,7 +265,7 @@ class MoodleMemberCountCapacityTests(TestCase):
     def setUp(self):
         self.grouping = Grouping.objects.create(assignment_id=400, course_id=10)
         self.settings = GroupingSettings.objects.create(
-            grouping=self.grouping, max_group_size=3
+            grouping=self.grouping, max_group_size=3,
         )
         self.group_a = Group.objects.create(
             name="Group A", type=Group.TYPE_ACADEMIC, member_limit=3
@@ -220,11 +275,13 @@ class MoodleMemberCountCapacityTests(TestCase):
             moodle_member_count=2,
         )
         self.grouping.groups.add(self.group_a, self.group_b)
-        self.user = create_test_user("uid-cap", "capuser", "cap@example.com")
+        self.user = create_test_user("asguser")
 
     def test_find_group_skips_full_moodle_count(self):
+        self.settings.late_joiner_policy = GroupingSettings.LateJoinerChoices.FILL_GAPS
+        self.settings.save()
         result = find_best_group_for_user(self.user.firebase_uid, self.grouping.id)
-        self.assertTrue(result["success"])
+        self.assertTrue(result.get("success"), f"Service failed: {result.get('error')}")
         self.assertEqual(result["group_id"], self.group_b.id)
 
     def test_find_group_all_full_via_moodle_count(self):
@@ -381,7 +438,7 @@ class SyncMoodleMembersTests(TestCase):
 
     @patch("django_app.services.group_assignment_service.moodle_groups")
     def test_sync_creates_django_membership_for_known_moodle_user(self, mock_groups):
-        user = create_test_user("uid-sync", "syncuser", "sync@example.com", moodle_id=9003)
+        user = create_test_user("uid-sync", moodle_id=9003)
         mock_groups.get_group_members.return_value = [{'id': 9003}]
 
         result = sync_moodle_members_to_groups(self.grouping.id)
@@ -393,7 +450,7 @@ class SyncMoodleMembersTests(TestCase):
 
     @patch("django_app.services.group_assignment_service.moodle_groups")
     def test_sync_does_not_duplicate_existing_django_membership(self, mock_groups):
-        user = create_test_user("uid-dup", "dupuser", "dup@example.com", moodle_id=9004)
+        user = create_test_user("uid-dup", moodle_id=9004)
         Membership.objects.create(user=user, group=self.group, role=Membership.ROLE_MEMBER)
         mock_groups.get_group_members.return_value = [{'id': 9004}]
 

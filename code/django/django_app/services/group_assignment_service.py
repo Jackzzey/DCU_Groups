@@ -190,76 +190,164 @@ def initialize_grouping_with_empty_groups(
         }
 
 
+from django.db.models import Q
+
+import random
+from django.db.models import Avg
+
 def find_best_group_for_user(
     user_id: str,
     grouping_id: int,
-    algorithm: str = 'simple',
     exclude_group_id: int = None
 ) -> dict:
     try:
+        # Load up the user and the grouping rules
+        user = User.objects.prefetch_related('friends', 'interests').get(firebase_uid=user_id)
         grouping = Grouping.objects.select_related('settings').get(id=grouping_id)
-        if not hasattr(grouping, 'settings'):
-            return {
-                'success': False,
-                'error': 'Grouping settings not found'
-            }
         settings = grouping.settings
-        available_groups = []
-        for group in grouping.groups.all():
-            if exclude_group_id and group.id == exclude_group_id:
+        
+        # if algorithm change are toggled on in groupinsettings change approach
+        if settings.professional_networking:
+            algorithm_mode = 'social_smart'
+        elif settings.heterogeneous_grouping:
+            algorithm_mode = 'smart'
+        else:
+            algorithm_mode = 'simple'
+
+        # get user interesets
+        user_friends_ids = set(user.friends.values_list('id', flat=True))
+        user_interest_ids = set(user.interests.values_list('id', flat=True))
+        available_groups = grouping.groups.exclude(id=exclude_group_id)
+        
+        scored_groups = []
+
+        for group in available_groups:
+            # Grab members and their profiles
+            memberships = group.memberships.select_related('user__group_role_profile').prefetch_related('user__interests').all()
+            current_member_ids = [m.user.id for m in memberships]
+            member_count = len(current_member_ids) + group.moodle_member_count
+
+            if member_count >= settings.max_group_size:
                 continue
 
-            member_count = group.memberships.count() + group.moodle_member_count
+            # Re collab check
+            if not settings.allow_recollaboration:
+                if Membership.objects.filter(
+                    user=user, 
+                    group__grouping__groups__memberships__user_id__in=current_member_ids
+                ).exclude(group__grouping=grouping).exists():
+                    continue 
+            
+            # Format: {"separated_users": {"user_id": ["forbidden_id1", "forbidden_id2"]}}
+            # didnt get a chance to add to flutter
+            forbidden_list = settings.manual_constraints.get('separated_users', {}).get(str(user.id), [])
+            if any(str(m_id) in forbidden_list for m_id in current_member_ids):
+                continue
 
-            if member_count < settings.max_group_size:
-                available_groups.append({
-                    'group': group,
-                    'member_count': member_count,
-                    'capacity': settings.max_group_size - member_count
-                })
-        
-        if not available_groups:
+            score = 0.0
+
+            # late joiner policy
+            occupancy_ratio = member_count / settings.max_group_size
+            if settings.late_joiner_policy == GroupingSettings.LateJoinerChoices.FILL_GAPS:
+                score += occupancy_ratio * 5.0
+            else:
+                score += (1 - occupancy_ratio) * 5.0
+
+            # interests and friends
+            if algorithm_mode in ['smart', 'social_smart']:
+                # shared interests = more score
+                if user_interest_ids:
+                    for m in memberships:
+                        m_interests = set(m.user.interests.values_list('id', flat=True))
+                        shared = len(user_interest_ids.intersection(m_interests))
+                        score += (shared * 1.5)
+
+                friends_in_group = len(user_friends_ids.intersection(current_member_ids))
+                if algorithm_mode == 'social_smart':
+                    # social mixing = friend penalty
+                    score -= friends_in_group * 3.0 
+                else:
+                    score += friends_in_group * 2.0
+
+            # diversity
+            if settings.heterogeneous_grouping and user.group_role_profile:
+                group_stats = memberships.aggregate(
+                    lead=Avg('user__group_role_profile__leadership'),
+                    coll=Avg('user__group_role_profile__collaboration')
+                )
+                
+                # try and get a leader in group
+                user_lead = user.group_role_profile.leadership
+                group_lead = group_stats.get('lead') or 5.0
+                if user_lead > 7 and group_lead < 4:
+                    score += 5.0 
+
+            scored_groups.append({
+                'group_id': group.id,
+                'score': score,
+                'member_count': member_count
+            })
+
+        if not scored_groups:
             return {
-                'success': False,
-                'error': 'No available groups with capacity'
+                'success': False, 
+                'error': 'No groups available with enough capacity for a new member'
             }
-        
-        if algorithm == 'random':
-            import random
-            best_group = random.choice(available_groups)['group']
-            return {
-                'success': True,
-                'group_id': best_group.id,
-                'reason': 'Randomly assigned',
-                'score': None
-            }
-        
-        if settings.late_joiner_policy == GroupingSettings.LateJoinerChoices.FILL_GAPS:
-            available_groups.sort(key=lambda x: x['member_count'], reverse=True)
-        else:
-            available_groups.sort(key=lambda x: x['member_count'])
-        
-        best_group = available_groups[0]['group']
-        
+
+        # sort by score then member count as a tie-breaker
+        scored_groups.sort(key=lambda x: (x['score'], x['member_count']), reverse=True)
+        best = scored_groups[0]
+
         return {
             'success': True,
-            'group_id': best_group.id,
-            'reason': f"Selected based on {settings.late_joiner_policy} policy",
-            'score': available_groups[0]['member_count']
-        }
-        
-    except Grouping.DoesNotExist:
-        return {
-            'success': False,
-            'error': 'Grouping not found'
-        }
-    except Exception as e:
-        logger.error(f"Error finding best group: {e}", exc_info=True)
-        return {
-            'success': False,
-            'error': str(e)
+            'group_id': best['group_id'],
+            'score': round(best['score'], 2),
+            'reason': f"Auto-selected {algorithm_mode} mode based on group settings"
         }
 
+    except Exception as e:
+        return {'success': False, 'error': f"Logic error: {str(e)}"}
+
+import random
+
+def find_random_group_for_user(user_id: str, grouping_id: int, exclude_group_id: int = None) -> dict:
+    try:
+        user = User.objects.get(firebase_uid=user_id)
+        grouping = Grouping.objects.select_related('settings').get(id=grouping_id)
+        settings = grouping.settings
+        
+        # not full groups
+        available_groups = []
+        for group in grouping.groups.exclude(id=exclude_group_id):
+            current_count = group.memberships.count() + group.moodle_member_count
+            if current_count >= settings.max_group_size:
+                continue
+            
+            # hard constraints
+            current_member_ids = list(group.memberships.values_list('user_id', flat=True))
+            forbidden_list = settings.manual_constraints.get('separated_users', {}).get(str(user.id), [])
+            if any(str(m_id) in forbidden_list for m_id in current_member_ids):
+                continue
+            
+            available_groups.append(group)
+
+        if not available_groups:
+            return {
+                'success': False, 
+                'error': 'No groups available with enough capacity for random assignment'
+            }
+
+        selected_group = random.choice(available_groups)
+
+        return {
+            'success': True,
+            'group_id': selected_group.id,
+            'group_name': selected_group.name,
+            'reason': "Assigned randomly via Random Assignment Service"
+        }
+
+    except Exception as e:
+        return {'success': False, 'error': f"Random assignment error: {str(e)}"}
 
 def assign_user_to_group(user, group, grouping, remove_existing=False) -> dict:
     try:
@@ -536,7 +624,7 @@ def sync_grouping_to_moodle(grouping_id: int) -> dict:
     )
 
 
-def force_group_all_users(grouping_id: int, course_id: int, algorithm: str = 'simple') -> dict:
+def force_group_all_users(grouping_id: int, course_id: int) -> dict:
     from moodle_integration.services.moodle_user_and_courses import get_enrolled_students
 
     try:
@@ -577,7 +665,6 @@ def force_group_all_users(grouping_id: int, course_id: int, algorithm: str = 'si
             find_result = find_best_group_for_user(
                 user_id=user.firebase_uid,
                 grouping_id=grouping_id,
-                algorithm=algorithm,
             )
 
             if not find_result['success']:
@@ -634,7 +721,6 @@ def auto_group_past_deadline_groupings() -> dict:
         result = force_group_all_users(
             grouping_id=grouping.id,
             course_id=grouping.course_id,
-            algorithm='simple',
         )
         result['grouping_id'] = grouping.id
         results.append(result)

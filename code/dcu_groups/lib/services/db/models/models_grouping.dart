@@ -34,6 +34,16 @@ enum LateJoinerPolicy {
   }
 }
 
+enum GroupingAlgorithm {
+  simple('simple'),
+  random('random'),
+  smart('smart'),
+  socialSmart('social_smart');
+
+  final String value;
+  const GroupingAlgorithm(this.value);
+}
+
 class GroupingSettings {
   final int? id;
   final int maxGroupSize;

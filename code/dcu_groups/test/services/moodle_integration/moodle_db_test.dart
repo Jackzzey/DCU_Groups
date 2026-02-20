@@ -786,7 +786,6 @@ void main() {
       await service.autoAssignUserToGroup(
         groupingId: gId,
         userId: uid,
-        algorithm: 'balanced',
       );
 
       final captured = verify(
@@ -798,7 +797,6 @@ void main() {
         ),
       ).captured.first as Map<String, dynamic>;
       expect(captured['user_id'], equals(uid));
-      expect(captured['algorithm'], equals('balanced'));
     });
 
     test('3. returns error when server returns failure', () async {

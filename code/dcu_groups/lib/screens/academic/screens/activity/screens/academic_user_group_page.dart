@@ -122,200 +122,200 @@ class _UserGroupsPageState extends State<UserGroupsPage>
   }
 
   void _smartAssign() async {
-    await _assignToGroup('simple');
+    await _assignToGroup(GroupingAlgorithm.smart);
   }
 
   void _randomAssign() async {
-    await _assignToGroup('random');
+    await _assignToGroup(GroupingAlgorithm.random);
   }
 
-  Future<void> _assignToGroup(String algorithm) async {
-  final groupingResult = await _groupingFuture;
+  Future<void> _assignToGroup(GroupingAlgorithm algorithm) async {
+    final groupingResult = await _groupingFuture;
 
-  if (!groupingResult.ok || groupingResult.data == null) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No grouping found for this assignment'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    }
-    return;
-  }
-
-  final groupingId = groupingResult.data!['grouping_id'];
-  if (groupingId == null) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Invalid grouping ID'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    }
-    return;
-  }
-
-  if (mounted) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => Center(
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CircularProgressIndicator(),
-                const SizedBox(height: 16),
-                Text(
-                  algorithm == 'random'
-                      ? 'Finding random group...'
-                      : 'Finding best group...',
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  try {
-    var result = await MoodleDatabase.autoAssignUserToGroup(
-      groupingId: groupingId,
-      algorithm: algorithm,
-      forceReassign: false,
-    );
-
-    if (!result.ok &&
-        result.error != null &&
-        result.error!.contains('already in group')) {
+    if (!groupingResult.ok || groupingResult.data == null) {
       if (mounted) {
-        Navigator.of(context).pop();
-
-        final shouldReassign = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Already in a Group'),
-            content: const Text(
-              'You are already in a group. Do you want to leave your current group and join a new one?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Reassign'),
-              ),
-            ],
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No grouping found for this assignment'),
+            backgroundColor: Colors.red,
           ),
         );
+      }
+      return;
+    }
 
-        if (shouldReassign == true) {
-          if (mounted) {
-            showDialog(
-              context: context,
-              barrierDismissible: false,
-              builder: (context) => Center(
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24.0),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const CircularProgressIndicator(),
-                        const SizedBox(height: 16),
-                        Text(
-                          algorithm == 'random'
-                              ? 'Reassigning to random group...'
-                              : 'Reassigning to best group...',
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }
-
-          result = await MoodleDatabase.autoAssignUserToGroup(
-            groupingId: groupingId,
-            algorithm: algorithm,
-            forceReassign: true,
-          );
-
-          if (mounted) {
-            Navigator.of(context).pop();
-
-            if (result.ok && result.data != null) {
-              final groupName = result.data!['group_name'] ?? 'Unknown';
-
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Successfully joined $groupName!'),
-                  backgroundColor: Colors.green,
-                  duration: const Duration(seconds: 3),
-                ),
-              );
-
-              _fetchAvailableGroups();
-              _fetchFriendsGroups();
-            } else {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Failed to join group: ${result.error}'),
-                  backgroundColor: Colors.red,
-                  duration: const Duration(seconds: 3),
-                ),
-              );
-            }
-          }
-        }
+    final groupingId = groupingResult.data!['grouping_id'];
+    if (groupingId == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Invalid grouping ID'),
+            backgroundColor: Colors.red,
+          ),
+        );
       }
       return;
     }
 
     if (mounted) {
-      Navigator.of(context).pop();
-
-      if (result.ok && result.data != null) {
-        final groupName = result.data!['group_name'] ?? 'Unknown';
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Successfully joined $groupName!'),
-            backgroundColor: Colors.green,
-            duration: const Duration(seconds: 3),
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => Center(
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 16),
+                  Text(
+                    algorithm == 'random'
+                        ? 'Finding random group...'
+                        : 'Finding best group...',
+                  ),
+                ],
+              ),
+            ),
           ),
-        );
+        ),
+      );
+    }
 
-        _fetchAvailableGroups();
-        _fetchFriendsGroups();
-      } else {
+    try {
+      var result = await MoodleDatabase.autoAssignUserToGroupWithAlg(
+        groupingId: groupingId,
+        forceReassign: false,
+        algorithm: algorithm,
+      );
+
+      if (!result.ok &&
+          result.error != null &&
+          result.error!.contains('already in group')) {
+        if (mounted) {
+          Navigator.of(context).pop();
+
+          final shouldReassign = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Already in a Group'),
+              content: const Text(
+                'You are already in a group. Do you want to leave your current group and join a new one?',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: const Text('Reassign'),
+                ),
+              ],
+            ),
+          );
+
+          if (shouldReassign == true) {
+            if (mounted) {
+              showDialog(
+                context: context,
+                barrierDismissible: false,
+                builder: (context) => Center(
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24.0),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(),
+                          const SizedBox(height: 16),
+                          Text(
+                            algorithm == 'random'
+                                ? 'Reassigning to random group...'
+                                : 'Reassigning to best group...',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            result = await MoodleDatabase.autoAssignUserToGroupWithAlg(
+              groupingId: groupingId,
+              forceReassign: true,
+              algorithm: algorithm,
+            );
+
+            if (mounted) {
+              Navigator.of(context).pop();
+
+              if (result.ok && result.data != null) {
+                final groupName = result.data!['group_name'] ?? 'Unknown';
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Successfully joined $groupName!'),
+                    backgroundColor: Colors.green,
+                    duration: const Duration(seconds: 3),
+                  ),
+                );
+
+                _fetchAvailableGroups();
+                _fetchFriendsGroups();
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Failed to join group: ${result.error}'),
+                    backgroundColor: Colors.red,
+                    duration: const Duration(seconds: 3),
+                  ),
+                );
+              }
+            }
+          }
+        }
+        return;
+      }
+
+      if (mounted) {
+        Navigator.of(context).pop();
+
+        if (result.ok && result.data != null) {
+          final groupName = result.data!['group_name'] ?? 'Unknown';
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Successfully joined $groupName!'),
+              backgroundColor: Colors.green,
+              duration: const Duration(seconds: 3),
+            ),
+          );
+
+          _fetchAvailableGroups();
+          _fetchFriendsGroups();
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to join group: ${result.error}'),
+              backgroundColor: Colors.red,
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      dev.log('Error in assign: $e', name: 'UserGroupsPage');
+      if (mounted) {
+        Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to join group: ${result.error}'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ),
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
         );
       }
     }
-  } catch (e) {
-    dev.log('Error in assign: $e', name: 'UserGroupsPage');
-    if (mounted) {
-      Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
-      );
-    }
   }
-}
 
   Widget _buildHeader(MoodleResult<Map<String, dynamic>>? assignmentResult) {
     final colorScheme = Theme.of(context).colorScheme;
