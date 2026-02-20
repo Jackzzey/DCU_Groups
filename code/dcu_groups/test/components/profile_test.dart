@@ -33,7 +33,7 @@ Friend _friend(String uid, String name) =>
 Widget _wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
 
 void main() {
-  group('Profile – logged-in state', () {
+  group('Profile - logged-in state', () {
     testWidgets('1. displays display name in header', (tester) async {
       await tester.pumpWidget(
         _wrap(
@@ -293,7 +293,7 @@ void main() {
     });
   });
 
-  group('Profile – logged-out state', () {
+  group('Profile - logged-out state', () {
     testWidgets('19. shows Login button when not logged in', (tester) async {
       await tester.pumpWidget(
         _wrap(

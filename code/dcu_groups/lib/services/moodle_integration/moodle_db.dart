@@ -1,5 +1,6 @@
 import 'dart:developer' as dev;
 import 'package:dcu_groups/services/auth/auth.dart';
+import 'package:dcu_groups/services/db/models/models.dart';
 import 'package:dcu_groups/services/moodle_integration/moodle_result.dart';
 import 'package:dcu_groups/services/server/server.dart';
 
@@ -429,11 +430,10 @@ class MoodleDatabaseService {
   Future<MoodleResult<Map<String, dynamic>>> autoAssignUserToGroup({
     required int groupingId,
     String? userId,
-    String algorithm = 'simple',
     bool forceReassign = false,
   }) async {
     return _wrap<Map<String, dynamic>>(() async {
-      final payload = {'algorithm': algorithm, 'force_reassign': forceReassign};
+      final Map<String, dynamic> payload = {'force_reassign': forceReassign};
 
       if (userId != null) {
         payload['user_id'] = userId;
@@ -454,6 +454,35 @@ class MoodleDatabaseService {
       if (data is Map<String, dynamic>) return data;
       return {};
     }, name: 'MoodleDatabase:autoAssignUserToGroup');
+  }
+
+  Future<MoodleResult<Map<String, dynamic>>> randomAssignUserToGroup({
+    required int groupingId,
+    String? userId,
+    bool forceReassign = false,
+  }) async {
+    return _wrap<Map<String, dynamic>>(() async {
+      final Map<String, dynamic> payload = {'force_reassign': forceReassign};
+
+      if (userId != null) {
+        payload['user_id'] = userId;
+      }
+
+      final response = await server.post(
+        "/api/groupings/$groupingId/random-assign/",
+        payload,
+        headers: await _getHeaders(),
+        base: BaseUrl.server,
+      );
+
+      final data = response.data;
+      if (!response.ok || data == null) {
+        throw Exception(response.message ?? 'Failed to random-assign to group');
+      }
+
+      if (data is Map<String, dynamic>) return data;
+      return {};
+    }, name: 'MoodleDatabase:randomAssignUserToGroup');
   }
 
   Future<MoodleResult<bool>> removeGroupFromGrouping({
@@ -492,9 +521,7 @@ class MoodleDatabaseService {
 
       final data = response.data;
       if (!response.ok || data == null) {
-        throw Exception(
-          response.message ?? 'Failed to force group all users',
-        );
+        throw Exception(response.message ?? 'Failed to force group all users');
       }
 
       if (data is Map<String, dynamic>) return data;
@@ -578,7 +605,10 @@ class MoodleDatabase {
     required int assignmentId,
     int? courseId,
   }) async {
-    return _instance.getGroupingSettings(assignmentId: assignmentId, courseId: courseId);
+    return _instance.getGroupingSettings(
+      assignmentId: assignmentId,
+      courseId: courseId,
+    );
   }
 
   static Future<MoodleResult<Map<String, dynamic>>> saveGroupingSettings({
@@ -619,7 +649,10 @@ class MoodleDatabase {
     required int assignmentId,
     int? courseId,
   }) async {
-    return _instance.getGroupingByAssignment(assignmentId: assignmentId, courseId: courseId);
+    return _instance.getGroupingByAssignment(
+      assignmentId: assignmentId,
+      courseId: courseId,
+    );
   }
 
   static Future<MoodleResult<List<Map<String, dynamic>>>> getGroupingGroups({
@@ -631,14 +664,47 @@ class MoodleDatabase {
   static Future<MoodleResult<Map<String, dynamic>>> autoAssignUserToGroup({
     required int groupingId,
     String? userId,
-    String algorithm = "simple",
-    bool forceReassign = true
+    bool forceReassign = true,
   }) async {
     return _instance.autoAssignUserToGroup(
       groupingId: groupingId,
       userId: userId,
-      algorithm: algorithm,
-      forceReassign:forceReassign
+      forceReassign: forceReassign,
+    );
+  }
+
+  static Future<MoodleResult<Map<String, dynamic>>>
+  autoAssignUserToGroupWithAlg({
+    required int groupingId,
+    String? userId,
+    bool forceReassign = true,
+    required GroupingAlgorithm algorithm,
+  }) async {
+    switch (algorithm) {
+      case GroupingAlgorithm.random:
+        return _instance.randomAssignUserToGroup(
+          groupingId: groupingId,
+          userId: userId,
+          forceReassign: forceReassign,
+        );
+      default:
+        return _instance.autoAssignUserToGroup(
+          groupingId: groupingId,
+          userId: userId,
+          forceReassign: forceReassign,
+        );
+    }
+  }
+
+  static Future<MoodleResult<Map<String, dynamic>>> randomAssignUserToGroup({
+    required int groupingId,
+    String? userId,
+    bool forceReassign = true,
+  }) async {
+    return _instance.autoAssignUserToGroup(
+      groupingId: groupingId,
+      userId: userId,
+      forceReassign: forceReassign,
     );
   }
 

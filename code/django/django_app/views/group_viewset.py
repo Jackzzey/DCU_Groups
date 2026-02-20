@@ -809,10 +809,9 @@ class GroupingViewSet(viewsets.ModelViewSet):
         
         grouping = self.get_object()
         user_id = request.data.get('user_id', request.user.firebase_uid)
-        algorithm = request.data.get('algorithm', 'simple')
         force_reassign = request.data.get('force_reassign', False)
 
-        logger.info(f"[auto_assign_user] Starting assignment - User: {user_id}, Grouping: {grouping.id}, Algorithm: {algorithm}, Force Reassign: {force_reassign}")
+        logger.info(f"[auto_assign_user] Starting assignment - User: {user_id}, Grouping: {grouping.id}, Force Reassign: {force_reassign}")
 
         try:
             from django_app.models import User
@@ -851,7 +850,6 @@ class GroupingViewSet(viewsets.ModelViewSet):
         find_result = find_best_group_for_user(
             user_id=user_id,
             grouping_id=grouping.id,
-            algorithm=algorithm,
             exclude_group_id=exclude_group_id
         )
 
@@ -899,6 +897,62 @@ class GroupingViewSet(viewsets.ModelViewSet):
             logger.error(f"[auto_assign_user] Failed to assign user: {assign_result.get('error')}")
             return Response(assign_result, status=status.HTTP_400_BAD_REQUEST)
 
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="random-assign",
+        permission_classes=[permissions.IsAuthenticated]
+    )
+    def random_assign_user(self, request, pk=None):
+        logger = logging.getLogger(__name__)
+        grouping = self.get_object()
+        user_id = request.data.get('user_id', request.user.firebase_uid)
+        force_reassign = request.data.get('force_reassign', False)
+
+        try:
+            from django_app.models import User
+            user = User.objects.get(firebase_uid=user_id)
+        except User.DoesNotExist:
+            return Response({'error': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        existing = Membership.objects.filter(user=user, group__in=grouping.groups.all()).first()
+        if existing and not force_reassign:
+            return Response({
+                'success': False,
+                'error': f'User already in group: {existing.group.name}',
+                'existing_group_id': existing.group.id
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        exclude_id = existing.group.id if (force_reassign and existing) else None
+        find_result = find_random_group_for_user(
+            user_id=user_id,
+            grouping_id=grouping.id,
+            exclude_group_id=exclude_id
+        )
+
+        if not find_result['success']:
+            return Response(find_result, status=status.HTTP_400_BAD_REQUEST)
+
+        group = Group.objects.get(id=find_result['group_id'])
+        assign_result = assign_user_to_group(
+            user=user,
+            group=group,
+            grouping=grouping,
+            remove_existing=force_reassign
+        )
+
+        if assign_result['success']:
+            return Response({
+                'success': True,
+                'group_id': group.id,
+                'group_name': group.name,
+                'membership_id': assign_result['membership_id'],
+                'moodle_synced': assign_result['moodle_synced'],
+                'reason': find_result['reason']
+            }, status=status.HTTP_200_OK)
+        
+        return Response(assign_result, status=status.HTTP_400_BAD_REQUEST)
+    
     @action(
         detail=True,
         methods=["post"],
@@ -956,7 +1010,6 @@ class GroupingViewSet(viewsets.ModelViewSet):
     def force_group_all(self, request, pk=None):
         grouping = self.get_object()
         course_id = request.data.get('course_id', grouping.course_id)
-        algorithm = request.data.get('algorithm', 'simple')
 
         if not course_id:
             return Response(
@@ -967,7 +1020,6 @@ class GroupingViewSet(viewsets.ModelViewSet):
         result = force_group_all_users(
             grouping_id=grouping.id,
             course_id=course_id,
-            algorithm=algorithm,
         )
 
         if result['success']:
